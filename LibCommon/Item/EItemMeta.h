@@ -4,95 +4,91 @@
 #ifndef E_ITEM_META_H
 #define E_ITEM_META_H
 
-#include <Variant/EString.h>
-#include "SmartPtr/ESmartPtr.h"
 #include <DefineLibCommon.h>
-#include <ECommonDefines.h>
-
-#include <Item/EItemMetaProperty.h>
 #include <Item/EItemMetaFunction.h>
+#include <Item/EItemMetaProperty.h>
+#include <SmartPtr/ESmartPtr.h>
+#include <Variant/EString.h>
+
+#include <cstddef>
+#include <string>
+#include <vector>
 
 struct EItemMetaData;
 class EItemMeta;
+/**EItemMeta 的引用计数智能指针。*/
 typedef ESmartPtr<EItemMeta> EItemMetaPtr;
-/**This class is used to represent a class's meta information,
- * which is same with QMetaObject. This can:
- * 1.creat a new class's object
- * 2.
- * */
+/**类元信息: 描述一个 EItem 派生类的类名、属性列表与函数列表。
+ * 由反射生成代码注册填充; 属性面板/序列化/撤销/RPC 等共享同一份元信息。*/
 class COMMON_DLL EItemMeta : public Referenced
 {
 public:
+    /**构造一个空元信息: 无类名、无属性、无函数。*/
     EItemMeta();
+    /**虚析构: 允许经基类指针销毁。*/
     virtual ~EItemMeta();
 
+    /**禁止拷贝构造(元信息由智能指针管理, 不支持值语义复制)。*/
     EItemMeta(const EItemMeta&) = delete;
+    /**禁止拷贝赋值。*/
     EItemMeta& operator=(const EItemMeta&) = delete;
 
+    /**获取类名。*/
     EString getClassName();
+    /**设置类名(由注册流程写入, 通常等于声明类名)。*/
     void setClassName(const EString& className);
 
+    /**获取类说明(供 UI/文档显示)。*/
     EString getClassDescription();
-    void setClassDescription(const EString& className);
+    /**设置类说明(供 UI/文档显示)。*/
+    void setClassDescription(const EString& classDescription);
 
+    /**注册一个属性(追加到属性列表并设置注册序号)。
+     *  同名属性可重复注册; 按名称查询返回最后一次注册的实例。*/
     void addProperty(const EItemMetaPropertyPtr& p);
+    /**以名称 + 初始值创建并注册一个属性; typeName 由 EVariant 的类型推导。*/
     void addProperty(const EString& name, const EVariant& value);
 
+    /**按索引获取属性; 越界返回空指针。*/
     EItemMetaPropertyPtr getProperty(int index);
+    /**按名称获取属性; 未找到返回空指针。*/
     EItemMetaPropertyPtr getProperty(const EString& name);
 
+    /**获取已注册属性数量。*/
     size_t getPropertyCount();
-    
+
+    /**注册一个函数(追加到函数列表并设置注册序号)。*/
     void addFunction(const EItemMetaFunctionPtr& fun);
+    /**按索引获取函数; 越界返回空指针。*/
     EItemMetaFunctionPtr getFunction(int index);
+    /**按名称获取函数; 未找到返回空指针。*/
     EItemMetaFunctionPtr getFunction(const EString& name);
+    /**获取已注册函数数量。*/
     size_t getFunctionCount();
 
+    /**返回调试字符串: 类名、属性/函数数量及各成员的简要信息。*/
     EString getStrForDebug();
 
-    // === Allowed Child Types(子项白名单; **三态**) ===
-    //
-    //   从未调用过该 setter  ⇒ 不限制(默认, 向后兼容)
-    //   传**非空**列表       ⇒ 只允许这些类型(UI 的 Add 类型列表按它过滤)
-    //   传**空**列表         ⇒ **明确禁止挂任何子项**
-    //
-    //   "从未设置"与"设为空"靠一个标志区分, 该标志放在 pimpl(EItemMetaData)里
-    //   ⇒ 不改 EItemMeta 的 sizeof/vtable, 不破坏 ABI(每个插件的 autogen 都会 new EItemMeta)。
-    /**设置允许的子类型白名单。传空列表 = 明确禁止挂任何子项(见上面的三态说明)。*/
-    void setAllowedChildTypes(const std::vector<std::string>& types);
-    std::vector<std::string> getAllowedChildTypes() const;
-    /**是否**设置过**白名单。注意: 设置过也可能是空列表(= 禁止挂子项, 见 isNoChildAllowed)。
-     *  从未设置返回 false。*/
-    bool hasAllowedChildTypes() const;
-    /**是否明确禁止挂任何子项(设置过白名单且列表为空)*/
-    bool isNoChildAllowed() const;
-
-    /**"禁止挂子项"专用的过滤串。
-     *  UI 的类型过滤是 `类型路径.contains(tag)` **子串匹配**, 且空组会被 DialogTypeList 当
-     *  "无约束"跳过 ⇒ 想表达"什么都不允许"只能拿一个**永不出现**的串去过滤。
-     *  集中放在这里, 免得各调用点自己编串。*/
-    static const char* const kNoChildFilterTag;
-
-    // === Parent Class Names(父类链; 反射生成器在类型节点上写入完整祖先名列表) ===
+    // === 父类链(反射生成时在类型节点上写入完整祖先名列表) ===
+    /**设置父类名列表(从直接基类到最顶层)。*/
     void setParentClassNames(const std::vector<std::string>& names);
+    /**获取父类名列表。*/
     std::vector<std::string> getParentClassNames() const;
 
-    // === 属性组可见性(属性面板按"声明类"整组隐藏) ===
+    // === 属性组可见性(属性面板按声明类整组隐藏) ===
     //
-    // 组名 = 反射生成时写入的 prop->groupName / fun->getGroupName(), 对 autogen 成员
-    // 即为**声明该成员的类名**(EItem / EUIAppSetting / ...)。
-    // 本接口只作用于当前 meta 实例; EUIProperty 会沿当前项的父链查询 ⇒ 在祖先项上
-    // 设置后对整棵子树生效(如 Setting Root 隐藏基类 EItem 组)。
-    // 仅影响属性面板显示, 不改 meta 数据/RPC/序列化。
+    // 组名 = 反射生成时写入的 prop->groupName / fun->getGroupName(), 通常即声明该成员的类名。
+    // 仅影响属性面板显示, 不改变 meta 数据、序列化或 RPC 行为。
+    /**隐藏/恢复某个属性组(按组名); visible=false 表示隐藏。*/
     void setPropertyGroupVisible(const EString& groupName, bool visible);
+    /**返回属性组是否可见(从未隐藏时为 true)。*/
     bool isPropertyGroupVisible(const EString& groupName) const;
 
 protected:
-    EString m_className;
-    EString m_classDescription;
-    EItemMetaData* m_data;
-    std::vector<std::string> m_allowedChildTypes;
-    std::vector<std::string> m_parentClassNames;
+    EString m_className;                         ///< 类名
+    EString m_classDescription;                  ///< 类说明
+    EItemMetaData* m_data;                       ///< 属性/函数列表等实现细节(pimpl, 保持 ABI 稳定)
+    std::vector<std::string> m_parentClassNames; ///< 父类名列表
 };
 
 #endif // E_ITEM_META_H

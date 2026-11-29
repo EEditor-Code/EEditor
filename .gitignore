@@ -8,3 +8,5 @@ dist/
 CMakeUserPresets.json
 compile_commands.json
 .cache/
+Depend/
+install/

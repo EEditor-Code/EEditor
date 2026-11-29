@@ -145,9 +145,15 @@ EEditor-open/
    ├─ DefineLibCommon.h        # 导出宏
    ├─ Item/                    # 对象模型与元信息
    │  ├─ EItem.*               # 对象树基类
+   │  ├─ EItem_autogen.hpp     # EItem 自身的反射注册代码
    │  ├─ EItemMeta.*           # 类元信息（属性/方法）
    │  ├─ EItemMetaProperty.*   # 属性元信息
    │  └─ EItemMetaFunction.*   # 函数元信息
+   ├─ FileInfo/                # 文件/目录信息与枚举
+   │  └─ EFileInfo.*
+   ├─ Plugin/                  # 插件接口与加载器
+   │  ├─ EPlugin.*
+   │  └─ EPluginLoader.*
    ├─ Variant/                 # 值类型层
    │  ├─ EVariant.*            # 通用属性值
    │  ├─ EString.h EStringUtil.cpp  # 字符串别名与工具
@@ -337,9 +343,15 @@ EEditor-open/
    ├─ DefineLibCommon.h        # export macros
    ├─ Item/                    # object model and metadata
    │  ├─ EItem.*               # object-tree base class
+   │  ├─ EItem_autogen.hpp     # reflection registration for EItem itself
    │  ├─ EItemMeta.*           # class metadata (properties/functions)
    │  ├─ EItemMetaProperty.*   # property metadata
    │  └─ EItemMetaFunction.*   # function metadata
+   ├─ FileInfo/                # file/directory info and enumeration
+   │  └─ EFileInfo.*
+   ├─ Plugin/                  # plugin interface and loader
+   │  ├─ EPlugin.*
+   │  └─ EPluginLoader.*
    ├─ Variant/                 # value types
    │  ├─ EVariant.*            # generic property value
    │  ├─ EString.h EStringUtil.cpp  # string alias and utilities

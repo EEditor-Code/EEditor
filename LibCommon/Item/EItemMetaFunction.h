@@ -4,104 +4,126 @@
 #ifndef E_ITEM_META_FUNCTION_H
 #define E_ITEM_META_FUNCTION_H
 
-#include <cstdint>
-#include <stdarg.h>
-#include <vector>
-#include <Variant/EString.h>
-#include "SmartPtr/ESmartPtr.h"
-// #include <functional>
 #include <DefineLibCommon.h>
-#include <ECommonDefines.h>
 #include <Item/EItemMetaProperty.h>
+#include <SmartPtr/ESmartPtr.h>
+#include <Variant/EString.h>
 #include <Variant/EVariant.h>
-/*This delegate code is not used in final version, but the delegate.h file is still in this project*/
-// #include <delegate/delegate.h>
 
-/**This class is used to represent a class's functions,
- * which is same with QMetaMethod. This can:
- * 1.get the parameter list.
- * 2.get return type 
- * 3.called by outside
- * */
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 struct EItemMetaFunctionData;
 class EItemMetaFunction;
+/**EItemMetaFunction 的引用计数智能指针。*/
 typedef ESmartPtr<EItemMetaFunction> EItemMetaFunctionPtr;
+/**函数元信息: 描述一个可调用函数的名称/参数/返回属性及调用入口。
+ * 由反射生成代码注册填充; 实际调用由派生类实现 callInternal。*/
 class COMMON_DLL EItemMetaFunction : public Referenced
 {
 public:
+    /**函数类型。*/
     enum FunType
     {
-        FREE,
-        CONSTRUCTOR,
-        CLASS_MEMBER
+        FREE,          ///< 自由函数
+        CONSTRUCTOR,   ///< 构造函数
+        CLASS_MEMBER   ///< 类成员函数(owner 为对象地址)
     };
 
-    /**This class is used to represent a class's functions,*/
+    /**构造一个空函数元信息。*/
     EItemMetaFunction();
+    /**虚析构: 允许经基类指针销毁。*/
     virtual ~EItemMetaFunction();
 
+    /**禁止拷贝构造。*/
     EItemMetaFunction(const EItemMetaFunction&) = delete;
+    /**禁止拷贝赋值。*/
     EItemMetaFunction& operator=(const EItemMetaFunction&) = delete;
 
+    /**注册一个参数属性(按声明顺序追加)。*/
     void addProperty(const EItemMetaPropertyPtr& p);
+    /**按索引获取参数属性; 越界返回空指针。*/
     EItemMetaPropertyPtr getProperty(int index);
+    /**获取参数数量。*/
     size_t getPropertyCount();
 
+    /**设置调用目标对象地址(CLASS_MEMBER 时使用)。*/
     void setOwner(intptr_t owner);
+    /**获取调用目标对象地址。*/
     intptr_t getOwner();
 
+    /**设置函数类型。*/
     void setFunType(FunType type);
+    /**获取函数类型。*/
     FunType getFunType();
 
+    /**设置函数名(注册键)。*/
     void setName(const EString& name);
+    /**获取函数名。*/
     EString getName();
 
+    /**设置所属函数组(通常为声明类名)。*/
     void setGroupName(const EString& name);
+    /**获取所属函数组。*/
     EString getGroupName();
 
+    /**设置头文件声明顺序。*/
     void setIndex(int index);
+    /**获取头文件声明顺序。*/
     int getIndex();
 
+    /**设置 meta 内注册顺序。*/
     void setRegOrder(int order);
+    /**获取 meta 内注册顺序。*/
     int getRegOrder();
 
+    /**设置返回值属性(无返回值时为空)。*/
     void setReturnProperty(const EItemMetaPropertyPtr& p);
+    /**获取返回值属性; 未设置时为空指针。*/
     EItemMetaPropertyPtr getReturnProperty();
 
-    void call( EVariant* result, std::vector<EVariant*> vList);
-    void call( EVariant* result);
-    void call( EVariant* result, EVariant* v1);
-    void call( EVariant* result, EVariant* v1, EVariant* v2);
-    void call( EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3);
-    void call( EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3, EVariant* v4);
-    void call( EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3, EVariant* v4, EVariant* v5);
+    /**调用函数: result 接收返回值(可为空), vList 为参数列表。*/
+    void call(EVariant* result, std::vector<EVariant*> vList);
+    /**调用函数(无参数)。*/
+    void call(EVariant* result);
+    /**调用函数(1 个参数)。*/
+    void call(EVariant* result, EVariant* v1);
+    /**调用函数(2 个参数)。*/
+    void call(EVariant* result, EVariant* v1, EVariant* v2);
+    /**调用函数(3 个参数)。*/
+    void call(EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3);
+    /**调用函数(4 个参数)。*/
+    void call(EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3, EVariant* v4);
+    /**调用函数(5 个参数)。*/
+    void call(EVariant* result, EVariant* v1, EVariant* v2, EVariant* v3, EVariant* v4,
+              EVariant* v5);
 
-    // std::function<EVariant()> m_fun_0;
-    // std::function<EVariant(EVariant)> m_fun_1;
-    // std::function<EVariant(EVariant,EVariant)> m_fun_2;
-    // std::function<EVariant(EVariant,EVariant,EVariant)> m_fun_3;
-    // std::function<EVariant(EVariant,EVariant,EVariant)> m_fun_4;
-    // std::function<EVariant(EVariant,EVariant,EVariant,EVariant,EVariant)> m_fun_5;
-
-
-    /**if FunType==CLASS_MEMBER, this m_owner is the object pointer*/
+    /**函数类型(FREE / CONSTRUCTOR / CLASS_MEMBER)。*/
     FunType m_funType = FREE;
+    /**函数名(注册键)。*/
     EString m_name;
-    EString nameCN;///< 中文显示名(头文件注释 \nameCN; 空 = 显示回退 i18n 表/代码名)
+    /**中文显示名(头文件 \nameCN; 空则回退显示代码名)。*/
+    EString nameCN;
+    /**所属函数组(通常为声明类名)。*/
     EString m_groupName;
-    /**头文件文档注释(autogen 生成时写入; 空串 = 无注释 ⇒ UI 不显示说明入口)。
-     * 与 EItemMetaProperty::description 同名同义 —— 生成代码保持 "->description =" 一致形式*/
+    /**中文说明(头文件 \brief 段); 空串表示无说明。*/
     EString description;
-    EString descriptionEN;///< 英文说明(\~english 段; 空 ⇒ 显示回退中文)
-    int m_index = 0;///< 头文件声明顺序,autogen 生成时写入;0 表示未赋值(手动注册)
-    int m_regOrder = 0;///< meta 内注册顺序,EItemMeta::addFunction 时全局递增;用于组间排序(父类成员先注册)
+    /**英文说明(\~english 段; 空则回退中文)。*/
+    EString descriptionEN;
+    /**头文件声明顺序(反射生成时写入); 0 表示未赋值(手动注册)。*/
+    int m_index = 0;
+    /**meta 内注册顺序, EItemMeta::addFunction 时全局递增; 父类成员先注册。*/
+    int m_regOrder = 0;
 
+    /**供外部程序使用的整型 tag: 本对象指针转 long。*/
     long getTag();
-protected:
-    /**Subclass must rewrite this function
-     * owner usually be nullptr even for class member function*/
-    virtual void callInternal( intptr_t owner, ... );
 
+protected:
+    /**派生类实现: 执行实际调用; owner 为对象地址(自由函数可为 0)。*/
+    virtual void callInternal(intptr_t owner, ...);
+
+    /**实现细节(pimpl)。*/
     EItemMetaFunctionData* m_data;
 
 };

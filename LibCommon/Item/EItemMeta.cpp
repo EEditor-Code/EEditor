@@ -2,9 +2,10 @@
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
 #include "EItemMeta.h"
-#include "EItemMetaFunction.h"
+
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 /** EVariant::EVariantType → 类型名(下标必须与 EVariant.h 的枚举顺序**逐一对应**)。
@@ -42,12 +43,6 @@ struct EItemMetaData
     ///< 父类成员(基类构造时)先注册,故注册序天然反映"父类在前"
     int m_regOrderCounter = 0;
 
-    /**是否**调用过** setAllowedChildTypes。
-     *  放在 pimpl 里(而不是 EItemMeta 的直接成员)是**故意的**: 每个插件的 autogen 都会
-     *  `new EItemMeta()`, 一旦 sizeof(EItemMeta) 变了, 全部插件都得重编。
-     *  这里加成员只改这个 .cpp 私有的结构体 ⇒ ABI 不变。*/
-    bool allowedChildTypesSet = false;
-
     /**属性面板中整组隐藏的组名(= 声明类名); 同样放 pimpl 保 ABI。*/
     std::set<EString> hiddenPropertyGroups;
 };
@@ -72,7 +67,6 @@ void EItemMeta::setClassName(const EString& className)
     m_className = className;
 }
 
-
 EString EItemMeta::getClassDescription()
 {
     return m_classDescription;
@@ -85,81 +79,79 @@ void EItemMeta::setClassDescription(const EString& classDescription)
 
 void EItemMeta::addProperty(const EItemMetaPropertyPtr& p)
 {
+    if (!p)
+    {
+        return;
+    }
+
     p->regOrder = ++m_data->m_regOrderCounter;
     m_data->m_propertys.push_back(p);
-    m_data->m_mapPropFastIndex[p->name] = m_data->m_propertys.size()-1;
+    m_data->m_mapPropFastIndex[p->name] = m_data->m_propertys.size() - 1;
 }
-
 
 void EItemMeta::addProperty(const EString& name, const EVariant& value)
 {
-    // EItemMetaPropertyPtr newItem = NewSmartPtr(EItemMetaProperty)();
     EItemMetaPropertyPtr newItem = new EItemMetaProperty();
     newItem->typeName = EItemMeta_typeStrArray[value.m_type];
     newItem->name = name;
     newItem->value = value;
-    
-    this->addProperty(newItem);
+
+    addProperty(newItem);
 }
 
 EItemMetaPropertyPtr EItemMeta::getProperty(int index)
 {
-    EItemMetaPropertyPtr result = nullptr;
-    if(index >=0 && index <m_data->m_propertys.size())
+    if (index < 0 || static_cast<size_t>(index) >= m_data->m_propertys.size())
     {
-        result = m_data->m_propertys[index];
+        return nullptr;
     }
-    return result;
+    return m_data->m_propertys[static_cast<size_t>(index)];
 }
 
 EItemMetaPropertyPtr EItemMeta::getProperty(const EString& name)
 {
-    EItemMetaPropertyPtr result = nullptr;
-    if(m_data->m_mapPropFastIndex.find(name) != m_data->m_mapPropFastIndex.end())
+    const auto it = m_data->m_mapPropFastIndex.find(name);
+    if (it == m_data->m_mapPropFastIndex.end())
     {
-        size_t index = m_data->m_mapPropFastIndex[name];
-        if(index >=0 && index < m_data->m_propertys.size())
-        {
-            result = m_data->m_propertys[index];
-        }
+        return nullptr;
     }
-    return result;
+    return m_data->m_propertys[it->second];
 }
 
 size_t EItemMeta::getPropertyCount()
 {
     return m_data->m_propertys.size();
 }
-    
+
 void EItemMeta::addFunction(const EItemMetaFunctionPtr& fun)
 {
+    if (!fun)
+    {
+        return;
+    }
+
     fun->setRegOrder(++m_data->m_regOrderCounter);
     m_data->m_functions.push_back(fun);
-    m_data->m_mapFunFastIndex[fun->m_name] = m_data->m_functions.size()-1;
+    m_data->m_mapFunFastIndex[fun->m_name] = m_data->m_functions.size() - 1;
 }
 
 EItemMetaFunctionPtr EItemMeta::getFunction(int index)
 {
-    EItemMetaFunctionPtr result = nullptr;
-    if(index >=0 && index <m_data->m_functions.size())
+    if (index < 0 || static_cast<size_t>(index) >= m_data->m_functions.size())
     {
-        result = m_data->m_functions[index];
+        return nullptr;
     }
-    return result;
+    return m_data->m_functions[static_cast<size_t>(index)];
 }
 
 EItemMetaFunctionPtr EItemMeta::getFunction(const EString& name)
 {
-    EItemMetaFunctionPtr result = nullptr;
-    if(m_data->m_mapFunFastIndex.find(name) != m_data->m_mapFunFastIndex.end())
+    const auto it = m_data->m_mapFunFastIndex.find(name);
+    if (it == m_data->m_mapFunFastIndex.end())
     {
-        size_t index = m_data->m_mapFunFastIndex[name];
-        if(index >=0 && index < m_data->m_functions.size())
-        {
-            result = m_data->m_functions[index];
-        }
+        return nullptr;
     }
-    return result;
+    return m_data->m_functions[it->second];
 }
 
 size_t EItemMeta::getFunctionCount()
@@ -169,68 +161,36 @@ size_t EItemMeta::getFunctionCount()
 
 EString EItemMeta::getStrForDebug()
 {
-    //TODO:the return value str is may be released for example in ELOG_DEBUG function:
-    //ELOG_DEBUG("str=%s", itemMeta->getStrForDebug().data())
-    //In windows, code above will output empty content, because the returned EString is a function local value and its data is released.
-    //In Linux, this code is right;
     EString str = "EItemMeta information:\n";
 
-    str += EString("className=")+this->m_className+"\n";
-    str += EString("property count=")+std::to_string(this->m_data->m_propertys.size())+"\n";
+    str += EString("className=") + m_className + "\n";
+    str += EString("property count=") + std::to_string(m_data->m_propertys.size()) + "\n";
 
-    for(size_t i =0 ; i < this->m_data->m_propertys.size(); i++ )
+    for (size_t i = 0; i < m_data->m_propertys.size(); ++i)
     {
         str += std::to_string(i) + " ";
-        str += this->m_data->m_propertys[i]->name + " ";
-        str += this->m_data->m_propertys[i]->value.getStrForDebug()+" ";
-        str += this->m_data->m_propertys[i]->groupName;
+        str += m_data->m_propertys[i]->name + " ";
+        str += m_data->m_propertys[i]->value.getStrForDebug() + " ";
+        str += m_data->m_propertys[i]->groupName;
         str += "\n";
     }
 
-    str += EString("function count=")+std::to_string(this->m_data->m_functions.size())+"\n";
+    str += EString("function count=") + std::to_string(m_data->m_functions.size()) + "\n";
 
-    for(size_t i =0 ; i < this->m_data->m_functions.size(); i++ )
+    for (size_t i = 0; i < m_data->m_functions.size(); ++i)
     {
         str += std::to_string(i) + " ";
-        str += this->m_data->m_functions[i]->m_name + " ";
-        str += this->m_data->m_functions[i]->getReturnProperty()->typeName + " ";
+        str += m_data->m_functions[i]->m_name + " ";
+        str += m_data->m_functions[i]->getReturnProperty()->typeName + " ";
         str += "(";
-        for(size_t j = 0 ; j < this->m_data->m_functions[i]->getPropertyCount(); j++)
+        for (size_t j = 0; j < m_data->m_functions[i]->getPropertyCount(); ++j)
         {
-            str += this->m_data->m_functions[i]->getProperty(j)->typeName + ",";
+            str += m_data->m_functions[i]->getProperty(static_cast<int>(j))->typeName + ",";
         }
-        
         str += ")\n";
     }
 
     return str;
-}
-
-// === Allowed Child Types ===
-
-const char* const EItemMeta::kNoChildFilterTag = "__no_child__";
-
-void EItemMeta::setAllowedChildTypes(const std::vector<std::string>& types)
-{
-    m_allowedChildTypes = types;
-    // ★ 空列表也算"设置过" —— 这正是"明确禁止挂子项"的表达方式(见头文件的三态说明)
-    m_data->allowedChildTypesSet = true;
-}
-
-std::vector<std::string> EItemMeta::getAllowedChildTypes() const
-{
-    return m_allowedChildTypes;
-}
-
-bool EItemMeta::hasAllowedChildTypes() const
-{
-    // 语义: 由"列表非空"改为"**设置过**"(空列表 = 禁止, 也要让调用方知道)
-    return m_data->allowedChildTypesSet;
-}
-
-bool EItemMeta::isNoChildAllowed() const
-{
-    return m_data->allowedChildTypesSet && m_allowedChildTypes.empty();
 }
 
 void EItemMeta::setParentClassNames(const std::vector<std::string>& names)

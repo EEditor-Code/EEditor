@@ -4,6 +4,7 @@
 #include "EItem.h"
 #include "ECommonDefines.h"
 #include "EItemMeta.h"
+#include "EItem_autogen.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
@@ -19,6 +20,7 @@ std::atomic<int> g_nextItemId{1};
 EItem::EItem()
 {
     m_id = g_nextItemId.fetch_add(1);
+    EItem_construct_autogen(this);
 }
 
 EItem::~EItem()

@@ -2,56 +2,58 @@
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
 #include "EItemMetaProperty.h"
-#include <Item/EItem.h>
+
+#include <atomic>
+#include <cstdint>
 
 namespace
 {
 /**矩阵属性变更序号(见 EItemMetaProperty::getMatrixChangeSeq)*/
-uint64_t g_matrixChangeSeq = 0;
+std::atomic<uint64_t> g_matrixChangeSeq{0};
 }
 
 uint64_t EItemMetaProperty::getMatrixChangeSeq()
 {
-    return g_matrixChangeSeq;
+    return g_matrixChangeSeq.load(std::memory_order_relaxed);
 }
 
-//TODO: if m_funSetProperty==null, then the owner's value will not be set, how to handle this problem?
-void EItemMetaProperty::setPropertyValue(const EVariant& value)
+void EItemMetaProperty::setPropertyValue(const EVariant& newValue)
 {
     // 仅设置属性值(写 meta 缓存并调用 setter), 不触发通知。
-    this->value = value;
-    if(this->m_funSetProperty != NULL)
+    // 无 setter 时只更新 meta 缓存, 由调用方自行同步 owner。
+    value = newValue;
+    if (m_funSetProperty != nullptr)
     {
-        this->m_funSetProperty(this->m_owner, this->value);
+        m_funSetProperty(m_owner, value);
     }
 }
 
-void EItemMetaProperty::setPropertyValueAndNotify(const EVariant& value)
+void EItemMetaProperty::setPropertyValueAndNotify(const EVariant& newValue)
 {
     // 写值前记录真实旧值(统一经 getPropertyValue: getter 优先同步缓存, 无 getter 回落缓存)
     EVariant oldValue;
-    this->getPropertyValue(oldValue);
+    getPropertyValue(oldValue);
 
-    setPropertyValue(value);
+    setPropertyValue(newValue);
 
     // 矩阵属性变更计数: 供"父链变换可能已变"的判据(见 getMatrixChangeSeq 注释)
-    if (this->name == "ui_matrix")
+    if (name == "ui_matrix")
     {
-        ++g_matrixChangeSeq;
+        g_matrixChangeSeq.fetch_add(1, std::memory_order_relaxed);
     }
 }
 
-void EItemMetaProperty::getPropertyValue(EVariant& value)
+void EItemMetaProperty::getPropertyValue(EVariant& result)
 {
-    if(this->m_funGetProperty != NULL)
+    if (m_funGetProperty != nullptr)
     {
-        this->m_funGetProperty(this->m_owner, this->value);
+        m_funGetProperty(m_owner, value);
     }
 
-    value = this->value;
+    result = value;
 }
 
 long EItemMetaProperty::getTag()
 {
-    return (long)this;
+    return static_cast<long>(reinterpret_cast<intptr_t>(this));
 }

@@ -1,8 +1,8 @@
 #include "test_check.h"
 #include "test_smart_ptr.h"
 #include "test_eitem_tree.h"
-#include "test_parent_destruction.h"
-#include "test_remove_range.h"
+#include "test_eitem_meta.h"
+#include "test_file_info.h"
 #include "test_matrix_scale.h"
 #include "test_string_util.h"
 #include "test_default_init.h"
@@ -29,8 +29,8 @@ int main()
 {
     testSmartPtrDynamicCast();
     testEItemTree();
-    testParentDestruction();
-    testRemoveRange();
+    testEItemMeta();
+    testFileInfo();
     testMatrixScale();
     testStringUtil();
     testDefaultInit();
