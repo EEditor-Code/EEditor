@@ -1,7 +1,6 @@
 #ifndef CLANG_FUNCTION_H
 #define CLANG_FUNCTION_H
 
-#include <DefineLibReflection.h>
 // #include <QtCore/EString>
 // #include <QtCore/EStringList>
 #include <CppInfo.h>
@@ -16,7 +15,7 @@ namespace ClangFunction
 	bool IsRecursivelyPublic(CXCursor cursor);
 
     /**parse the c++ header file and convert to CppCollection*/
-    REFLECTION_DLL void fileToCollection(CppInfo::CppFilePtr filePtr, CppInfo::CppCollectionPtr collPtr);
+    void fileToCollection(CppInfo::CppFilePtr filePtr, CppInfo::CppCollectionPtr collPtr);
 
     CppInfo::ClassPtr cursorToClassPtr(CXCursor cursor);
     CppInfo::FunctionPtr cursorToFunctionPtr(CXCursor cursor);

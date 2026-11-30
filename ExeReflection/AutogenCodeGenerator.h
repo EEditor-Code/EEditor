@@ -1,7 +1,6 @@
 #ifndef AUTOGENCODEGENERATOR_H
 #define AUTOGENCODEGENERATOR_H
 
-#include <DefineLibReflection.h>
 #include <ECommonDefines.h>
 #include <CppInfo.h>
 
@@ -10,7 +9,7 @@
 //This is the new version of reflection code generation
 class AutogenCodeGenerator;
 typedef ESmartPtr<AutogenCodeGenerator> AutogenCodeGeneratorPtr;
-class REFLECTION_DLL AutogenCodeGenerator : public Referenced
+class AutogenCodeGenerator : public Referenced
 {
 public:
     AutogenCodeGenerator();

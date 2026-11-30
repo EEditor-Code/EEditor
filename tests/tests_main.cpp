@@ -3,6 +3,7 @@
 #include "test_eitem_tree.h"
 #include "test_eitem_meta.h"
 #include "test_file_info.h"
+#include "test_plugin_loader.h"
 #include "test_matrix_scale.h"
 #include "test_string_util.h"
 #include "test_default_init.h"
@@ -31,6 +32,7 @@ int main()
     testEItemTree();
     testEItemMeta();
     testFileInfo();
+    testPluginLoader();
     testMatrixScale();
     testStringUtil();
     testDefaultInit();

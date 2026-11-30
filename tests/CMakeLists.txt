@@ -4,11 +4,15 @@ add_executable(ee_tests
     test_eitem_tree.cpp
     test_eitem_meta.cpp
     test_file_info.cpp
+    test_plugin_loader.cpp
     test_matrix_scale.cpp
     test_string_util.cpp
     test_default_init.cpp)
 target_link_libraries(ee_tests PRIVATE LibCommon)
 target_include_directories(ee_tests PRIVATE "${PROJECT_SOURCE_DIR}/LibCommon")
+
+# testPluginLoader() 在运行时从 exe 目录加载 PluginTemplate.dll
+add_dependencies(ee_tests PluginTemplate)
 
 if(MSVC)
     target_compile_options(ee_tests PRIVATE /utf-8 /W3)

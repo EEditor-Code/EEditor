@@ -1,7 +1,6 @@
 #ifndef CPP_INFO_H
 #define CPP_INFO_H
 
-#include <DefineLibReflection.h>
 #include <ECommonDefines.h>
 
 #include <map>
@@ -20,7 +19,7 @@ enum AccessLevel
 
 struct Variable;
 typedef ESmartPtr<Variable> VariablePtr;
-struct REFLECTION_DLL Variable : public Referenced
+struct Variable : public Referenced
 {
     EString name;
     EString typeName;//
@@ -36,7 +35,7 @@ struct REFLECTION_DLL Variable : public Referenced
 
 struct Function;
 typedef ESmartPtr<Function> FunctionPtr;
-struct REFLECTION_DLL Function : public Referenced
+struct Function : public Referenced
 {
     EString userData;
     EString name;
@@ -55,7 +54,7 @@ struct REFLECTION_DLL Function : public Referenced
 
 struct Enum;
 typedef ESmartPtr<Enum> EnumPtr;
-struct REFLECTION_DLL Enum : public Referenced
+struct Enum : public Referenced
 {
     EString name;
     EStringList typeList;
@@ -66,7 +65,7 @@ struct REFLECTION_DLL Enum : public Referenced
 
 struct Class;
 typedef ESmartPtr<Class> ClassPtr;
-struct REFLECTION_DLL Class : public Referenced
+struct Class : public Referenced
 {
     EString name;
     EString description;
@@ -88,7 +87,7 @@ struct REFLECTION_DLL Class : public Referenced
 
 struct CppCollection;
 typedef ESmartPtr<CppCollection> CppCollectionPtr;
-struct REFLECTION_DLL CppCollection : public Referenced
+struct CppCollection : public Referenced
 {
 public:
     std::map<EString, ClassPtr> mapClassPtr;
@@ -104,7 +103,7 @@ public:
 
 struct CppFile;
 typedef ESmartPtr<CppFile> CppFilePtr;
-struct REFLECTION_DLL CppFile : public Referenced
+struct CppFile : public Referenced
 {
 public:
     EString fileName;

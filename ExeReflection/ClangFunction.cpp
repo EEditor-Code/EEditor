@@ -1,6 +1,5 @@
 #include "ClangFunction.h"
 #include "CppInfo.h"
-#include <DefineLibReflection.h>
 #include <ECommonDefines.h>
 
 #include <clang-c/Index.h>
