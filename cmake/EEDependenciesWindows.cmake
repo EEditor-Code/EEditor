@@ -8,11 +8,11 @@ set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
 
 set(DEPEND_BUILD_TYPE "install_vs2019_x64")
 
-# ---- libclang / LLVM ----
-set(CLANG_DIR         "${DEPEND_DIR}/llvm/llvm-18.1.4-installed/${DEPEND_BUILD_TYPE}")
-set(CLANG_INCLUDE_DIR "${CLANG_DIR}/include")
-set(CLANG_LIB_DIR     "${CLANG_DIR}/lib")
-set(CLANG_BIN_DIR     "${CLANG_DIR}/bin")
+# ---- tree-sitter / tree-sitter-cpp ----
+set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/${DEPEND_BUILD_TYPE}")
+set(TREE_SITTER_INCLUDE_DIR "${TREE_SITTER_DIR}/include")
+set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
+set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
@@ -20,9 +20,10 @@ set(NLOHMANN_JSON_INCLUDE_DIR "${NLOHMANN_JSON_DIR}")
 set(NLOHMANN_JSON_LIB_DIR     "${NLOHMANN_JSON_DIR}/lib")
 set(NLOHMANN_JSON_BIN_DIR     "${NLOHMANN_JSON_DIR}/bin")
 
-if(NOT EXISTS "${CLANG_INCLUDE_DIR}/clang-c/Index.h")
+if(NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter/api.h"
+   OR NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter_cpp.h")
     message(FATAL_ERROR
-        "libclang not found: ${CLANG_INCLUDE_DIR}/clang-c/Index.h")
+        "tree-sitter not found: ${TREE_SITTER_INCLUDE_DIR}")
 endif()
 
 if(NOT EXISTS "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")

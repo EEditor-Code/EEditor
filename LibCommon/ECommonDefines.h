@@ -27,6 +27,14 @@
 // 智能指针定义
 #include <SmartPtr/ESmartPtr.h>
 
+/**C++17 头文件存在性检测（不打开文件，仅参与预处理判断）。*/
+#define EE_HAS_INCLUDE(header) __has_include(header)
+
+/**按 EItem 子类名检测 <ClassName>_autogen.hpp 是否存在。
+ *  需配合 ee_add_reflection() 把 autogen 输出目录加入 include 路径。*/
+#define EE_REFLECTION_HAS_AUTOGEN(className) \
+    EE_HAS_INCLUDE(<className##_autogen.hpp>)
+
 // 数学常量
 #define PI_VALUE 3.141592653589793
 #define PI_HALF_VALUE 1.570796326794896

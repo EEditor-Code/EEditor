@@ -9,7 +9,7 @@
 #   * headers     : ${CMAKE_CURRENT_SOURCE_DIR}/Items/*.h
 #   * index roots : LibCommon + all Plugin*/Items + current Items
 #   * plugin name : equals the CMake target name
-#   * output dir  : ${CMAKE_CURRENT_BINARY_DIR}/<target> (unless overridden)
+#   * output dir  : ${CMAKE_CURRENT_BINARY_DIR} (unless overridden)
 
 function(_ee_json_escape out value)
     string(REPLACE "\\" "\\\\" value "${value}")
@@ -59,9 +59,9 @@ function(ee_add_reflection target_name)
     # 插件名 = target 名
     set(_plugin_name "${target_name}")
 
-    # 输出目录：默认 <binary>/<target>
+    # 输出目录：默认当前 target 的 binary 目录（build/<target>）
     if(NOT ARG_OUTPUT_DIR)
-        set(ARG_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/${target_name}")
+        set(ARG_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
     endif()
     _ee_abs_path(_output_dir "${ARG_OUTPUT_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 

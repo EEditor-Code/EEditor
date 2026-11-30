@@ -8,8 +8,12 @@ add_library(${TARGET_NAME} SHARED ${PLUGIN_TEMPLATE_SRC} ${PLUGIN_TEMPLATE_HDR})
 target_compile_definitions(${TARGET_NAME} PRIVATE EXPORT_PluginTemplate)
 target_link_libraries(${TARGET_NAME} PRIVATE LibCommon)
 
+# 插件根目录：允许 #include <Items/EItemDemo.h>
 target_include_directories(${TARGET_NAME} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+
+# Items 头目录：允许 #include <EItemDemo.h>
+target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Items")
 
 if(MSVC)

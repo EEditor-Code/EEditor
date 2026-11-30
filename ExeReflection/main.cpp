@@ -1,9 +1,9 @@
 #include <ECommonDefines.h>
 #include <FileInfo/EFileInfo.h>
 
-#include <ClangFunction.h>
 #include <AutogenCodeGenerator.h>
 #include "ReflectionConfig.h"
+#include "TreeSitterParser.h"
 
 #include <filesystem>
 #include <fstream>
@@ -12,29 +12,66 @@
 #include <string>
 #include <vector>
 
-int handleClassFile(const EString& fileName,
-                    const EString& className,
-                    const EString& includePath,
-                    const EString& outPutDir)
+// 临时开关：1 = 跳过第 7/8 步（增量缓存），始终生成全部头文件。
+#ifndef EE_REFLECTION_SKIP_CACHE
+#define EE_REFLECTION_SKIP_CACHE 1
+#endif
+
+bool generateHeaderWithTreeSitter(const std::string& header,
+                                  const ReflectionConfig& config,
+                                  const EString& outPutDir)
 {
-    EStringList includePathList = EStringUtil::split(includePath, ";");
+    const std::string classNameFilter =
+        ReflectionConfig::classNameFromHeader(header);
 
-    CppInfo::CppFilePtr filePtr(new CppInfo::CppFile);
-    filePtr->fileName = fileName;
-    if (!className.empty())
+    tsref::Result result = tsref::collectFile(
+        header, config.indexRoots, classNameFilter);
+
+    for (const std::string& warning : result.warnings)
     {
-        filePtr->classNameList.push_back(className);
+        ELOG_WARN("TreeSitter: %s", warning.c_str());
     }
-    filePtr->incFilePathList = includePathList;
+    for (const std::string& error : result.errors)
+    {
+        ELOG_ERROR("TreeSitter: %s", error.c_str());
+    }
+    if (!result.errors.empty())
+    {
+        return false;
+    }
 
-    CppInfo::CppCollectionPtr collPtr(new CppInfo::CppCollection);
+    if (!result.collection || result.collection->needClassNameList.empty())
+    {
+        ELOG_ERROR("TreeSitter: no target class in %s", header.c_str());
+        return false;
+    }
 
-    ClangFunction::fileToCollection(filePtr, collPtr);
+    if (!classNameFilter.empty())
+    {
+        const std::string suffix = "::" + classNameFilter;
+        bool found = false;
+        for (const auto& kv : result.collection->mapClassPtr)
+        {
+            if (kv.first == classNameFilter
+                || (kv.first.size() > suffix.size()
+                    && kv.first.compare(kv.first.size() - suffix.size(),
+                                        suffix.size(), suffix) == 0))
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            ELOG_ERROR("TreeSitter: class \"%s\" not found in %s",
+                       classNameFilter.c_str(), header.c_str());
+            return false;
+        }
+    }
 
     AutogenCodeGeneratorPtr codeGenPtr(new AutogenCodeGenerator);
-    codeGenPtr->collectionToFiles(collPtr, outPutDir);
-
-    return 1;
+    codeGenPtr->collectionToFiles(result.collection, outPutDir);
+    return true;
 }
 
 EString convertFileNameNormalToFileNameAutogen_h(const EString& fileName, const EString& outDir)
@@ -176,9 +213,7 @@ int main(int argc, char* argv[])
         ELOG_WARN("ReflectionConfig: %s", warning.c_str());
     }
 
-    // 4. 展开配置字段：头文件列表、索引根、输出目录、插件名
-    EString fileName = config.joinHeaders();
-    EString includePath = config.joinIndexRoots();
+    // 4. 展开配置字段：输出目录、插件名、头文件列表
     EString outPutDir = config.outputDir;
     EString pluginName = config.pluginName;
 
@@ -200,11 +235,7 @@ int main(int argc, char* argv[])
     }
 
     // 6. 展开头文件列表与预期输出文件列表
-    EStringList fileNameList = EStringUtil::split(fileName, ";");
-    if (fileName.empty())
-    {
-        fileNameList.clear();
-    }
+    EStringList fileNameList = config.headers;
     EStringList fileNameListAutogen;
 
     for (size_t i = 0; i < fileNameList.size(); ++i)
@@ -214,8 +245,11 @@ int main(int argc, char* argv[])
         fileNameListAutogen.push_back(convertFileNameNormalToFileNameAutogen_plugin_hpp(fileNameList[i], outPutDir));
     }
 
-    // 第 7 步之后的生成流程暂缓：当前阶段只验证 JSON 配置读取。
+    EStringList fileNameListFiltrated;
+    fileNameListFiltrated = fileNameList;
 #if 0
+    // 7/8 暂缓：跳过增量缓存，直接处理全部头文件
+    fileNameListFiltrated = fileNameList;
     // 7. 读取增量缓存（头文件 mtime）
     EString infoFileName = "ExeReflection_fileInfo.txt";
     infoFileName = outPutDir + "/" + infoFileName;
@@ -254,7 +288,6 @@ int main(int argc, char* argv[])
     }
 
     // 8. 过滤出需要重新生成的头文件，并更新缓存
-    EStringList fileNameListFiltrated;
     std::ofstream outfile(infoFileName.data());
     if (!outfile.is_open())
     {
@@ -284,18 +317,22 @@ int main(int argc, char* argv[])
         }
     }
     outfile.close();
+#endif
 
-    // 9. 逐个头文件生成类级 autogen
+    // 9. 逐个头文件用 tree-sitter 生成 CppInfo → autogen
+    bool allOk = true;
     for (size_t i = 0; i < fileNameListFiltrated.size(); ++i)
     {
-        const EString classForFile =
-            ReflectionConfig::classNameFromHeader(fileNameListFiltrated[i]);
-        handleClassFile(fileNameListFiltrated[i]
-                , classForFile
-                , includePath
-                , outPutDir);
+        allOk = generateHeaderWithTreeSitter(
+            fileNameListFiltrated[i], config, outPutDir) && allOk;
+    }
+    if (!allOk)
+    {
+        std::cerr << "Reflection generation failed\n";
+        return 3;
     }
 
+#if 0
     // 10. 生成插件级 autogen（<pluginName>_autogen.hpp）
     EString codePlugin;
     for (size_t i = 0; i < fileNameList.size(); ++i)

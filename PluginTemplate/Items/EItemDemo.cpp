@@ -1,7 +1,8 @@
 #include "EItemDemo.h"
 
-// TODO: ExeReflection 接入后恢复
-// #include <EItemDemo_autogen.hpp>
+#if EE_REFLECTION_HAS_AUTOGEN(EItemDemo)
+#include <EItemDemo_autogen.hpp>
+#endif
 
 struct EItemDemoData
 {
@@ -13,8 +14,10 @@ EItemDemo::EItemDemo()
     this->setName("EItemDemo");
     this->m_type = "EItemDemo";
     this->m_data = new EItemDemoData;
-    // TODO: ExeReflection 接入后恢复
-    // EItemDemo_construct_autogen(this);
+
+#if EE_REFLECTION_HAS_AUTOGEN(EItemDemo)
+    EItemDemo_construct_autogen(this);
+#endif
 
     // 属性默认值(简单类型已在头文件内联; 此处补列表/指针/泛型值的初值)
     ui_testIntList = { 1, 2, 3 };

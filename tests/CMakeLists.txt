@@ -3,16 +3,25 @@ add_executable(ee_tests
     test_smart_ptr.cpp
     test_eitem_tree.cpp
     test_eitem_meta.cpp
+    test_autogen.cpp
     test_file_info.cpp
     test_plugin_loader.cpp
     test_matrix_scale.cpp
     test_string_util.cpp
-    test_default_init.cpp)
+    test_default_init.cpp
+    # 测试 EItemDemo 的 autogen：直接编译同一份源文件与生成头
+    "${PROJECT_SOURCE_DIR}/PluginTemplate/Items/EItemDemo.cpp")
 target_link_libraries(ee_tests PRIVATE LibCommon)
-target_include_directories(ee_tests PRIVATE "${PROJECT_SOURCE_DIR}/LibCommon")
+target_include_directories(ee_tests PRIVATE
+    "${PROJECT_SOURCE_DIR}/LibCommon"
+    "${PROJECT_SOURCE_DIR}/PluginTemplate/Items"
+    "${CMAKE_BINARY_DIR}/PluginTemplate")
 
 # testPluginLoader() 在运行时从 exe 目录加载 PluginTemplate.dll
 add_dependencies(ee_tests PluginTemplate)
+if(TARGET PluginTemplate_reflection)
+    add_dependencies(ee_tests PluginTemplate_reflection)
+endif()
 
 if(MSVC)
     target_compile_options(ee_tests PRIVATE /utf-8 /W3)

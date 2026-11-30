@@ -23,7 +23,32 @@ include(EEAddReflection)
 
 add_subdirectory(LibCommon)
 add_subdirectory(ExeReflection)
-add_subdirectory(PluginTemplate)
+add_subdirectory(ExeCli)
+
+# 自动发现 Plugin* 插件（约定：Plugin*/CMakeLists.txt 必须存在）
+file(GLOB _ee_plugin_dirs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Plugin*")
+list(SORT _ee_plugin_dirs)
+foreach(_dir IN LISTS _ee_plugin_dirs)
+    if(NOT IS_DIRECTORY "${_dir}")
+        continue()
+    endif()
+
+    get_filename_component(_name "${_dir}" NAME)
+
+    if(_name MATCHES "(-bak|_bak|backup|_old)$")
+        message(FATAL_ERROR "备份/归档插件目录不允许放在根目录：${_name}")
+    endif()
+    if(NOT EXISTS "${_dir}/CMakeLists.txt")
+        message(FATAL_ERROR "插件目录 ${_name} 缺少 CMakeLists.txt")
+    endif()
+
+    if(EXISTS "${_dir}/Autogen/CMakeLists.txt")
+        add_subdirectory("${_dir}/Autogen")
+    endif()
+
+    message(STATUS "[plugin] add ${_name}")
+    add_subdirectory("${_dir}")
+endforeach()
 
 if(EE_BUILD_TESTS)
     enable_testing()
