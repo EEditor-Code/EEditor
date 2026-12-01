@@ -1,4 +1,4 @@
-prefix=D:/eric/coding/EEditor2/Depend/tree-sitter-cpp/install_vs2019_x64
+prefix=${pcfiledir}/../..
 libdir=${prefix}/lib
 includedir=${prefix}/include
 

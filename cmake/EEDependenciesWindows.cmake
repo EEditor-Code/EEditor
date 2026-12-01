@@ -6,7 +6,7 @@
 set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
     CACHE PATH "Path of Depend hub")
 
-set(DEPEND_BUILD_TYPE "install_vs2019_x64")
+set(DEPEND_BUILD_TYPE "install_vs2022_x64")
 
 # ---- tree-sitter / tree-sitter-cpp ----
 set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/${DEPEND_BUILD_TYPE}")
