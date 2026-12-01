@@ -1,8 +1,12 @@
 #include "test_check.h"
 #include "test_smart_ptr.h"
 #include "test_eitem_tree.h"
+#include "test_eitem_model.h"
+#include "test_emanager.h"
+#include "test_eid.h"
 #include "test_eitem_meta.h"
 #include "test_autogen.h"
+#include "test_reflection_cache.h"
 #include "test_file_info.h"
 #include "test_plugin_loader.h"
 #include "test_matrix_scale.h"
@@ -31,8 +35,12 @@ int main()
 {
     testSmartPtrDynamicCast();
     testEItemTree();
+    testEModel();
+    testEManager();
+    testEID();
     testEItemMeta();
     testAutogen();
+    testReflectionCache();
     testFileInfo();
     testPluginLoader();
     testMatrixScale();

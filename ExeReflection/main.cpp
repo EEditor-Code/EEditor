@@ -2,6 +2,7 @@
 #include <FileInfo/EFileInfo.h>
 
 #include <AutogenCodeGenerator.h>
+#include "ReflectionCache.h"
 #include "ReflectionConfig.h"
 #include "TreeSitterParser.h"
 
@@ -11,11 +12,6 @@
 #include <map>
 #include <string>
 #include <vector>
-
-// 临时开关：1 = 跳过第 7/8 步（增量缓存），始终生成全部头文件。
-#ifndef EE_REFLECTION_SKIP_CACHE
-#define EE_REFLECTION_SKIP_CACHE 1
-#endif
 
 bool generateHeaderWithTreeSitter(const std::string& header,
                                   const ReflectionConfig& config,
@@ -74,6 +70,109 @@ bool generateHeaderWithTreeSitter(const std::string& header,
     return true;
 }
 
+bool autogenOutputsExist(const std::string& header, const EString& outPutDir)
+{
+    const std::string stem = ReflectionConfig::classNameFromHeader(header);
+    const std::filesystem::path base =
+        std::filesystem::u8path(outPutDir) / std::filesystem::u8path(stem);
+
+    const auto exists = [](const std::filesystem::path& path)
+    {
+        std::error_code ec;
+        return std::filesystem::is_regular_file(path, ec);
+    };
+
+    std::filesystem::path h = base;
+    h += "_autogen.h";
+    std::filesystem::path hpp = base;
+    hpp += "_autogen.hpp";
+    std::filesystem::path plugin = base;
+    plugin += "_plugin_autogen.hpp";
+    return exists(h) && exists(hpp) && exists(plugin);
+}
+
+bool generatePluginAutogen(const ReflectionConfig& config,
+                           const EString& outPutDir,
+                           std::string& error)
+{
+    EString content;
+    content += "#include <ECommonDefines.h>\n";
+    content += "#include <Item/EItem.h>\n";
+    content += "#if EE_HAS_INCLUDE(<Document/EManager.h>)\n";
+    content += "#include <Document/EManager.h>\n";
+    content += "#endif\n\n";
+
+    for (const EString& header : config.headers)
+    {
+        const std::string stem = ReflectionConfig::classNameFromHeader(header);
+        const EString classPluginHeader =
+            outPutDir + "/" + stem + "_plugin_autogen.hpp";
+
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(
+                std::filesystem::u8path(classPluginHeader), ec))
+        {
+            error = "class plugin autogen missing: " + classPluginHeader;
+            return false;
+        }
+
+        content += EString("#include <") + stem + "_plugin_autogen.hpp>\n";
+    }
+    content += "\n";
+
+    const char* strData1 = R"(
+void #PLUGIN_NAME#_registItem_autogen()
+{
+    EItemPtr typeRoot = new EItem();
+    typeRoot->setName("#PLUGIN_NAME#");
+
+    #ITEM_REGIST_CALL#
+
+#if EE_HAS_INCLUDE(<Document/EManager.h>)
+    EManager::instance()->addToItemTypeRoot(typeRoot);
+#else
+    (void)typeRoot;
+#endif
+}
+    )";
+
+    const char* strData2 = R"(
+    #ITEM_NAME#_registToPlugin(typeRoot);
+    )";
+
+    EString temp1 = strData1;
+    temp1 = EStringUtil::replace(temp1, "#PLUGIN_NAME#", config.pluginName.data());
+
+    EString temp2;
+    for (const EString& header : config.headers)
+    {
+        EString temp3 = strData2;
+        temp3 = EStringUtil::replace(
+            temp3, "#ITEM_NAME#",
+            ReflectionConfig::classNameFromHeader(header).data());
+        temp2 += temp3;
+    }
+
+    temp1 = EStringUtil::replace(temp1, "#ITEM_REGIST_CALL#", temp2.data());
+    content += temp1;
+
+    const EString fileName = outPutDir + "/" + config.pluginName + "_autogen.hpp";
+    std::ofstream out(std::filesystem::u8path(fileName),
+                      std::ios::binary | std::ios::trunc);
+    if (!out)
+    {
+        error = "cannot write: " + fileName;
+        return false;
+    }
+    out << content;
+    if (!out)
+    {
+        error = "write failed: " + fileName;
+        return false;
+    }
+    return true;
+}
+
 EString convertFileNameNormalToFileNameAutogen_h(const EString& fileName, const EString& outDir)
 {
     EFileInfoPtr fileInfo2 = new EFileInfo(fileName);
@@ -99,19 +198,6 @@ EString convertFileNameNormalToFileNameAutogen_plugin_hpp(const EString& fileNam
 
     EString fileNameAutogen = outDir + "/" + baseName.substr(0, baseName.size() - 2) + "_plugin_autogen.hpp";
     return fileNameAutogen;
-}
-
-void writePluginHpp(const EString& fileName, const EString& content)
-{
-    std::ofstream file(fileName.data());
-    if (!file)
-    {
-        ELOG_ERROR("Failed to open file %s", fileName.data());
-        return;
-    }
-
-    file << content.data() << std::endl;
-    file.close();
 }
 
 namespace
@@ -245,142 +331,121 @@ int main(int argc, char* argv[])
         fileNameListAutogen.push_back(convertFileNameNormalToFileNameAutogen_plugin_hpp(fileNameList[i], outPutDir));
     }
 
+    // 7/8. 读取内容哈希缓存，过滤需要重新生成的头文件
+    const EString cacheFile = outPutDir + "/ExeReflection_cache.json";
+    ReflectionCache cache;
+    std::vector<std::string> cacheWarnings;
+    cache.load(cacheFile, cacheWarnings);
+    for (const std::string& warning : cacheWarnings)
+    {
+        ELOG_WARN("ReflectionCache: %s", warning.c_str());
+    }
+
     EStringList fileNameListFiltrated;
-    fileNameListFiltrated = fileNameList;
-#if 0
-    // 7/8 暂缓：跳过增量缓存，直接处理全部头文件
-    fileNameListFiltrated = fileNameList;
-    // 7. 读取增量缓存（头文件 mtime）
-    EString infoFileName = "ExeReflection_fileInfo.txt";
-    infoFileName = outPutDir + "/" + infoFileName;
-    bool ifModifiedTimeFileExist = false;
-    std::map<EString, EString> mapFileNameToTime;
-
-    std::ifstream file(infoFileName.data());
-    if (!file.is_open())
+    std::map<EString, EString> headerHashes;
+    size_t skippedCount = 0;
+    for (size_t i = 0; i < fileNameList.size(); ++i)
     {
-        ifModifiedTimeFileExist = false;
-    }
-    else
-    {
-        ifModifiedTimeFileExist = true;
-    }
-
-    if (ifModifiedTimeFileExist)
-    {
-        std::string name;
-        std::string strTime;
-        while (getline(file, name))
+        const EString& header = fileNameList[i];
+        std::string hash;
+        std::string hashError;
+        if (hashFileContent(header, hash, hashError))
         {
-            if (name.size() < 2)
-                break;
-
-            std::getline(file, strTime);
-            mapFileNameToTime[name] = strTime;
+            headerHashes[header] = hash;
         }
-        file.close();
-    }
-
-    for (std::map<EString, EString>::const_iterator it = mapFileNameToTime.begin();
-         it != mapFileNameToTime.end(); ++it)
-    {
-        ELOG_INFO("map from file name=%s, time=%s", it->first.data(), it->second.data());
-    }
-
-    // 8. 过滤出需要重新生成的头文件，并更新缓存
-    std::ofstream outfile(infoFileName.data());
-    if (!outfile.is_open())
-    {
-        ELOG_ERROR("failed to open file=%s", infoFileName.data());
-    }
-    else
-    {
-        for (size_t i = 0; i < fileNameList.size(); ++i)
+        else
         {
-            EFileInfoPtr fileInfo = new EFileInfo(fileNameList[i]);
-            EString strTime = fileInfo->getModifiedTimeStr();
-
-            if (mapFileNameToTime.find(fileNameList[i]) != mapFileNameToTime.end())
-            {
-                if (mapFileNameToTime[fileNameList[i]] != strTime)
-                {
-                    fileNameListFiltrated.push_back(fileNameList[i]);
-                }
-            }
-            else
-            {
-                fileNameListFiltrated.push_back(fileNameList[i]);
-            }
-
-            outfile << fileNameList[i].data() << "\n";
-            outfile << strTime.data() << std::endl;
+            ELOG_WARN("ReflectionCache: %s", hashError.c_str());
         }
+
+        if (!hash.empty()
+            && cache.getHash(header) == hash
+            && autogenOutputsExist(header, outPutDir))
+        {
+            ++skippedCount;
+            continue;
+        }
+        fileNameListFiltrated.push_back(header);
     }
-    outfile.close();
-#endif
+
+    ELOG_INFO("ReflectionCache: %zu skipped, %zu to generate (cache: %s, entries: %zu)",
+              skippedCount,
+              fileNameListFiltrated.size(),
+              cacheFile.c_str(),
+              cache.size());
 
     // 9. 逐个头文件用 tree-sitter 生成 CppInfo → autogen
     bool allOk = true;
     for (size_t i = 0; i < fileNameListFiltrated.size(); ++i)
     {
-        allOk = generateHeaderWithTreeSitter(
-            fileNameListFiltrated[i], config, outPutDir) && allOk;
+        const EString& header = fileNameListFiltrated[i];
+        if (generateHeaderWithTreeSitter(header, config, outPutDir))
+        {
+            const auto it = headerHashes.find(header);
+            if (it != headerHashes.end())
+            {
+                cache.setHash(header, it->second);
+            }
+        }
+        else
+        {
+            cache.setHash(header, std::string());
+            allOk = false;
+        }
     }
+
     if (!allOk)
     {
+        cache.prune(fileNameList);
+        std::string cacheError;
+        if (!cache.save(cacheFile, cacheError))
+        {
+            ELOG_WARN("ReflectionCache: %s", cacheError.c_str());
+        }
         std::cerr << "Reflection generation failed\n";
         return 3;
     }
 
-#if 0
     // 10. 生成插件级 autogen（<pluginName>_autogen.hpp）
-    EString codePlugin;
-    for (size_t i = 0; i < fileNameList.size(); ++i)
+    const std::string pluginHash = ReflectionCache::computePluginHash(
+        config.pluginName, config.headers, headerHashes);
+    const EString pluginFile = outPutDir + "/" + pluginName + "_autogen.hpp";
+
+    std::error_code pluginFileEc;
+    const bool pluginFileExists = std::filesystem::is_regular_file(
+        std::filesystem::u8path(pluginFile), pluginFileEc);
+
+    if (cache.getPluginHash() != pluginHash || !pluginFileExists)
     {
-        EString fileNamePluginRegist = convertFileNameNormalToFileNameAutogen_plugin_hpp(fileNameList[i], outPutDir);
-        EFileInfoPtr fileInfoPtr = new EFileInfo(fileNamePluginRegist);
-        EString codePluginRegist = "#include <";
-        codePluginRegist += fileInfoPtr->getBaseName();
-        codePluginRegist += ">\n";
-        codePlugin += codePluginRegist;
+        std::string pluginError;
+        if (!generatePluginAutogen(config, outPutDir, pluginError))
+        {
+            ELOG_ERROR("PluginAutogen: %s", pluginError.c_str());
+            cache.prune(fileNameList);
+            std::string cacheError;
+            if (!cache.save(cacheFile, cacheError))
+            {
+                ELOG_WARN("ReflectionCache: %s", cacheError.c_str());
+            }
+            return 3;
+        }
+        cache.setPluginHash(pluginHash);
+        ELOG_INFO("PluginAutogen: generated %s", pluginFile.c_str());
+    }
+    else
+    {
+        ELOG_INFO("PluginAutogen: skipped (cache hit)");
+    }
+    fileNameListAutogen.push_back(pluginFile);
+
+    cache.prune(fileNameList);
+    std::string cacheError;
+    if (!cache.save(cacheFile, cacheError))
+    {
+        ELOG_WARN("ReflectionCache: %s", cacheError.c_str());
     }
 
-    const char* strData1 = R"(
-void #PLUGIN_NAME#_registItem_autogen()
-{
-    /**regist type to EItemManager*/
-    EItemPtr typeRoot = new EItem();
-    typeRoot->setName("#PLUGIN_NAME#");
-
-    #ITEM_REGIST_CALL#
-
-    EItemManager::instance()->addToItemTypeRoot(typeRoot);
-}
-    )";
-
-    const char* strData2 = R"(
-    #ITEM_NAME#_registToPlugin(typeRoot);
-    )";
-
-    EString temp1 = strData1;
-    temp1 = EStringUtil::replace(temp1, "#PLUGIN_NAME#", pluginName.data());
-
-    EString temp2;
-    for (size_t i = 0; i < fileNameList.size(); ++i)
-    {
-        EString temp3 = strData2;
-        EFileInfoPtr fileInfoPtr = new EFileInfo(fileNameList[i]);
-        temp3 = EStringUtil::replace(temp3, "#ITEM_NAME#", fileInfoPtr->getBaseNameWithoutExtension().data());
-        temp2 += temp3;
-    }
-
-    temp1 = EStringUtil::replace(temp1, "#ITEM_REGIST_CALL#", temp2.data());
-    codePlugin += temp1;
-
-    EString fileNameCodePlugin = outPutDir + "/" + pluginName + "_autogen.hpp";
-    writePluginHpp(fileNameCodePlugin, codePlugin);
-    fileNameListAutogen.push_back(fileNameCodePlugin);
-
+#if 0
     // 11. 检查预期输出文件是否存在
     ELOG_INFO("Autogen result checking...");
     for (size_t i = 0; i < fileNameListAutogen.size(); ++i)

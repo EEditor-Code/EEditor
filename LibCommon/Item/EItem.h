@@ -12,6 +12,8 @@
 #include <vector>
 #include <Item/EItemMeta.h>
 
+class EModel;
+
 /**对象树基类: 保存名称、类型、父子关系与元信息, 是树/属性/序列化等功能的共同数据基础。
  * 扩展功能通过继承本类并组合包装类实现, 不应直接修改本类。*/
 class EItem;
@@ -54,6 +56,11 @@ public:
     void setDescription(const char* strName);
     /**获取项的文本描述。*/
     EString getDescription();
+
+    /**设置本项所属的模型(非拥有指针)。*/
+    void setModel(EModel* model);
+    /**获取本项所属的模型(非拥有指针)。*/
+    EModel* getModel() const;
 
     /****添加相关函数******/
     /**添加子项(唯一公开入口): 校验空指针、自引用、重复挂载与父子环。
@@ -118,6 +125,9 @@ public:
     virtual EString getStrForDebug();
 
 protected:
+    /**递归清空 item 及其所有后代的模型指针。*/
+    void clearModelRecursive(EItem* item);
+
     /*!
         \brief 唯一 ID，构造时自动分配，对象生命周期内保持不变。
         \~english Unique identifier, assigned automatically at construction and stable for the object's lifetime.
@@ -152,14 +162,16 @@ protected:
     EString m_type;
 
 private:
-    /* ==== 以下两个成员刻意放 private ====
+    /* ==== 以下成员刻意放 private ====
      * 它们是内部状态, 不应参与反射/属性面板(完整平台的反射只收集非 private 成员):
      *   m_attached    外部挂载指针, 供 UI 树项缓存使用;
-     *   m_description 项的纯内部文本描述。
+     *   m_description 项的纯内部文本描述;
+     *   m_model       本项所属的模型。
      * 对外读写一律经 public 访问器:
-     *   setAttached/getAttached、setDescription/getDescription。*/
+     *   setAttached/getAttached、setDescription/getDescription、setModel/getModel。*/
     intptr_t m_attached = 0;            ///< 外部挂载指针(如 UI 树项缓存)
     EString m_description;              ///< 项的文本描述(经 setDescription/getDescription 读写)
+    EModel* m_model = nullptr;          ///< 本项所属的模型(非拥有，经 setModel/getModel 读写)
 
 };
 

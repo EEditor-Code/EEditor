@@ -52,6 +52,7 @@ endif()
 add_executable(${TARGET_NAME}
     main.cpp
     ReflectionConfig.cpp
+    ReflectionCache.cpp
     TreeSitterParser.cpp
     CppInfo.cpp
     AutogenCodeGenerator.cpp)

@@ -509,7 +509,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     // 普通 intptr_t(如 m_attached 指向 Qt 树节点)保持 false, 面板仍按内嵌控件显示
     temp = EStringUtil::replace(temp, "#PROP_IF_ITEM_REF#", ifPtrType ? "true" : "false");
     // E...Ptr 成员的可引用类型名(声明类型去 "Ptr" 后缀, 如 E3DPointCloudPtr→E3DPointCloud);
-    // 供引用选择器按 is-a 过滤候选(EItemManager::isTypeOf); 非引用属性为空串
+    // 供引用选择器按 is-a 过滤候选(EManager::isTypeOf); 非引用属性为空串
     EString refClassName;
     if (ifPtrType && var->typeName.size() > 3)
     {
@@ -801,7 +801,7 @@ void AutogenCodeGenerator::replaceTemplateRegistPluginFunction(const EString& te
     temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
     temp = EStringUtil::replace(temp, "#EItemDescription#", escapeCppLiteral(c->description));
     // 父类链: clang 解析的完整祖先名列表(如 E3DNode,E3DPointCloud,EItem,Referenced),
-    // 生成 std::vector<std::string> 初始化列表; 供运行时 is-a 判定(EItemManager::isTypeOf)
+    // 生成 std::vector<std::string> 初始化列表; 供运行时 is-a 判定(EManager::isTypeOf)
     EString parentNames = "{}";
     if (!c->parentNameList.empty())
     {
@@ -1201,7 +1201,7 @@ void #EItemName#_registToPlugin(const EItemPtr& rootType)
 
     type->getOrCreatMeta()->addFunction(fun);
 
-    //父类链(完整祖先名列表; 供 Item 引用选择器做 is-a 类型过滤, 见 EItemManager::isTypeOf)
+    //父类链(完整祖先名列表; 供 Item 引用选择器做 is-a 类型过滤, 见 EManager::isTypeOf)
     type->getOrCreatMeta()->setParentClassNames(#EItemParentNames#);
 
     rootType->addChild(type);

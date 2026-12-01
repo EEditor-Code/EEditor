@@ -21,7 +21,7 @@ void EPluginTemplate::registThis()
 {
     // TODO: 反射生成链路接入后恢复：
     //   PluginTemplate_registItem_autogen();
-    //   EItemManager::instance()->registerIcon(...);
+    //   EManager::instance()->registerIcon(...);
     //   EI18n::instance()->registerTable(...);
     ELOG_INFO("EPluginTemplate is registered (open kernel: autogen/resource disabled)");
 }
@@ -33,6 +33,6 @@ EPluginPtr EPluginExportFunction()
 
 void EPluginTemplate::afterInitThis()
 {
-    // open 版 LibCommon 尚无 EItemManager / 全局 item 树根；
+    // open 版 LibCommon 尚无 EManager / 全局 item 树根；
     // 接入后再恢复插件根容器的幂等创建逻辑。
 }

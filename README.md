@@ -48,7 +48,7 @@ EEditor 的出发点不是"少写代码"，而是把重复的代码逻辑收敛�
 
 1. **应用层**：LiteView 3D、EEditor-Json。产品之间共享内核，差异主要体现在插件组合与界面配置上。
 2. **界面层**：PluginUIQt 提供树、属性、日志、菜单、工具栏、Dock、对话框等 Qt 实现；Plugin3DVsg 提供基于 VSG/Vulkan 的 3D 视图、相机、拾取与操作器。
-3. **内核层**：LibCommon 提供 `EItem` 对象模型、`EItemMeta` 元信息、`EItemModel` 事件、`ECommand` 撤销、插件加载、日志、配置、文件信息等基础设施；LibReflection 提供头文件解析与代码生成能力；ExeReflection 是面向 `Items/*.h` 的生成器。
+3. **内核层**：LibCommon 提供 `EItem` 对象模型、`EItemMeta` 元信息、`EModel` 事件、`ECommand` 撤销、插件加载、日志、配置、文件信息等基础设施；LibReflection 提供头文件解析与代码生成能力；ExeReflection 是面向 `Items/*.h` 的生成器。
 4. **基础功能层**：直接复用成熟生态——VulkanSceneGraph、Qt、ImGui、Clang、OpenCASCADE、Scintilla 等，不重新发明轮子，而是把它们接进统一的对象模型。
 
 这四层带来一个直接结果：**一份对象数据，可以同时出现在树、属性面板、3D 场景、序列化文件、撤销栈和 RPC 接口里。**
@@ -246,7 +246,7 @@ EEditor does not aim to "write less code"; it converges the repetitive logic int
 
 1. **Application layer**: LiteView 3D and EEditor-Json. Products share the kernel; their differences are mainly plugin composition and UI configuration.
 2. **UI layer**: PluginUIQt provides Qt-based trees, properties, logs, menus, toolbars, docks and dialogs; Plugin3DVsg provides a VSG/Vulkan 3D view with camera, picking and manipulators.
-3. **Kernel layer**: LibCommon provides the `EItem` object model, `EItemMeta` metadata, `EItemModel` events, `ECommand` undo/redo, plugin loading, logging, configuration and file information; LibReflection provides header parsing and code generation; ExeReflection is the generator for `Items/*.h`.
+3. **Kernel layer**: LibCommon provides the `EItem` object model, `EItemMeta` metadata, `EModel` events, `ECommand` undo/redo, plugin loading, logging, configuration and file information; LibReflection provides header parsing and code generation; ExeReflection is the generator for `Items/*.h`.
 4. **Foundation layer**: mature ecosystems are reused directly — VulkanSceneGraph, Qt, ImGui, Clang, OpenCASCADE, Scintilla — instead of reinventing wheels.
 
 The result: **one piece of object data can appear simultaneously in the tree, property panel, 3D scene, serialized file, undo stack and RPC interface.**

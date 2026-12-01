@@ -45,6 +45,6 @@ void testPluginLoader()
     }
 
     // 触发 registThis → beforeInitThis → initThis → afterInitThis。
-    // PluginTemplate 当前为空实现（autogen/EItemManager 未接入），只要求不崩溃。
+    // PluginTemplate 当前为空实现（autogen/EManager 未接入），只要求不崩溃。
     loader->registPlugin();
 }

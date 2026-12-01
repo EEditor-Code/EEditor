@@ -3,24 +3,35 @@
 
 #include "EItem.h"
 #include "ECommonDefines.h"
+#include "EID.h"
 #include "EItemMeta.h"
+#include "EModel.h"
 #include "EItem_autogen.hpp"
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_set>
 #include <vector>
 
-namespace
-{
-std::atomic<int> g_nextItemId{1};
-}
-
 EItem::EItem()
 {
-    m_id = g_nextItemId.fetch_add(1);
+    m_id = EID::generateId();
     EItem_construct_autogen(this);
+}
+
+void EItem::clearModelRecursive(EItem* item)
+{
+    if (item == nullptr)
+    {
+        return;
+    }
+
+    item->setModel(nullptr);
+
+    for (size_t i = 0; i < item->getChildCount(); ++i)
+    {
+        clearModelRecursive(item->getChild(static_cast<int>(i)).get());
+    }
 }
 
 EItem::~EItem()
@@ -69,6 +80,16 @@ EString EItem::getDescription()
     return this->m_description;
 }
 
+void EItem::setModel(EModel* model)
+{
+    m_model = model;
+}
+
+EModel* EItem::getModel() const
+{
+    return m_model;
+}
+
 bool EItem::addChild(const EItemPtr& childItemRef)
 {
     EItem* childItem = childItemRef.get();
@@ -105,6 +126,16 @@ bool EItem::addChild(const EItemPtr& childItemRef)
         m_itemListChild.pop_back();
         throw;
     }
+
+    if (m_model)
+    {
+        m_model->OnAddChild(childItem);
+    }
+    else
+    {
+        clearModelRecursive(childItem);
+    }
+
     return true;
 }
 
