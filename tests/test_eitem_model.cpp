@@ -2,7 +2,6 @@
 #include "test_check.h"
 
 #include <Item/EItem.h>
-#include <Item/EItemMeta.h>
 #include <Item/EModel.h>
 #include <Document/EDocument.h>
 
@@ -100,10 +99,10 @@ void testAddChildOverwritesOtherModel()
     CHECK(newModel->getRefCount() == 1);
 }
 
-void testModelRootLookupAndCount()
+void testModelRootLookup()
 {
     EModelPtr model(new EModel());
-    EItemPtr root = model->getItemTreeRoot();
+    EItemPtr root = model->getRoot();
 
     CHECK(root != nullptr);
     CHECK(root->getName() == "Tree Root");
@@ -121,17 +120,6 @@ void testModelRootLookupAndCount()
     CHECK(model->getItemById(child->getId()) == child);
     CHECK(model->getItemById(grandChild->getId()) == grandChild);
     CHECK(model->getItemById(-1) == nullptr);
-
-    EItemMetaPtr childMeta(new EItemMeta());
-    childMeta->setClassName("FooItem");
-    child->setMeta(childMeta);
-
-    EItemMetaPtr grandChildMeta(new EItemMeta());
-    grandChildMeta->setClassName("FooItem");
-    grandChild->setMeta(grandChildMeta);
-
-    CHECK(model->checkItemTypeCount("FooItem") == 2);
-    CHECK(model->checkItemTypeCount("BarItem") == 0);
 }
 
 void testDocumentTreeModel()
@@ -140,15 +128,15 @@ void testDocumentTreeModel()
     EModelPtr treeModel = document->getTreeModel();
 
     CHECK(treeModel != nullptr);
-    CHECK(treeModel->getItemTreeRoot() != nullptr);
-    CHECK(treeModel->getItemTreeRoot()->getModel() == treeModel.get());
+    CHECK(treeModel->getRoot() != nullptr);
+    CHECK(treeModel->getRoot()->getModel() == treeModel.get());
 
     EModelPtr replacement(new EModel());
     document->setTreeModel(replacement);
 
     CHECK(document->getTreeModel() == replacement);
-    CHECK(replacement->getItemTreeRoot() != nullptr);
-    CHECK(replacement->getItemTreeRoot()->getModel() == replacement.get());
+    CHECK(replacement->getRoot() != nullptr);
+    CHECK(replacement->getRoot()->getModel() == replacement.get());
 }
 
 void testOnAddChildDirect()
@@ -242,7 +230,7 @@ void testEModel()
     testAddChildWithoutModelClearsSubtree();
     testAddChildWithModelPropagatesSubtree();
     testAddChildOverwritesOtherModel();
-    testModelRootLookupAndCount();
+    testModelRootLookup();
     testDocumentTreeModel();
     testOnAddChildDirect();
     testAddChildFailuresDoNotChangeModel();

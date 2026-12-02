@@ -1,49 +1,14 @@
 #include "EModel.h"
-#include <Item/EItemVisitor.h>
+#include <Item/EItemVisitorFinder.h>
 
-namespace
+EModel::EModel()
 {
+    m_root = new EItem();
+    m_root->setName("Tree Root");
+    m_root->setModel(this);
+}
 
-class VisitorFindItemById : public EItemVisitor
-{
-public:
-    int targetId = -1;
-    EItemPtr foundItem;
-
-    bool handleEItem(EItemPtr item, int depth, EItemPtr parentItem) override
-    {
-        (void)depth;
-        (void)parentItem;
-
-        if (item->getId() == targetId)
-        {
-            foundItem = item;
-            return false;
-        }
-        return true;
-    }
-};
-
-class VisitorCountItemType : public EItemVisitor
-{
-public:
-    EString targetClassName;
-    int count = 0;
-
-    bool handleEItem(EItemPtr item, int depth, EItemPtr parentItem) override
-    {
-        (void)depth;
-        (void)parentItem;
-
-        if (item->getOrCreatMeta()->getClassName() == targetClassName)
-        {
-            ++count;
-        }
-        return true;
-    }
-};
-
-void clearModelRecursive(EItem* item)
+void EModel::clearModelRecursive(EItem* item)
 {
     if (item == nullptr)
     {
@@ -58,15 +23,6 @@ void clearModelRecursive(EItem* item)
     }
 }
 
-} // namespace
-
-EModel::EModel()
-{
-    m_root = new EItem();
-    m_root->setName("Tree Root");
-    m_root->setModel(this);
-}
-
 EModel::~EModel()
 {
     if (m_root)
@@ -75,7 +31,7 @@ EModel::~EModel()
     }
 }
 
-EItemPtr EModel::getItemTreeRoot()
+EItemPtr EModel::getRoot()
 {
     return m_root;
 }
@@ -87,23 +43,10 @@ EItemPtr EModel::getItemById(int id)
         return nullptr;
     }
 
-    VisitorFindItemById visitor;
+    EItemVisitorFinder visitor;
     visitor.targetId = id;
     visitor.travelEItem(m_root);
-    return visitor.foundItem;
-}
-
-int EModel::checkItemTypeCount(const EString& className)
-{
-    if (!m_root)
-    {
-        return 0;
-    }
-
-    VisitorCountItemType visitor;
-    visitor.targetClassName = className;
-    visitor.travelEItem(m_root);
-    return visitor.count;
+    return visitor.targetItem;
 }
 
 void EModel::OnAddChild(EItem* item)

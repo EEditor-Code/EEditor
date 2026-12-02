@@ -13,16 +13,17 @@ public:
     virtual ~EModel();
 
     /**获取对象树根。*/
-    EItemPtr getItemTreeRoot();
+    EItemPtr getRoot();
 
     /**按 ID 在对象树中查找节点。*/
     EItemPtr getItemById(int id);
 
-    /**统计对象树中属于指定类型的节点数量。*/
-    int checkItemTypeCount(const EString& className);
-
     /**将 item 及其所有后代的 model 指针递归设置为 this。*/
     void OnAddChild(EItem* item);
+
+protected:
+    /**递归清空 item 及其所有后代的模型指针。*/
+    void clearModelRecursive(EItem* item);
 
 private:
     EItemPtr m_root;

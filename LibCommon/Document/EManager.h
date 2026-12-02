@@ -4,6 +4,9 @@
 #include <DefineLibCommon.h>
 #include <ECommonDefines.h>
 #include <Item/EItem.h>
+#include <Document/EDocument.h>
+
+#include <vector>
 
 /**EItem 类型管理器：用 EItem 对象表示类型，维护类型树与对象创建。*/
 class COMMON_DLL EManager
@@ -16,6 +19,13 @@ public:
     EItemPtr getItemTypeRoot();
     EItemPtr getItemSettingRoot();
 
+    /**创建新文档，加入文档列表并设为当前文档。*/
+    EDocumentPtr newDocument();
+    /**获取当前文档。*/
+    EDocumentPtr getCurrentDocument() const;
+    /**设置当前文档。*/
+    void setCurrentDocument(const EDocumentPtr& document);
+
     /**按类型名创建对象（工厂函数由反射注册）。*/
     EItemPtr newItem(const EString& itemTypeName);
     /**按类型节点创建对象。*/
@@ -27,6 +37,8 @@ public:
 protected:
     EItemPtr m_itemTypeRoot;
     EItemPtr m_itemSettingRoot;
+    std::vector<EDocumentPtr> m_documents;
+    EDocumentPtr m_currentDocument;
 
     EManager();
     virtual ~EManager();

@@ -9,7 +9,7 @@ set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
 set(DEPEND_BUILD_TYPE "install_vs2022_x64")
 
 # ---- tree-sitter / tree-sitter-cpp ----
-set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/${DEPEND_BUILD_TYPE}")
+set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/tree-sitter-cpp-0.23.4/${DEPEND_BUILD_TYPE}")
 set(TREE_SITTER_INCLUDE_DIR "${TREE_SITTER_DIR}/include")
 set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
 set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")

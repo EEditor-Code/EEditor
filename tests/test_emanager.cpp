@@ -124,6 +124,31 @@ void testNewItemByName()
     CHECK(manager->newItem("EManagerTestMissingType") == nullptr);
 }
 
+void testDocuments()
+{
+    EManager* manager = EManager::instance();
+    EDocumentPtr previous = manager->getCurrentDocument();
+
+    EDocumentPtr first = manager->newDocument();
+    CHECK(first != nullptr);
+    CHECK(first->getTreeModel() != nullptr);
+    CHECK(manager->getCurrentDocument() == first);
+
+    EDocumentPtr second = manager->newDocument();
+    CHECK(second != nullptr);
+    CHECK(second != first);
+    CHECK(second->getTreeModel() != nullptr);
+    CHECK(manager->getCurrentDocument() == second);
+
+    manager->setCurrentDocument(first);
+    CHECK(manager->getCurrentDocument() == first);
+
+    manager->setCurrentDocument(EDocumentPtr());
+    CHECK(manager->getCurrentDocument() == nullptr);
+
+    manager->setCurrentDocument(previous);
+}
+
 void testIsTypeOf()
 {
     EManager* manager = EManager::instance();
@@ -148,5 +173,6 @@ void testEManager()
     testAddToItemTypeRoot();
     testNewItemByTypeNode();
     testNewItemByName();
+    testDocuments();
     testIsTypeOf();
 }

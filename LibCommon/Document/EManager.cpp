@@ -51,6 +51,24 @@ EItemPtr EManager::getItemSettingRoot()
     return m_itemSettingRoot;
 }
 
+EDocumentPtr EManager::newDocument()
+{
+    EDocumentPtr document(new EDocument());
+    m_documents.push_back(document);
+    m_currentDocument = document;
+    return document;
+}
+
+EDocumentPtr EManager::getCurrentDocument() const
+{
+    return m_currentDocument;
+}
+
+void EManager::setCurrentDocument(const EDocumentPtr& document)
+{
+    m_currentDocument = document;
+}
+
 EItemPtr EManager::newItem(const EString& itemTypeName)
 {
     EItemVisitorFinder visitor;
