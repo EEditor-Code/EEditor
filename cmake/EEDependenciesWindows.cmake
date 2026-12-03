@@ -14,6 +14,13 @@ set(TREE_SITTER_INCLUDE_DIR "${TREE_SITTER_DIR}/include")
 set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
 set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")
 
+# ---- imgui (docking, static library) ----
+set(IMGUI_SOURCE_DIR  "${DEPEND_DIR}/imgui/imgui-1.93.1-docking")
+set(IMGUI_DIR         "${DEPEND_DIR}/imgui/imgui-docking-1.93.1/${DEPEND_BUILD_TYPE}")
+set(IMGUI_INCLUDE_DIR "${IMGUI_DIR}/include")
+set(IMGUI_LIB_DIR     "${IMGUI_DIR}/lib")
+set(IMGUI_BIN_DIR     "${IMGUI_DIR}/bin")
+
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
 set(NLOHMANN_JSON_INCLUDE_DIR "${NLOHMANN_JSON_DIR}")
@@ -24,6 +31,17 @@ if(NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter/api.h"
    OR NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter_cpp.h")
     message(FATAL_ERROR
         "tree-sitter not found: ${TREE_SITTER_INCLUDE_DIR}")
+endif()
+
+if(NOT EXISTS "${IMGUI_INCLUDE_DIR}/imgui.h")
+    message(FATAL_ERROR
+        "imgui headers not found: ${IMGUI_INCLUDE_DIR}")
+endif()
+
+if(NOT EXISTS "${IMGUI_LIB_DIR}/imguiDocking.lib"
+   OR NOT EXISTS "${IMGUI_LIB_DIR}/imguiDockingd.lib")
+    message(FATAL_ERROR
+        "imgui libraries not found: ${IMGUI_LIB_DIR}")
 endif()
 
 if(NOT EXISTS "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")

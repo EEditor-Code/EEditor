@@ -9,10 +9,17 @@ set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
 set(DEPEND_BUILD_TYPE "install_gcc")
 
 # ---- tree-sitter / tree-sitter-cpp ----
-set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/${DEPEND_BUILD_TYPE}")
+set(TREE_SITTER_DIR         "${DEPEND_DIR}/tree-sitter-cpp/tree-sitter-cpp-0.23.4/${DEPEND_BUILD_TYPE}")
 set(TREE_SITTER_INCLUDE_DIR "${TREE_SITTER_DIR}/include")
 set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
 set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")
+
+# ---- imgui (docking, static library) ----
+set(IMGUI_SOURCE_DIR  "${DEPEND_DIR}/imgui/imgui-1.93.1-docking")
+set(IMGUI_DIR         "${DEPEND_DIR}/imgui/imgui-docking-1.93.1/${DEPEND_BUILD_TYPE}")
+set(IMGUI_INCLUDE_DIR "${IMGUI_DIR}/include")
+set(IMGUI_LIB_DIR     "${IMGUI_DIR}/lib")
+set(IMGUI_BIN_DIR     "${IMGUI_DIR}/bin")
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
