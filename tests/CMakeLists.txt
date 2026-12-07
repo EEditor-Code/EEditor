@@ -5,6 +5,8 @@ add_executable(ee_tests
     test_eitem_model.cpp
     test_emanager.cpp
     test_eid.cpp
+    test_etimer.cpp
+    test_emainthreadpolling.cpp
     test_eitem_meta.cpp
     test_autogen.cpp
     test_reflection_cache.cpp

@@ -16,8 +16,9 @@ public:
 
     void addToItemTypeRoot(EItemPtr itemType);
 
-    EItemPtr getItemTypeRoot();
-    EItemPtr getItemSettingRoot();
+    EItemPtr getTypeRoot();
+    EItemPtr getSettingRoot();
+    EItemPtr getUIRoot();
 
     /**创建新文档，加入文档列表并设为当前文档。*/
     EDocumentPtr newDocument();
@@ -35,8 +36,9 @@ public:
     bool isTypeOf(const EString& candidateType, const EString& baseType) const;
 
 protected:
-    EItemPtr m_itemTypeRoot;
-    EItemPtr m_itemSettingRoot;
+    EItemPtr m_typeRoot;
+    EItemPtr m_settingRoot;
+    EItemPtr m_uiRoot;
     std::vector<EDocumentPtr> m_documents;
     EDocumentPtr m_currentDocument;
 

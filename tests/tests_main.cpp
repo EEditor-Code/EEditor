@@ -4,6 +4,8 @@
 #include "test_eitem_model.h"
 #include "test_emanager.h"
 #include "test_eid.h"
+#include "test_etimer.h"
+#include "test_emainthreadpolling.h"
 #include "test_eitem_meta.h"
 #include "test_autogen.h"
 #include "test_reflection_cache.h"
@@ -38,6 +40,8 @@ int main()
     testEModel();
     testEManager();
     testEID();
+    testETimer();
+    testEMainThreadPolling();
     testEItemMeta();
     testAutogen();
     testReflectionCache();

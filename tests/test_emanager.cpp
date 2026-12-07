@@ -61,19 +61,23 @@ void testSingletonAndRoots()
     CHECK(manager != nullptr);
     CHECK(EManager::instance() == manager);
 
-    EItemPtr typeRoot = manager->getItemTypeRoot();
+    EItemPtr typeRoot = manager->getTypeRoot();
     CHECK(typeRoot != nullptr);
     CHECK(typeRoot->getName() == "TypeRoot");
 
-    EItemPtr settingRoot = manager->getItemSettingRoot();
+    EItemPtr settingRoot = manager->getSettingRoot();
     CHECK(settingRoot != nullptr);
     CHECK(settingRoot->getName() == "Setting Root");
+
+    EItemPtr uiRoot = manager->getUIRoot();
+    CHECK(uiRoot != nullptr);
+    CHECK(uiRoot->getName() == "UI Root");
 }
 
 void testAddToItemTypeRoot()
 {
     EManager* manager = EManager::instance();
-    EItemPtr typeRoot = manager->getItemTypeRoot();
+    EItemPtr typeRoot = manager->getTypeRoot();
 
     const size_t before = typeRoot->getChildCount();
     EItemPtr type = createManagerTestType();

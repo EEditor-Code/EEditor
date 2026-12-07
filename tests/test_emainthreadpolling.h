@@ -1,0 +1,6 @@
+#ifndef TEST_EMAIN_THREAD_POLLING_H
+#define TEST_EMAIN_THREAD_POLLING_H
+
+void testEMainThreadPolling();
+
+#endif // TEST_EMAIN_THREAD_POLLING_H

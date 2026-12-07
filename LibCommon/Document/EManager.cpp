@@ -10,11 +10,14 @@ EManager* EManager::m_instance = nullptr;
 
 EManager::EManager()
 {
-    m_itemTypeRoot = new EItem();
-    m_itemTypeRoot->setName("TypeRoot");
+    m_typeRoot = new EItem();
+    m_typeRoot->setName("TypeRoot");
 
-    m_itemSettingRoot = new EItem();
-    m_itemSettingRoot->setName("Setting Root");
+    m_settingRoot = new EItem();
+    m_settingRoot->setName("Setting Root");
+
+    m_uiRoot = new EItem();
+    m_uiRoot->setName("UI Root");
 }
 
 EManager::~EManager() = default;
@@ -38,17 +41,22 @@ EManager* EManager::instance()
 
 void EManager::addToItemTypeRoot(EItemPtr itemType)
 {
-    m_itemTypeRoot->addChild(itemType);
+    m_typeRoot->addChild(itemType);
 }
 
-EItemPtr EManager::getItemTypeRoot()
+EItemPtr EManager::getTypeRoot()
 {
-    return m_itemTypeRoot;
+    return m_typeRoot;
 }
 
-EItemPtr EManager::getItemSettingRoot()
+EItemPtr EManager::getSettingRoot()
 {
-    return m_itemSettingRoot;
+    return m_settingRoot;
+}
+
+EItemPtr EManager::getUIRoot()
+{
+    return m_uiRoot;
 }
 
 EDocumentPtr EManager::newDocument()
@@ -73,7 +81,7 @@ EItemPtr EManager::newItem(const EString& itemTypeName)
 {
     EItemVisitorFinder visitor;
     visitor.targetName = itemTypeName;
-    visitor.travelEItem(m_itemTypeRoot);
+    visitor.travelEItem(m_typeRoot);
     return newItem(visitor.targetItem);
 }
 
@@ -118,7 +126,7 @@ bool EManager::isTypeOf(const EString& candidateType,
         return true;
     }
 
-    EItemPtr typeRoot = const_cast<EManager*>(this)->getItemTypeRoot();
+    EItemPtr typeRoot = const_cast<EManager*>(this)->getTypeRoot();
     if (!typeRoot)
     {
         return false;

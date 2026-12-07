@@ -24,10 +24,7 @@ include(EEAddReflection)
 add_subdirectory(LibCommon)
 add_subdirectory(ExeReflection)
 add_subdirectory(ExeCli)
-
-if(WIN32)
-    add_subdirectory(ExeUIImgui)
-endif()
+add_subdirectory(ExeUI)
 
 # 自动发现 Plugin* 插件（约定：Plugin*/CMakeLists.txt 必须存在）
 file(GLOB _ee_plugin_dirs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Plugin*")
