@@ -1,12 +1,20 @@
 #include "ImGUIMainWindow.h"
 
 #include <windows.h>
+#include <dwmapi.h>
 
 #include <vulkan/vulkan.h>
 
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_vulkan.h"
+
+#include "ImGUIFonts.h"
+#include "ImGUITheme.h"
+
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
 
 #include <ECommonDefines.h>
 
@@ -88,15 +96,19 @@ struct ImGUIMainWindow::Impl
     bool imguiContextCreated = false;
     bool backendsInitialized = false;
 
+    bool resizePending = false;
+    int pendingWidth = 0;
+    int pendingHeight = 0;
+
     bool initialize();
     bool setupVulkan();
     bool setupVulkanWindow();
+    void handleResize();
     void renderFrame(ImDrawData* drawData);
     void presentFrame();
     bool processMessages();
     bool beginFrame();
     void endFrame();
-    void drawUI();
     void shutdown();
 
     LRESULT handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -163,9 +175,11 @@ bool ImGUIMainWindow::Impl::setupVulkan()
         physicalDevice, &deviceInfo, allocator, &device));
     vkGetDeviceQueue(device, queueFamily, 0, &queue);
 
+    // 字体图集(重建瞬时可能 2 个) + 6 个工具栏图标占 sampled-image 描述符；
+    // 原最小值 8 没有余量，分配失败会在后端里直接 abort。
     VkDescriptorPoolSize poolSizes[] = {
         {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-         IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE},
+         IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 16},
         {VK_DESCRIPTOR_TYPE_SAMPLER,
          IMGUI_IMPL_VULKAN_MINIMUM_SAMPLER_POOL_SIZE},
     };
@@ -270,8 +284,7 @@ bool ImGUIMainWindow::Impl::initialize()
     }
     classRegistered = true;
 
-    const DWORD windowStyle = WS_OVERLAPPEDWINDOW
-                            & ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    const DWORD windowStyle = WS_OVERLAPPEDWINDOW;
     RECT windowRect = {0, 0, clientWidth, clientHeight};
     AdjustWindowRect(&windowRect, windowStyle, FALSE);
 
@@ -293,6 +306,18 @@ bool ImGUIMainWindow::Impl::initialize()
     {
         shutdown();
         return false;
+    }
+
+    // Win10/11 深色标题栏；属性 20 失败时回退到旧属性 19。
+    {
+        BOOL darkMode = TRUE;
+        if (FAILED(DwmSetWindowAttribute(
+                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &darkMode, sizeof(darkMode))))
+        {
+            DwmSetWindowAttribute(
+                hwnd, 19, &darkMode, sizeof(darkMode));
+        }
     }
 
     // 以窗口实际所在监视器的 DPI 为准，重新计算客户区物理尺寸。
@@ -356,11 +381,12 @@ bool ImGUIMainWindow::Impl::initialize()
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    ImGui::StyleColorsDark();
 
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.ScaleAllSizes(dpiScale);
-    style.FontScaleMain = dpiScale;
+    ImGUITheme::apply(dpiScale);
+    if (!ImGUIFonts::load())
+    {
+        ELOG_WARN("ImGUIFonts: fallback to ImGui default font");
+    }
 
     if (!ImGui_ImplWin32_Init(hwnd))
     {
@@ -393,7 +419,6 @@ bool ImGUIMainWindow::Impl::initialize()
         return false;
     }
     backendsInitialized = true;
-
     return true;
 }
 
@@ -435,6 +460,12 @@ void ImGUIMainWindow::Impl::renderFrame(ImDrawData* drawData)
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     checkVkResult(vkBeginCommandBuffer(frame->CommandBuffer, &beginInfo));
+
+    const ImVec4 canvas = ImGUITheme::tokens().canvas;
+    wd->ClearValue.color.float32[0] = canvas.x;
+    wd->ClearValue.color.float32[1] = canvas.y;
+    wd->ClearValue.color.float32[2] = canvas.z;
+    wd->ClearValue.color.float32[3] = 1.0f;
 
     VkRenderPassBeginInfo renderPassInfo = {};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -521,6 +552,46 @@ bool ImGUIMainWindow::Impl::processMessages()
     return !quit;
 }
 
+void ImGUIMainWindow::Impl::handleResize()
+{
+    if (!resizePending || !backendsInitialized
+        || device == VK_NULL_HANDLE || instance == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    resizePending = false;
+
+    if (pendingWidth <= 0 || pendingHeight <= 0)
+    {
+        return;
+    }
+
+    if (pendingWidth == mainWindowData.Width
+        && pendingHeight == mainWindowData.Height)
+    {
+        return;
+    }
+
+    vkDeviceWaitIdle(device);
+
+    ImGui_ImplVulkan_SetMinImageCount(kMinImageCount);
+    ImGui_ImplVulkanH_CreateOrResizeWindow(
+        instance,
+        physicalDevice,
+        device,
+        &mainWindowData,
+        queueFamily,
+        allocator,
+        pendingWidth,
+        pendingHeight,
+        kMinImageCount,
+        0);
+
+    mainWindowData.FrameIndex = 0;
+    swapChainRebuild = false;
+}
+
 bool ImGUIMainWindow::Impl::beginFrame()
 {
     if (!backendsInitialized || quit)
@@ -532,6 +603,19 @@ bool ImGUIMainWindow::Impl::beginFrame()
     {
         return false;
     }
+
+    if (swapChainRebuild && hwnd != nullptr)
+    {
+        RECT clientRect = {};
+        if (GetClientRect(hwnd, &clientRect))
+        {
+            pendingWidth = clientRect.right - clientRect.left;
+            pendingHeight = clientRect.bottom - clientRect.top;
+            resizePending = true;
+        }
+    }
+
+    handleResize();
 
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplWin32_NewFrame();
@@ -551,41 +635,17 @@ void ImGUIMainWindow::Impl::endFrame()
     }
 }
 
-void ImGUIMainWindow::Impl::drawUI()
-{
-    ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
-
-    ImGui::Begin("PluginUIImgui");
-    ImGui::TextUnformatted("PluginUIImgui is running (Vulkan backend).");
-    ImGui::TextUnformatted("The host executable contains no ImGui code.");
-    ImGui::Separator();
-
-    static float value = 0.5f;
-    ImGui::SliderFloat("Value", &value, 0.0f, 1.0f);
-
-    static int clickCount = 0;
-    if (ImGui::Button("Click Me"))
-    {
-        ++clickCount;
-    }
-    ImGui::SameLine();
-    ImGui::Text("Clicks: %d", clickCount);
-
-    ImGui::Separator();
-    if (ImGui::Button("Quit"))
-    {
-        PostMessageW(hwnd, WM_CLOSE, 0, 0);
-    }
-    ImGui::End();
-
-    ImGui::Begin("Dock Window");
-    ImGui::TextUnformatted("Drag this window into the dockspace.");
-    ImGui::End();
-}
-
 LRESULT ImGUIMainWindow::Impl::handleMessage(
     HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    if (msg == WM_SIZE && wParam != SIZE_MINIMIZED)
+    {
+        pendingWidth = LOWORD(lParam);
+        pendingHeight = HIWORD(lParam);
+        resizePending = pendingWidth > 0 && pendingHeight > 0;
+        return 0;
+    }
+
     if (ImGui::GetCurrentContext() != nullptr
         && ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
     {
@@ -701,11 +761,6 @@ bool ImGUIMainWindow::initialize()
 bool ImGUIMainWindow::beginFrame()
 {
     return m_impl->beginFrame();
-}
-
-void ImGUIMainWindow::drawUI()
-{
-    m_impl->drawUI();
 }
 
 void ImGUIMainWindow::endFrame()

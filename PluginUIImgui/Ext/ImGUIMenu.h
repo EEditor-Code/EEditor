@@ -10,6 +10,15 @@ class ImGUIMenu
 public:
     ImGUIMenu();
     ~ImGUIMenu();
+
+    /**绘制顶部主菜单栏。*/
+    void draw();
+
+    /**获取上一帧主菜单栏高度。*/
+    static float menuBarHeight();
+
+private:
+    static float s_menuBarHeight;
 };
 
 } // namespace PluginUIImgui

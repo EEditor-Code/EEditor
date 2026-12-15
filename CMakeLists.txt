@@ -20,6 +20,7 @@ else()
 endif()
 
 include(EEAddReflection)
+include(EEAddResource)
 
 add_subdirectory(LibCommon)
 add_subdirectory(ExeReflection)

@@ -14,6 +14,7 @@
 #include "test_matrix_scale.h"
 #include "test_string_util.h"
 #include "test_default_init.h"
+#include "test_i18n.h"
 
 #include <cstdio>
 #include <type_traits>
@@ -50,6 +51,7 @@ int main()
     testMatrixScale();
     testStringUtil();
     testDefaultInit();
+    testI18n();
 
     if (g_failures == 0)
     {

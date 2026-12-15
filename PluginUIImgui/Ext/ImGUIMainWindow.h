@@ -22,9 +22,6 @@ public:
     /**处理消息并开始一帧。*/
     bool beginFrame();
 
-    /**绘制 ImGui 内容。*/
-    void drawUI();
-
     /**结束一帧并提交渲染。*/
     void endFrame();
 

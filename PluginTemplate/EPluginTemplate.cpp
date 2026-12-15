@@ -3,6 +3,9 @@
 
 #include "EPluginTemplate.h"
 
+#include <I18n/EI18n.h>
+#include <PluginTemplateResource_autogen.h>
+
 EPluginTemplate::EPluginTemplate() = default;
 
 EPluginTemplate::~EPluginTemplate() = default;
@@ -19,11 +22,10 @@ EString EPluginTemplate::getDescription()
 
 void EPluginTemplate::registThis()
 {
-    // TODO: 反射生成链路接入后恢复：
-    //   PluginTemplate_registItem_autogen();
-    //   EManager::instance()->registerIcon(...);
-    //   EI18n::instance()->registerTable(...);
-    ELOG_INFO("EPluginTemplate is registered (open kernel: autogen/resource disabled)");
+    EI18n::instance()->registerTable(
+        getName(), "zh", PluginTemplate_getResource("i18n_zh.json"));
+    ELOG_INFO("EPluginTemplate is registered (i18n entries=%zu)",
+              EI18n::instance()->entryCount());
 }
 
 EPluginPtr EPluginExportFunction()

@@ -3,6 +3,7 @@
 
 #include <UI/EUIMainWindow.h>
 
+#include "../Ext/ImGUIEditorLayout.h"
 #include "../Ext/ImGUIMainWindow.h"
 
 class EUIMainWindowImgui;
@@ -21,6 +22,7 @@ public:
 
 private:
     PluginUIImgui::ImGUIMainWindow m_imguiWindow;
+    PluginUIImgui::ImGUIEditorLayout m_layout;
     bool m_imguiInitialized = false;
     bool m_frameStarted = false;
     bool m_closed = false;

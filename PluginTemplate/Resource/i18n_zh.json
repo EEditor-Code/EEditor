@@ -2,5 +2,7 @@
   "plugin": "PluginTemplate",
   "language": "zh",
   "entries": [
+    {"en": "Hello from PluginTemplate", "where": "示例条目", "zh": "来自 PluginTemplate 的问候"},
+    {"en": "PluginTemplate Sample", "where": "示例条目", "zh": "插件模板示例"}
   ]
 }

@@ -59,6 +59,9 @@ endif()
 # 生成 ExeReflection JSON 与 Items/*.h 的反射/autogen
 ee_add_reflection(${TARGET_NAME})
 
+# Resource/ 下的文件 → <build>/<target>/<target>Resource_autogen.h
+ee_add_resource(${TARGET_NAME})
+
 # 让 UI 宿主构建时同时产出插件，便于直接运行
 foreach(_host ExeCli ExeUI)
     if(TARGET ${_host})

@@ -26,3 +26,19 @@ LibCommon/log/log.h, LibCommon/log/log.cpp
 LibCommon/string/pystring.h, LibCommon/string/pystring.cpp
     Copyright Contributors to the Pystring project.
     Licensed under the BSD 3-Clause License.
+
+PluginUIImgui/Resource/uiFont.ttf (Roboto Regular)
+    Copyright 2011 Google Inc.
+    Licensed under the Apache License, Version 2.0.
+    http://www.apache.org/licenses/LICENSE-2.0
+    Source: Google Fonts static TTF (prepared by tools/prepare_ui_assets.py)
+
+PluginUIImgui/Resource/uiIcons.ttf (Lucide subset)
+    Lucide 1.91.0, Copyright (c) Lucide Contributors.
+    Licensed under the ISC License.
+    https://lucide.dev
+
+PluginUIImgui/Resource/uiMono.ttf (JetBrains Mono Regular)
+    Copyright 2020 The JetBrains Mono Project Authors.
+    Licensed under the SIL Open Font License, Version 1.1.
+    https://www.jetbrains.com/lp/mono/

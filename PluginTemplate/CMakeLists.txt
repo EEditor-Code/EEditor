@@ -42,6 +42,9 @@ endif()
 # ExeReflection 实现 --config 之前只生成配置，不挂运行 target。
 ee_add_reflection(${TARGET_NAME})
 
+# Resource/ 下的文件 → <build>/<target>/<target>Resource_autogen.h
+ee_add_resource(${TARGET_NAME})
+
 install(TARGETS ${TARGET_NAME}
     RUNTIME DESTINATION bin/${TARGET_NAME}
     ARCHIVE DESTINATION lib

@@ -6,6 +6,7 @@
 #include <Document/EManager.h>
 #include "Items/EUIMainWindowImgui.h"
 #include "Items/EUIMenuImgui.h"
+#include "Items/EUIToolBarImgui.h"
 
 EPluginUIImgui::EPluginUIImgui() = default;
 
@@ -29,6 +30,10 @@ void EPluginUIImgui::registThis()
 void EPluginUIImgui::initThis()
 {
     m_mainWindow = new EUIMainWindowImgui();
+
+    // 先画工具栏、后画菜单：菜单下拉弹层需要位于工具栏之上。
+    EUIToolBarImguiPtr toolBar(new EUIToolBarImgui());
+    m_mainWindow->addChild(toolBar);
 
     EUIMenuImguiPtr menu(new EUIMenuImgui());
     m_mainWindow->addChild(menu);

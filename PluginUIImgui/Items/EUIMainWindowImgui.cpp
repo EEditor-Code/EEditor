@@ -2,6 +2,8 @@
 
 #include <Thread/EMainThreadPolling.h>
 
+#include "imgui.h"
+
 EUIMainWindowImgui::EUIMainWindowImgui() = default;
 
 EUIMainWindowImgui::~EUIMainWindowImgui()
@@ -41,6 +43,11 @@ void EUIMainWindowImgui::tickBegin()
 
 void EUIMainWindowImgui::tick()
 {
+    if (ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+    m_layout.draw();
 }
 
 void EUIMainWindowImgui::tickEnd()
@@ -50,7 +57,6 @@ void EUIMainWindowImgui::tickEnd()
         return;
     }
 
-    m_imguiWindow.drawUI();
     m_imguiWindow.endFrame();
     m_frameStarted = false;
 }
