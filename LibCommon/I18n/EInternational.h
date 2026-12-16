@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#ifndef E_I18N_H
-#define E_I18N_H
+#ifndef E_INTERNATIONAL_H
+#define E_INTERNATIONAL_H
 
 #include <DefineLibCommon.h>
 #include <Variant/EString.h>
@@ -30,10 +30,10 @@
  * 线程: registerTable/resolveLanguage 在启动单线程期完成; translate 只读表(漏译记录
  * 假定与 UI 同线程调用)。
  */
-class COMMON_DLL EI18n
+class COMMON_DLL EInternational
 {
 public:
-    static EI18n* instance();
+    static EInternational* instance();
 
     /**注册插件的语言表(JSON 字节); lang 为空时取 JSON 内 "language" 字段*/
     void registerTable(const EString& pluginName, const EString& lang, const EResource& json);
@@ -54,15 +54,15 @@ public:
     size_t entryCount() const;
 
 private:
-    EI18n();
-    ~EI18n();
-    EI18n(const EI18n&) = delete;
-    EI18n& operator=(const EI18n&) = delete;
+    EInternational();
+    ~EInternational();
+    EInternational(const EInternational&) = delete;
+    EInternational& operator=(const EInternational&) = delete;
 
     /**语言码归一: 小写化; "zh*" → "zh"; 空 → "en"*/
     static EString normalizeLang(const EString& raw);
 
-    static EI18n* m_instance;
+    static EInternational* m_instance;
 
     std::map<EString, std::map<EString, EString>> m_tables;  // lang -> (en -> 译文)
     std::map<EString, EString> m_where;                      // en -> where(诊断用)
@@ -70,4 +70,4 @@ private:
     mutable std::set<EString> m_missing;                     // 非 en 期间未命中的 en
 };
 
-#endif // E_I18N_H
+#endif // E_INTERNATIONAL_H

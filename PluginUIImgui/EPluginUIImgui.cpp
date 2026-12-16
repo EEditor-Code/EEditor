@@ -4,9 +4,12 @@
 #include "EPluginUIImgui.h"
 
 #include <Document/EManager.h>
+#include "Items/EUILogImgui.h"
 #include "Items/EUIMainWindowImgui.h"
 #include "Items/EUIMenuImgui.h"
+#include "Items/EUIPropertyImgui.h"
 #include "Items/EUIToolBarImgui.h"
+#include "Items/EUITreeImgui.h"
 
 EPluginUIImgui::EPluginUIImgui() = default;
 
@@ -31,9 +34,19 @@ void EPluginUIImgui::initThis()
 {
     m_mainWindow = new EUIMainWindowImgui();
 
-    // 先画工具栏、后画菜单：菜单下拉弹层需要位于工具栏之上。
+    // 子节点顺序：ToolBar → Tree → Property → Log → Menu。
+    // MainWindow 的 tickBegin 已创建 DockSpace；Menu 放最后，保证下拉弹层在最上层。
     EUIToolBarImguiPtr toolBar(new EUIToolBarImgui());
     m_mainWindow->addChild(toolBar);
+
+    EUITreeImguiPtr tree(new EUITreeImgui());
+    m_mainWindow->addChild(tree);
+
+    EUIPropertyImguiPtr property(new EUIPropertyImgui());
+    m_mainWindow->addChild(property);
+
+    EUILogImguiPtr log(new EUILogImgui());
+    m_mainWindow->addChild(log);
 
     EUIMenuImguiPtr menu(new EUIMenuImgui());
     m_mainWindow->addChild(menu);

@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "EI18n.h"
+#include "EInternational.h"
 #include <ECommonDefines.h>
 #include <nlohmann/json.hpp>
 
 #include <cstdlib>
 
-EI18n* EI18n::m_instance = nullptr;
+EInternational* EInternational::m_instance = nullptr;
 
-EI18n* EI18n::instance()
+EInternational* EInternational::instance()
 {
     if (m_instance == nullptr)
     {
-        m_instance = new EI18n();
+        m_instance = new EInternational();
     }
     return m_instance;
 }
 
-EI18n::EI18n()
+EInternational::EInternational()
 {
     resolveLanguage();
 }
 
-EI18n::~EI18n()
+EInternational::~EInternational()
 {
 }
 
-EString EI18n::normalizeLang(const EString& raw)
+EString EInternational::normalizeLang(const EString& raw)
 {
     if (raw.empty())
     {
@@ -45,7 +45,7 @@ EString EI18n::normalizeLang(const EString& raw)
     return low;
 }
 
-void EI18n::registerTable(const EString& pluginName, const EString& lang, const EResource& json)
+void EInternational::registerTable(const EString& pluginName, const EString& lang, const EResource& json)
 {
     if (!json.isValid() || json.data.empty())
     {
@@ -108,7 +108,7 @@ void EI18n::registerTable(const EString& pluginName, const EString& lang, const 
               pluginName.c_str(), added, useLang.c_str(), conflicts, entryCount());
 }
 
-EString EI18n::translate(const EString& en) const
+EString EInternational::translate(const EString& en) const
 {
     if (m_language == "en" || en.empty())
     {
@@ -132,17 +132,17 @@ EString EI18n::translate(const EString& en) const
     return en;
 }
 
-void EI18n::setLanguage(const EString& lang)
+void EInternational::setLanguage(const EString& lang)
 {
     m_language = normalizeLang(lang);
 }
 
-const EString& EI18n::getLanguage() const
+const EString& EInternational::getLanguage() const
 {
     return m_language;
 }
 
-void EI18n::resolveLanguage()
+void EInternational::resolveLanguage()
 {
     // 语言来源: EE_LANG 环境变量(自动化测试优先) > 默认英文
     const char* env = std::getenv("EE_LANG");
@@ -156,12 +156,12 @@ void EI18n::resolveLanguage()
     ELOG_INFO("i18n: language default = en");
 }
 
-EStringList EI18n::missing() const
+EStringList EInternational::missing() const
 {
     return EStringList(m_missing.begin(), m_missing.end());
 }
 
-size_t EI18n::entryCount() const
+size_t EInternational::entryCount() const
 {
     size_t n = 0;
     for (const auto& kv : m_tables)

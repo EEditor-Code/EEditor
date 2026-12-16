@@ -1,7 +1,7 @@
 #include "test_i18n.h"
 #include "test_check.h"
 
-#include <I18n/EI18n.h>
+#include <I18n/EInternational.h>
 #include <Resource/EResource.h>
 
 #include <cstring>
@@ -19,7 +19,7 @@ EResource makeJsonResource(const char* json)
 
 void testI18n()
 {
-    EI18n* i18n = EI18n::instance();
+    EInternational* i18n = EInternational::instance();
     const size_t before = i18n->entryCount();
 
     // 相对计数：单例可能已被其他用例/插件注册过表

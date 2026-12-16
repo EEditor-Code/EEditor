@@ -135,7 +135,7 @@ ImGUILogPanel::ImGUILogPanel()
         {"09:12:01", "DEBUG", "ImGUIMainWindow.cpp:335 initialize", "DPI scale=1.00, client=1280x720"},
         {"09:12:01", "INFO", "ImGUIFonts.cpp:89 load", "UI 13px + icons yes + mono yes"},
         {"09:12:02", "WARN", "EFileInfo.cpp:204 getWritableDataDir", "fallback to user data directory"},
-        {"09:12:03", "DEBUG", "ImGUIEditorLayout.cpp:84 draw", "default dock layout applied"},
+        {"09:12:03", "DEBUG", "ImGUIMainWindow.cpp:621 drawDockSpace", "default dock layout applied"},
         {"09:12:05", "INFO", "EPluginTemplate.cpp:28 registThis", "i18n entries=2"},
         {"09:12:06", "ERROR", "EItem.cpp:103 addChild", "cannot add an ancestor as a child"},
         {"09:12:07", "INFO", "main.cpp:40 main", "ExeUI main loop started"},
@@ -170,8 +170,10 @@ void ImGUILogPanel::copyVisible() const
 
 void ImGUILogPanel::draw()
 {
+    // 步骤 1：创建 Log 面板窗口。
     ImGui::Begin("Log");
 
+    // 步骤 2：绘制顶部操作按钮（清空、复制、自动滚动开关）。
     if (UI::iconButton("##logClear", UiIcon::Delete, "Clear"))
     {
         m_lines.clear();
@@ -188,9 +190,11 @@ void ImGUILogPanel::draw()
         m_autoScroll = !m_autoScroll;
     }
 
+    // 步骤 3：绘制日志过滤搜索框。
     UI::searchField("##LogFilter", m_filter,
                     IM_ARRAYSIZE(m_filter), "Filter...");
 
+    // 步骤 4：绘制窗口空白区域右键菜单。
     if (ImGui::BeginPopupContextWindow(
             "##LogContext", ImGuiPopupFlags_MouseButtonRight))
     {
@@ -201,6 +205,7 @@ void ImGUILogPanel::draw()
         ImGui::EndPopup();
     }
 
+    // 步骤 5：切换等宽字体，并创建可滚动的日志列表子区域。
     ImFont* mono = ImGUIFonts::monoFont();
     if (mono != nullptr)
     {
@@ -220,6 +225,7 @@ void ImGUILogPanel::draw()
     const float columnGap = dp(8.0f);
     const float badgeHeight = ImGui::GetFontSize() + dp(2.0f);
 
+    // 步骤 6：逐行遍历日志，过滤后绘制行背景、选择区域、右键菜单及时间/级别/位置/内容列。
     bool clearRequested = false;
     for (size_t index = 0; index < m_lines.size(); ++index)
     {
@@ -295,11 +301,13 @@ void ImGUILogPanel::draw()
             break;
         }
     }
+    // 步骤 7：处理遍历期间请求的清空操作。
     if (clearRequested)
     {
         m_lines.clear();
     }
 
+    // 步骤 8：自动滚动到底部，并恢复字体/关闭子区域与面板窗口。
     if (m_autoScroll && atBottom)
     {
         ImGui::SetScrollHereY(1.0f);

@@ -30,6 +30,7 @@ float ImGUIToolBar::toolbarHeight()
 
 void ImGUIToolBar::draw()
 {
+    // 步骤 1：获取主视口、样式和菜单栏高度，准备工具栏尺寸。
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiStyle& style = ImGui::GetStyle();
 
@@ -43,6 +44,7 @@ void ImGUIToolBar::draw()
     const float iconFontSize = 18.0f;
     const float separatorHeight = ImGUITheme::dp(20.0f);
 
+    // 步骤 2：将工具栏窗口定位到菜单栏正下方，宽度占满主视口。
     ImGui::SetNextWindowPos(ImVec2(
         viewport->Pos.x,
         viewport->Pos.y + menuBarHeight));
@@ -58,6 +60,7 @@ void ImGUIToolBar::draw()
         | ImGuiWindowFlags_NoScrollbar
         | ImGuiWindowFlags_NoScrollWithMouse;
 
+    // 步骤 3：压缩工具栏内边距和按钮间距，使图标按钮单行居中显示。
     // 顶部留 3px，使 26px 高的图标按钮在 32px 高的工具栏中垂直居中。
     ImGui::PushStyleVar(
         ImGuiStyleVar_WindowPadding,
@@ -68,6 +71,7 @@ void ImGUIToolBar::draw()
     ImGui::Begin("##EEditorToolBar", nullptr, flags);
     s_toolbarHeight = ImGui::GetWindowSize().y;
 
+    // 步骤 4：绘制文件操作按钮。
     if (UI::iconButton("##toolbarNew", UiIcon::New, "New",
                        false, true, iconFontSize))
     {
@@ -86,6 +90,7 @@ void ImGUIToolBar::draw()
         ELOG_INFO("ImGUIToolBar: Save");
     }
 
+    // 步骤 5：绘制分隔线以及 Select/Move/Rotate 工具模式按钮。
     UI::verticalSeparator(separatorHeight);
 
     if (UI::iconButton("##toolbarSelect", UiIcon::Select, "Select",
@@ -109,6 +114,7 @@ void ImGUIToolBar::draw()
         ELOG_INFO("ImGUIToolBar: Rotate");
     }
 
+    // 步骤 6：结束工具栏窗口并恢复样式。
     ImGui::End();
     ImGui::PopStyleVar(2);
 }

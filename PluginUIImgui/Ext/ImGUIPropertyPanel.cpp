@@ -128,12 +128,14 @@ constexpr float kColorDefault[4] = {0.23f, 0.55f, 0.95f, 1.0f};
 
 void ImGUIPropertyPanel::draw()
 {
+    // 步骤 1：创建 Inspector 面板窗口并绘制属性搜索框。
     ImGui::Begin("Inspector");
 
     UI::searchField("##PropertySearch", m_search,
                     IM_ARRAYSIZE(m_search), "Search properties...");
     ImGui::Spacing();
 
+    // 步骤 2：绘制 General 基础属性分组。
     if (UI::sectionHeader("General", UiIcon::Settings, true)
         && beginGroupTable("##GeneralTable"))
     {
@@ -172,6 +174,7 @@ void ImGUIPropertyPanel::draw()
         endGroupTable();
     }
 
+    // 步骤 3：绘制 Transform 变换属性分组。
     if (UI::sectionHeader("Transform", UiIcon::Move, true)
         && beginGroupTable("##TransformTable"))
     {
@@ -238,6 +241,7 @@ void ImGUIPropertyPanel::draw()
         endGroupTable();
     }
 
+    // 步骤 4：绘制 Appearance 外观属性分组。
     if (UI::sectionHeader("Appearance", UiIcon::Eye, true)
         && beginGroupTable("##AppearanceTable"))
     {
@@ -261,6 +265,7 @@ void ImGUIPropertyPanel::draw()
         endGroupTable();
     }
 
+    // 步骤 5：绘制 Advanced 高级属性与函数按钮分组。
     if (UI::sectionHeader("Advanced", UiIcon::Ellipsis, true)
         && beginGroupTable("##AdvancedTable"))
     {
@@ -285,6 +290,7 @@ void ImGUIPropertyPanel::draw()
         endGroupTable();
     }
 
+    // 步骤 6：结束 Inspector 面板窗口。
     ImGui::End();
 }
 

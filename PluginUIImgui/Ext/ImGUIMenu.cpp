@@ -22,18 +22,21 @@ float ImGUIMenu::menuBarHeight()
 
 void ImGUIMenu::draw()
 {
+    // 步骤 1：临时放大菜单栏的上下内边距，让菜单栏高度更大。
     ImGuiStyle& style = ImGui::GetStyle();
     // 13px 字体 + 6.5px 上下 padding = 26px 菜单栏
     ImGui::PushStyleVar(
         ImGuiStyleVar_FramePadding,
         ImVec2(ImGUITheme::dp(10.0f), ImGUITheme::dp(6.5f)));
 
+    // 步骤 2：开始主菜单栏；不可见时恢复样式并退出。
     if (!ImGui::BeginMainMenuBar())
     {
         ImGui::PopStyleVar();
         return;
     }
 
+    // 步骤 3：绘制 File 菜单。
     if (ImGui::BeginMenu("File"))
     {
         if (UI::menuItem("New", UiIcon::New, "Ctrl+N"))
@@ -56,6 +59,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
+    // 步骤 4：绘制 Create 菜单。
     if (ImGui::BeginMenu("Create"))
     {
         if (UI::menuItem("Box", UiIcon::Box))
@@ -73,6 +77,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
+    // 步骤 5：绘制 Help 菜单。
     if (ImGui::BeginMenu("Help"))
     {
         if (UI::menuItem("About", UiIcon::Info))
@@ -82,6 +87,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
+    // 步骤 6：记录菜单栏实际高度，结束主菜单栏并恢复样式。
     s_menuBarHeight = ImGui::GetWindowSize().y;
     ImGui::EndMainMenuBar();
     ImGui::PopStyleVar();

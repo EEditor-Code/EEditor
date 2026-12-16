@@ -2,8 +2,6 @@
 
 #include <Thread/EMainThreadPolling.h>
 
-#include "imgui.h"
-
 EUIMainWindowImgui::EUIMainWindowImgui() = default;
 
 EUIMainWindowImgui::~EUIMainWindowImgui()
@@ -43,11 +41,7 @@ void EUIMainWindowImgui::tickBegin()
 
 void EUIMainWindowImgui::tick()
 {
-    if (ImGui::GetCurrentContext() == nullptr)
-    {
-        return;
-    }
-    m_layout.draw();
+    // 不再绘制布局，布局已由 ImGUIMainWindow::beginFrame 创建。
 }
 
 void EUIMainWindowImgui::tickEnd()
