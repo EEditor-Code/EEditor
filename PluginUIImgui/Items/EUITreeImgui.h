@@ -3,7 +3,7 @@
 
 #include <UI/EUITree.h>
 
-#include "../Ext/ImGUIHierarchyPanel.h"
+#include "../Ext/ImGUITreePanel.h"
 
 class EUITreeImgui;
 typedef ESmartPtr<EUITreeImgui> EUITreeImguiPtr;
@@ -19,8 +19,10 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    virtual void setModel(const EModelPtr& model);
+
 private:
-    PluginUIImgui::ImGUIHierarchyPanel m_panel;
+    PluginUIImgui::ImGUITreePanel m_panel;
 };
 
 #endif // H_EUITreeImgui

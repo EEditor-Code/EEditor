@@ -6,7 +6,7 @@
 
 ```text
 ImGUIEditorLayout
-├─ ImGUIHierarchyPanel
+├─ ImGUITreePanel
 ├─ ImGUIPropertyPanel
 └─ ImGUILogPanel
 ```
@@ -51,7 +51,7 @@ EUIMainWindowImgui
 
 EUIMainWindowImgui 子节点
 ├─ EUIToolBarImgui          → ImGUIToolBar
-├─ EUITreeImgui             → ImGUIHierarchyPanel
+├─ EUITreeImgui             → ImGUITreePanel
 ├─ EUIPropertyImgui         → ImGUIPropertyPanel
 ├─ EUILogImgui              → ImGUILogPanel
 └─ EUIMenuImgui             → ImGUIMenu
@@ -159,7 +159,7 @@ public:
     virtual void tickEnd();
 
 private:
-    PluginUIImgui::ImGUIHierarchyPanel m_panel;
+    PluginUIImgui::ImGUITreePanel m_panel;
 };
 ```
 
@@ -418,7 +418,7 @@ ETimer
      → ImGUIToolBar::draw
 
    EUITreeImgui::tick
-     → ImGUIHierarchyPanel::draw
+     → ImGUITreePanel::draw
 
    EUIPropertyImgui::tick
      → ImGUIPropertyPanel::draw

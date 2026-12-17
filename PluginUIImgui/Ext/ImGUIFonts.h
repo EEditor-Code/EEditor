@@ -22,6 +22,9 @@ bool hasIcons();
 /**日志/等宽文本字体(可能为空)。*/
 ImFont* monoFont();
 
+/**树节点专用字体: 图标字形整体下移, 与文字基线平齐(可能为空)。*/
+ImFont* treeFont();
+
 } // namespace ImGUIFonts
 
 } // namespace PluginUIImgui

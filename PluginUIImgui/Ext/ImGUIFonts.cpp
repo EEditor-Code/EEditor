@@ -18,6 +18,7 @@ namespace
 bool s_loaded = false;
 bool s_hasIcons = false;
 ImFont* s_monoFont = nullptr;
+ImFont* s_treeFont = nullptr;
 
 } // namespace
 
@@ -70,6 +71,31 @@ bool load()
         }
     }
 
+    // 树节点字体: 复制一份正文+图标字体, 图标整体下移与文字平齐
+    // (Lucide 图标无降部, 嵌入文本行时视觉偏上)。
+    if (body != nullptr && s_uiFont.isValid() && s_hasIcons)
+    {
+        ImFont* treeBody = io.Fonts->AddFontFromMemoryTTF(
+            s_uiFont.data.data(), static_cast<int>(s_uiFont.data.size()),
+            13.0f, &textConfig);
+        if (treeBody != nullptr)
+        {
+            ImFontConfig treeIconConfig;
+            treeIconConfig.MergeMode = true;
+            treeIconConfig.FontDataOwnedByAtlas = false;
+            treeIconConfig.GlyphMinAdvanceX = 14.0f;
+            treeIconConfig.PixelSnapH = true;
+            treeIconConfig.GlyphOffset = ImVec2(0.0f, 1.5f);
+            if (io.Fonts->AddFontFromMemoryTTF(
+                    s_icons.data.data(),
+                    static_cast<int>(s_icons.data.size()),
+                    14.0f, &treeIconConfig) != nullptr)
+            {
+                s_treeFont = treeBody;
+            }
+        }
+    }
+
     if (s_mono.isValid())
     {
         ImFontConfig monoConfig;
@@ -98,6 +124,11 @@ bool hasIcons()
 ImFont* monoFont()
 {
     return s_monoFont;
+}
+
+ImFont* treeFont()
+{
+    return s_treeFont;
 }
 
 } // namespace ImGUIFonts

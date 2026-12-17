@@ -140,7 +140,8 @@ void apply(float dpiScale)
     col[ImGuiCol_ButtonHovered] = c.buttonHover;
     col[ImGuiCol_ButtonActive] = c.selection;
     col[ImGuiCol_Header] = c.selection;
-    col[ImGuiCol_HeaderHovered] = c.rowHover;
+    // 与树节点统一：悬停高亮色与选中色保持一致。
+    col[ImGuiCol_HeaderHovered] = c.selection;
     col[ImGuiCol_HeaderActive] = c.selection;
     col[ImGuiCol_Separator] = c.border;
     col[ImGuiCol_SeparatorHovered] = c.accentHover;

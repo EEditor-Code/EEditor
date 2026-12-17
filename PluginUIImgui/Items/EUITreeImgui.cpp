@@ -23,3 +23,18 @@ void EUITreeImgui::tick()
 void EUITreeImgui::tickEnd()
 {
 }
+
+void EUITreeImgui::setModel(const EModelPtr& model)
+{
+    // 步骤 1：基类保存模型引用，保证绑定期间模型存活。
+    EUITree::setModel(model);
+
+    // 步骤 2：把模型交给 Ext 面板，面板按模型树绘制。
+    m_panel.setModel(model);
+
+    // 步骤 3：打印绑定结果便于验证。
+    ELOG_INFO("EUITreeImgui::setModel root=%p",
+              model != nullptr
+                  ? static_cast<void*>(model->getRoot().get())
+                  : nullptr);
+}

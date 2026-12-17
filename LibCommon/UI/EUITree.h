@@ -3,6 +3,7 @@
 
 #include "EUIBase.h"
 #include <DefineLibCommon.h>
+#include <Item/EModel.h>
 
 /**
  * @brief Tree UI element
@@ -19,7 +20,13 @@ public:
 
     virtual EString getType();
 
+    /**绑定对象树模型。*/
+    virtual void setModel(const EModelPtr& model);
+    /**获取当前绑定的对象树模型。*/
+    const EModelPtr& getModel() const;
+
 protected:
+    EModelPtr m_model;
 };
 
 typedef ESmartPtr<EUITree> EUITreePtr;

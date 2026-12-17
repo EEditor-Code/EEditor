@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
+#include "Document/EManager.h"
 #include <ECommonDefines.h>
 #include <Plugin/EPluginLoader.h>
 #include <Thread/EMainThreadPolling.h>
@@ -35,6 +36,46 @@ int main(int argc, char* argv[])
                   i,
                   plugin->getName().c_str(),
                   plugin->getDescription().c_str());
+    }
+
+    //new a EDocument, just for testing
+    EDocumentPtr document = EManager::instance()->newDocument();
+    if (document != nullptr)
+    {
+        EModelPtr model = document->getTreeModel();
+        if (model != nullptr)
+        {
+            EItemPtr root = model->getRoot();
+
+            // 构建测试树：Tree Root → Scene(Assembly(Base/Arm), Camera), Lights(Sun)
+            EItemPtr scene(new EItem());
+            scene->setName("Scene");
+            root->addChild(scene);
+
+            EItemPtr assembly(new EItem());
+            assembly->setName("SceneChild");
+            scene->addChild(assembly);
+
+            EItemPtr base(new EItem());
+            base->setName("Base");
+            assembly->addChild(base);
+
+            EItemPtr arm(new EItem());
+            arm->setName("Arm");
+            assembly->addChild(arm);
+
+            EItemPtr camera(new EItem());
+            camera->setName("Camera");
+            scene->addChild(camera);
+
+            EItemPtr lights(new EItem());
+            lights->setName("Lights");
+            root->addChild(lights);
+
+            EItemPtr sun(new EItem());
+            sun->setName("Sun");
+            lights->addChild(sun);
+        }
     }
 
     ELOG_INFO("ExeUI main loop started");

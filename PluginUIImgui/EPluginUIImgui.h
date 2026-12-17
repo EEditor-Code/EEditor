@@ -2,11 +2,13 @@
 #define H_EPluginUIImgui
 
 #include <ECommonDefines.h>
+#include <Document/EDocument.h>
 #include <Plugin/EPlugin.h>
 #include <Timer/ETimer.h>
 
 #include "DefinePluginUIImgui.h"
 #include "Items/EUIMainWindowImgui.h"
+#include "Items/EUITreeImgui.h"
 #include "Items/EUIVisitorTick.h"
 
 class EPluginUIImgui;
@@ -26,10 +28,13 @@ public:
 
 private:
     void onTimerTimeout();
+    void onNewDocument(const EDocumentPtr& document);
 
     EUIMainWindowImguiPtr m_mainWindow;
+    EUITreeImguiPtr m_tree;
     EUIVisitorTickPtr m_visitorTick;
     ETimer m_timer;
+    int m_newDocumentRegId = -1;
 };
 
 /**Interface of PluginUIImgui*/

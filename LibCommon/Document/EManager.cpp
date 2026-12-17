@@ -64,6 +64,16 @@ EDocumentPtr EManager::newDocument()
     EDocumentPtr document(new EDocument());
     m_documents.push_back(document);
     m_currentDocument = document;
+
+    for (const EDelegateNewDocument& newDocumentDelegate
+         : m_newDocumentDelegates)
+    {
+        if (newDocumentDelegate.has_target())
+        {
+            newDocumentDelegate(document);
+        }
+    }
+
     return document;
 }
 
@@ -75,6 +85,24 @@ EDocumentPtr EManager::getCurrentDocument() const
 void EManager::setCurrentDocument(const EDocumentPtr& document)
 {
     m_currentDocument = document;
+}
+
+int EManager::registDelegateNewDocument(const EDelegateNewDocument& delegate)
+{
+    m_newDocumentDelegates.push_back(delegate);
+    return delegate.getId();
+}
+
+void EManager::unregistDelegateNewDocument(int id)
+{
+    m_newDocumentDelegates.erase(
+        std::remove_if(m_newDocumentDelegates.begin(),
+                       m_newDocumentDelegates.end(),
+                       [id](const EDelegateNewDocument& delegate)
+                       {
+                           return delegate.getId() == id;
+                       }),
+        m_newDocumentDelegates.end());
 }
 
 EItemPtr EManager::newItem(const EString& itemTypeName)

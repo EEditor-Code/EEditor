@@ -13,7 +13,15 @@
 
 EPluginUIImgui::EPluginUIImgui() = default;
 
-EPluginUIImgui::~EPluginUIImgui() = default;
+EPluginUIImgui::~EPluginUIImgui()
+{
+    EManager* manager = EManager::instance();
+    if (manager != nullptr && m_newDocumentRegId >= 0)
+    {
+        manager->unregistDelegateNewDocument(m_newDocumentRegId);
+        m_newDocumentRegId = -1;
+    }
+}
 
 EString EPluginUIImgui::getName()
 {
@@ -39,8 +47,8 @@ void EPluginUIImgui::initThis()
     EUIToolBarImguiPtr toolBar(new EUIToolBarImgui());
     m_mainWindow->addChild(toolBar);
 
-    EUITreeImguiPtr tree(new EUITreeImgui());
-    m_mainWindow->addChild(tree);
+    m_tree = new EUITreeImgui();
+    m_mainWindow->addChild(m_tree);
 
     EUIPropertyImguiPtr property(new EUIPropertyImgui());
     m_mainWindow->addChild(property);
@@ -61,6 +69,22 @@ void EPluginUIImgui::initThis()
 
     m_timer.timeout = EBind<&EPluginUIImgui::onTimerTimeout>(this);
     m_timer.start(16);
+
+    m_newDocumentRegId = EManager::instance()->registDelegateNewDocument(
+        EBind<&EPluginUIImgui::onNewDocument>(this));
+}
+
+void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
+{
+    ELOG_INFO("EPluginUIImgui::onNewDocument document=%p",
+              static_cast<void*>(document.get()));
+
+    if (document == nullptr || m_tree == nullptr)
+    {
+        return;
+    }
+
+    m_tree->setModel(document->getTreeModel());
 }
 
 void EPluginUIImgui::onTimerTimeout()

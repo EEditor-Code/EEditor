@@ -3,10 +3,14 @@
 
 #include <DefineLibCommon.h>
 #include <ECommonDefines.h>
+#include <Delegate/delegate.h>
 #include <Item/EItem.h>
 #include <Document/EDocument.h>
 
 #include <vector>
+
+/**新文档创建事件代理：参数为刚创建的文档。*/
+using EDelegateNewDocument = EDelegate<void(const EDocumentPtr&)>;
 
 /**EItem 类型管理器：用 EItem 对象表示类型，维护类型树与对象创建。*/
 class COMMON_DLL EManager
@@ -27,6 +31,11 @@ public:
     /**设置当前文档。*/
     void setCurrentDocument(const EDocumentPtr& document);
 
+    /**注册新文档创建事件回调，返回用于注销的句柄。*/
+    int registDelegateNewDocument(const EDelegateNewDocument& delegate);
+    /**注销新文档创建事件回调。*/
+    void unregistDelegateNewDocument(int id);
+
     /**按类型名创建对象（工厂函数由反射注册）。*/
     EItemPtr newItem(const EString& itemTypeName);
     /**按类型节点创建对象。*/
@@ -41,6 +50,7 @@ protected:
     EItemPtr m_uiRoot;
     std::vector<EDocumentPtr> m_documents;
     EDocumentPtr m_currentDocument;
+    std::vector<EDelegateNewDocument> m_newDocumentDelegates;
 
     EManager();
     virtual ~EManager();

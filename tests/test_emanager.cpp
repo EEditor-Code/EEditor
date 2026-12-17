@@ -153,6 +153,53 @@ void testDocuments()
     manager->setCurrentDocument(previous);
 }
 
+class NewDocumentListener
+{
+public:
+    void onNewDocument(const EDocumentPtr& document)
+    {
+        ++count;
+        lastDocument = document;
+    }
+
+    int count = 0;
+    EDocumentPtr lastDocument;
+};
+
+void testNewDocumentDelegate()
+{
+    EManager* manager = EManager::instance();
+    EDocumentPtr previous = manager->getCurrentDocument();
+
+    NewDocumentListener listenerA;
+    NewDocumentListener listenerB;
+    const int idA = manager->registDelegateNewDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerA));
+    const int idB = manager->registDelegateNewDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerB));
+
+    EDocumentPtr first = manager->newDocument();
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 1);
+    CHECK(listenerB.lastDocument == first);
+    CHECK(manager->getCurrentDocument() == first);
+
+    manager->unregistDelegateNewDocument(idA);
+
+    EDocumentPtr second = manager->newDocument();
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 2);
+    CHECK(listenerB.lastDocument == second);
+
+    manager->unregistDelegateNewDocument(idB);
+    manager->newDocument();
+    CHECK(listenerB.count == 2);
+
+    manager->setCurrentDocument(previous);
+}
+
 void testIsTypeOf()
 {
     EManager* manager = EManager::instance();
@@ -178,5 +225,6 @@ void testEManager()
     testNewItemByTypeNode();
     testNewItemByName();
     testDocuments();
+    testNewDocumentDelegate();
     testIsTypeOf();
 }

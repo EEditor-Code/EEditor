@@ -71,10 +71,16 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     {
         ImGui::PushFont(nullptr, fontSize);
     }
+    // 与树节点统一：选中/悬停/按下都使用选中背景色。
     if (active)
     {
-        ImGui::PushStyleColor(ImGuiCol_Button, tokens().accent);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().accentHover);
+        ImGui::PushStyleColor(ImGuiCol_Button, tokens().selection);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selection);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selection);
+    }
+    else
+    {
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selection);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selection);
     }
 
@@ -112,6 +118,10 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     if (active)
     {
         ImGui::PopStyleColor(3);
+    }
+    else
+    {
+        ImGui::PopStyleColor(2);
     }
     if (fontSize > 0.0f)
     {
