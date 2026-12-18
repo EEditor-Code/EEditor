@@ -4,6 +4,7 @@
 #include "EPluginUIImgui.h"
 
 #include <Document/EManager.h>
+#include <PluginUIImgui_autogen.hpp>
 #include "Items/EUILogImgui.h"
 #include "Items/EUIMainWindowImgui.h"
 #include "Items/EUIMenuImgui.h"
@@ -35,6 +36,7 @@ EString EPluginUIImgui::getDescription()
 
 void EPluginUIImgui::registThis()
 {
+    PluginUIImgui_registItem_autogen();
     ELOG_INFO("EPluginUIImgui is registered");
 }
 

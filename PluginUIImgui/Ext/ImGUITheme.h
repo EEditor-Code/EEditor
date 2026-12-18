@@ -27,7 +27,8 @@ struct ThemeColors
     ImVec4 textDisabled;  // #6E6E6E
     ImVec4 accent;        // #3794FF
     ImVec4 accentHover;   // #4DA3FF
-    ImVec4 selection;     // #094771
+    ImVec4 selection;     // #094771 选中背景(深蓝)
+    ImVec4 selectionHover;// #17618F 悬停背景(浅一档蓝)
     ImVec4 rowHover;      // #2A2D2E
     ImVec4 button;        // #333333
     ImVec4 buttonHover;   // #3F3F46

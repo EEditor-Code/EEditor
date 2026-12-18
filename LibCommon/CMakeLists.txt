@@ -16,7 +16,7 @@ target_include_directories(${TARGET_NAME}
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
         $<INSTALL_INTERFACE:include/${TARGET_NAME}>)
 
-# I18n 内部使用 nlohmann/json 解析插件语言表(头文件不暴露该依赖)
+# International 内部使用 nlohmann/json 解析插件语言表(头文件不暴露该依赖)
 target_include_directories(${TARGET_NAME} PRIVATE "${NLOHMANN_JSON_INCLUDE_DIR}")
 
 if(MSVC)

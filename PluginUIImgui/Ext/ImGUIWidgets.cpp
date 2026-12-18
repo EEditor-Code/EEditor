@@ -71,7 +71,7 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     {
         ImGui::PushFont(nullptr, fontSize);
     }
-    // 与树节点统一：选中/悬停/按下都使用选中背景色。
+    // 与树节点统一：选中为深蓝，悬停为浅一档蓝。
     if (active)
     {
         ImGui::PushStyleColor(ImGuiCol_Button, tokens().selection);
@@ -80,8 +80,8 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     }
     else
     {
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selection);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selection);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selectionHover);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selectionHover);
     }
 
     const char* glyph = uiIcon(icon);

@@ -1,7 +1,7 @@
 #include "test_i18n.h"
 #include "test_check.h"
 
-#include <I18n/EInternational.h>
+#include <International/EInternational.h>
 #include <Resource/EResource.h>
 
 #include <cstring>

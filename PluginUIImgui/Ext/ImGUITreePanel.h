@@ -5,6 +5,7 @@
 #define H_PLUGIN_UI_IMGUI_TREE_PANEL
 
 #include <Item/EModel.h>
+#include "imgui.h"
 
 namespace PluginUIImgui
 {
@@ -23,11 +24,20 @@ public:
 private:
     bool isVisible(EItem* item, const char* filter) const;
     void drawNode(EItem* item, const char* filter);
+    bool drawAddPopup();
+    void scheduleAddPopup(int parentId, const ImVec2& pos);
+    EItemPtr resolveAddParent() const;
+    void createAddItem(const EString& typeName);
 
     EModelPtr m_model;
     int m_selectedId = 0;
+    int m_addParentId = 0;
+    int m_forceOpenId = 0;
     char m_filter[128] = {};
+    char m_addSearch[64] = {};
     bool m_unfoldRequested = false;
+    bool m_pendingAddPopupOpen = false;
+    ImVec2 m_addPopupPos;
 };
 
 } // namespace PluginUIImgui

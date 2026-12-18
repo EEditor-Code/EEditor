@@ -46,6 +46,7 @@ ThemeColors makeColors()
     c.accent = rgb(0x3794FF);
     c.accentHover = rgb(0x4DA3FF);
     c.selection = rgb(0x094771);
+    c.selectionHover = rgb(0x17618F);
     c.rowHover = rgb(0x2A2D2E);
     c.button = rgb(0x333333);
     c.buttonHover = rgb(0x3F3F46);

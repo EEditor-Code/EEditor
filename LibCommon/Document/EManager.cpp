@@ -1,10 +1,35 @@
 #include "EManager.h"
 #include <Item/EItemVisitorFinder.h>
+#include <Item/EItemMetaFunction.h>
+#include <Variant/EVariant.h>
 
 #include <algorithm>
+#include <cstdarg>
 #include <functional>
 #include <string>
 #include <vector>
+
+namespace
+{
+
+/**EItem 类型的工厂函数(对应自动生成代码中的 EItem_factoryFun)。*/
+class EItemFactoryFun : public EItemMetaFunction
+{
+protected:
+    void callInternal(intptr_t itemPtr, ...) override
+    {
+        va_list args;
+        va_start(args, itemPtr);
+        EVariant* valueReturn = va_arg(args, EVariant*);
+
+        EItem* newItem = new EItem();
+        *valueReturn = reinterpret_cast<intptr_t>(newItem);
+
+        va_end(args);
+    }
+};
+
+} // namespace
 
 EManager* EManager::m_instance = nullptr;
 
@@ -12,6 +37,18 @@ EManager::EManager()
 {
     m_typeRoot = new EItem();
     m_typeRoot->setName("TypeRoot");
+
+    // 注册 EItem 基类类型节点(与 EEditor2 的 EItem_registToPlugin 一致，
+    // 直接挂在 TypeRoot 下)，使其出现在 Add 类型选择对话框中。
+    EItemPtr eItemType(new EItem());
+    eItemType->setName("EItem");
+    eItemType->getOrCreatMeta()->setClassName("EItem");
+    eItemType->getOrCreatMeta()->setParentClassNames({"Referenced"});
+    EItemMetaFunctionPtr eItemFactory(new EItemFactoryFun());
+    eItemFactory->setName("EItem_Fun_factory");
+    eItemFactory->setFunType(EItemMetaFunction::FunType::CONSTRUCTOR);
+    eItemType->getOrCreatMeta()->addFunction(eItemFactory);
+    m_typeRoot->addChild(eItemType);
 
     m_settingRoot = new EItem();
     m_settingRoot->setName("Setting Root");

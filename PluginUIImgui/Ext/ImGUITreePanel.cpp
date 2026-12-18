@@ -7,18 +7,26 @@
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
+#include <Document/EManager.h>
+#include <ECommonDefines.h>
+
 #include "imgui.h"
+#include "imgui_internal.h" // ClearActiveID / ClosePopupToLevel: 关闭 Add 子菜单
 
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace PluginUIImgui
 {
 
 namespace
 {
+
+using namespace ImGUITheme;
 
 bool containsIgnoreCase(const EString& text, const char* needle)
 {
@@ -58,7 +66,310 @@ bool containsIgnoreCase(const EString& text, const char* needle)
     return false;
 }
 
+/* ==== Add 弹出菜单数据: 从 EManager 类型树读取 ==== */
+
+struct AddMenuEntry
+{
+    UiIcon icon;
+    EString label;
+};
+
+struct AddMenuGroup
+{
+    EString title;
+    std::vector<AddMenuEntry> entries;
+};
+
+/**遍历 EManager 类型树，按插件分组收集通过搜索过滤的 EItem 子类。*/
+void collectAddTypeGroups(std::vector<AddMenuGroup>& groups, const char* filter)
+{
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return;
+    }
+    EItemPtr typeRoot = manager->getTypeRoot();
+    if (typeRoot == nullptr)
+    {
+        return;
+    }
+
+    // 把类型条目追加到同名分组(不存在则新建)。
+    auto appendEntry = [&](const EString& groupTitle, const EString& typeName)
+    {
+        if (!containsIgnoreCase(typeName, filter))
+        {
+            return;
+        }
+        AddMenuEntry entry;
+        entry.label = typeName;
+        entry.icon = manager->isTypeOf(typeName, "EUIBase")
+            ? UiIcon::Folder : UiIcon::Box;
+
+        for (AddMenuGroup& group : groups)
+        {
+            if (group.title == groupTitle)
+            {
+                group.entries.push_back(entry);
+                return;
+            }
+        }
+        AddMenuGroup group;
+        group.title = groupTitle;
+        group.entries.push_back(entry);
+        groups.push_back(group);
+    };
+
+    for (size_t g = 0; g < typeRoot->getChildCount(); ++g)
+    {
+        EItemPtr pluginNode = typeRoot->getChild(static_cast<int>(g));
+        if (pluginNode == nullptr)
+        {
+            continue;
+        }
+
+        const EString nodeName = pluginNode->getName();
+        if (manager->isTypeOf(nodeName, "EItem"))
+        {
+            // TypeRoot 下直接注册的类型(如 EItem 基类)，归入 LibCommon 分组。
+            appendEntry("LibCommon", nodeName);
+            continue;
+        }
+
+        for (size_t i = 0; i < pluginNode->getChildCount(); ++i)
+        {
+            EItemPtr typeNode = pluginNode->getChild(static_cast<int>(i));
+            if (typeNode == nullptr)
+            {
+                continue;
+            }
+            const EString typeName = typeNode->getName();
+            if (!manager->isTypeOf(typeName, "EItem"))
+            {
+                continue;
+            }
+            appendEntry(nodeName, typeName);
+        }
+    }
+}
+
+float addEntryWidth(const AddMenuEntry& entry)
+{
+    float width = dp(16.0f) + ImGui::CalcTextSize(entry.label.c_str()).x;
+    if (ImGUIFonts::hasIcons())
+    {
+        width += ImGui::CalcTextSize(uiIcon(entry.icon)).x + dp(4.0f);
+    }
+    return width;
+}
+
+bool drawAddMenuEntry(const AddMenuEntry& entry, float width, float rowHeight)
+{
+    // 步骤 1：用隐形按钮占位，并记录当前行位置与悬停/按下状态。
+    ImGui::PushID(entry.label.c_str());
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton("##row", ImVec2(width, rowHeight));
+    const bool highlighted = ImGui::IsItemHovered() || ImGui::IsItemActive();
+
+    // 步骤 2：悬停/按下时绘制与树节点一致的圆角高亮背景。
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    if (highlighted)
+    {
+        drawList->AddRectFilled(
+            pos, ImVec2(pos.x + width, pos.y + rowHeight),
+            ImGui::GetColorU32(ImGuiCol_Header), dp(4.0f));
+    }
+
+    // 步骤 3：绘制左侧图标与文本标签。
+    const ImU32 textColor = ImGui::GetColorU32(ImGuiCol_Text);
+    const float textY = pos.y
+        + (rowHeight - ImGui::CalcTextSize(entry.label.c_str()).y) * 0.5f;
+    float x = pos.x + dp(8.0f);
+    if (ImGUIFonts::hasIcons())
+    {
+        ImFont* iconFont = ImGUIFonts::treeFont();
+        if (iconFont == nullptr)
+        {
+            iconFont = ImGui::GetFont();
+        }
+        drawList->AddText(iconFont, ImGui::GetFontSize(),
+                          ImVec2(x, textY), textColor, uiIcon(entry.icon));
+        x += ImGui::CalcTextSize(uiIcon(entry.icon)).x + dp(4.0f);
+    }
+    drawList->AddText(ImVec2(x, textY), textColor, entry.label.c_str());
+
+    ImGui::PopID();
+    return clicked;
+}
+
+void drawAddGroupHeader(const char* title, float width)
+{
+    // 步骤 1：绘制分组标题(次要文字颜色)。
+    ImGui::PushStyleColor(ImGuiCol_Text, tokens().textSecondary);
+    ImGui::TextUnformatted(title);
+    ImGui::PopStyleColor();
+
+    // 步骤 2：在标题右侧绘制分隔线，与标题同一行。
+    const ImVec2 textMin = ImGui::GetItemRectMin();
+    const ImVec2 textMax = ImGui::GetItemRectMax();
+    const float lineY = (textMin.y + textMax.y) * 0.5f;
+    const float lineStartX = textMax.x + dp(8.0f);
+    const float lineEndX = textMin.x + width;
+    if (lineStartX < lineEndX)
+    {
+        ImGui::GetWindowDrawList()->AddLine(
+            ImVec2(lineStartX, lineY), ImVec2(lineEndX, lineY),
+            u32(tokens().border), 1.0f);
+    }
+
+    // 步骤 3：留出标题与条目之间的间距。
+    ImGui::Dummy(ImVec2(width, dp(2.0f)));
+}
+
 } // namespace
+
+bool ImGUITreePanel::drawAddPopup()
+{
+    // 步骤 1：从 EManager 类型树收集按插件分组的类型条目(按搜索词过滤)。
+    std::vector<AddMenuGroup> groups;
+    collectAddTypeGroups(groups, m_addSearch);
+
+    // 步骤 2：计算弹窗内容宽度(最大条目宽度与最小宽度取较大值)。
+    float contentWidth = dp(240.0f);
+    for (const AddMenuGroup& group : groups)
+    {
+        for (const AddMenuEntry& entry : group.entries)
+        {
+            const float entryWidth = addEntryWidth(entry);
+            if (entryWidth > contentWidth)
+            {
+                contentWidth = entryWidth;
+            }
+        }
+    }
+
+    // 步骤 3：顶部搜索框。
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, dp(8.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(dp(28.0f), style.FramePadding.y));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, tokens().canvas);
+    ImGui::SetNextItemWidth(contentWidth);
+    ImGui::InputTextWithHint("##AddSearch", "Start typing to search...",
+                             m_addSearch, IM_ARRAYSIZE(m_addSearch));
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+
+    const ImVec2 searchMin = ImGui::GetItemRectMin();
+    const ImVec2 searchMax = ImGui::GetItemRectMax();
+    if (ImGUIFonts::hasIcons())
+    {
+        const char* glyph = uiIcon(UiIcon::Search);
+        ImFont* iconFont = ImGUIFonts::treeFont();
+        if (iconFont == nullptr)
+        {
+            iconFont = ImGui::GetFont();
+        }
+        const ImVec2 glyphSize = ImGui::CalcTextSize(glyph);
+        ImGui::GetWindowDrawList()->AddText(
+            iconFont, ImGui::GetFontSize(),
+            ImVec2(searchMin.x + dp(8.0f),
+                   searchMin.y + (searchMax.y - searchMin.y - glyphSize.y) * 0.5f),
+            u32(tokens().textSecondary), glyph);
+    }
+    ImGui::Dummy(ImVec2(contentWidth, dp(4.0f)));
+
+    // 步骤 4：按 plugin 分组竖向绘制条目。
+    const float rowHeight = ImGui::GetFontSize() + dp(10.0f);
+    bool hasGroup = false;
+    bool chosen = false;
+    for (const AddMenuGroup& group : groups)
+    {
+        if (hasGroup)
+        {
+            ImGui::Dummy(ImVec2(contentWidth, dp(4.0f)));
+        }
+        hasGroup = true;
+
+        drawAddGroupHeader(group.title.c_str(), contentWidth);
+        for (const AddMenuEntry& entry : group.entries)
+        {
+            if (drawAddMenuEntry(entry, contentWidth, rowHeight))
+            {
+                createAddItem(entry.label);
+                chosen = true;
+            }
+        }
+    }
+
+    if (!hasGroup)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, tokens().textDisabled);
+        ImGui::TextUnformatted("No matching types");
+        ImGui::PopStyleColor();
+    }
+    return chosen;
+}
+
+void ImGUITreePanel::scheduleAddPopup(int parentId, const ImVec2& pos)
+{
+    m_addParentId = parentId;
+    m_addPopupPos = pos;
+    m_addSearch[0] = '\0';
+    m_pendingAddPopupOpen = true;
+}
+
+EItemPtr ImGUITreePanel::resolveAddParent() const
+{
+    if (m_model == nullptr)
+    {
+        return nullptr;
+    }
+
+    // 优先挂到打开弹窗时确定的父节点；失效或无父节点时回退到模型根节点。
+    if (m_addParentId != 0)
+    {
+        EItemPtr parent = m_model->getItemById(m_addParentId);
+        if (parent != nullptr)
+        {
+            return parent;
+        }
+    }
+    return m_model->getRoot();
+}
+
+void ImGUITreePanel::createAddItem(const EString& typeName)
+{
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return;
+    }
+
+    EItemPtr parent = resolveAddParent();
+    if (parent == nullptr)
+    {
+        return;
+    }
+
+    EItemPtr newItem = manager->newItem(typeName);
+    if (newItem == nullptr)
+    {
+        ELOG_WARN("ImGUITreePanel: create type '%s' failed", typeName.c_str());
+        return;
+    }
+
+    // 统一以所选类型名为前缀命名(工厂创建的 UI 类未走 construct_autogen，
+    // meta 类名可能为空或默认 "EItem")。
+    newItem->setName(typeName + "_" + std::to_string(newItem->getId()));
+
+    parent->addChild(newItem);
+    m_selectedId = newItem->getId();
+    m_forceOpenId = parent->getId();
+
+    ELOG_INFO("ImGUITreePanel: add '%s' under '%s'",
+              newItem->getName().c_str(), parent->getName().c_str());
+}
 
 void ImGUITreePanel::setModel(const EModelPtr& model)
 {
@@ -126,6 +437,10 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
             || (filter != nullptr && *filter != '\0');
         ImGui::SetNextItemOpen(true,
             expand ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
+        if (itemId == m_forceOpenId)
+        {
+            ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+        }
     }
 
     // 步骤 3：准备带图标或纯文本的显示标签（有子项用 Folder，叶子用 Box）。
@@ -168,21 +483,38 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     }
     ImGui::PopStyleColor(3);
 
+    // 新建子项后强制展开其父节点(一次性)。
+    if (itemId == m_forceOpenId)
+    {
+        m_forceOpenId = 0;
+    }
+
+    const ImVec2 nodeRectMin = ImGui::GetItemRectMin();
+    const ImVec2 nodeRectMax = ImGui::GetItemRectMax();
     const bool hovered = ImGui::IsItemHovered();
     // 左键点击选中；右键打开上下文菜单时也选中该节点，保证菜单期间节点高亮不丢失。
+    const bool rightClicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
     if ((ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
-        || ImGui::IsItemClicked(ImGuiMouseButton_Right))
+        || rightClicked)
     {
         m_selectedId = itemId;
     }
-
-    if (hovered || itemId == m_selectedId)
+    if (rightClicked)
     {
-        const ImVec2 rectMin = ImGui::GetItemRectMin();
-        const ImVec2 rectMax = ImGui::GetItemRectMax();
+        // 右键节点作为上下文菜单 Add Child 子菜单的默认父节点。
+        m_addParentId = itemId;
+        m_addSearch[0] = '\0';
+    }
+
+    const bool isSelected = (itemId == m_selectedId);
+    if (hovered || isSelected)
+    {
+        // 选中为深蓝，悬停为浅一档蓝；选中节点悬停时保持选中色。
+        const ImVec4 bgColor = isSelected
+            ? tokens().selection : tokens().selectionHover;
         drawList->ChannelsSetCurrent(0);
-        drawList->AddRectFilled(rectMin, rectMax,
-                                ImGui::GetColorU32(ImGuiCol_Header),
+        drawList->AddRectFilled(nodeRectMin, nodeRectMax,
+                                u32(bgColor),
                                 ImGui::GetStyle().FrameRounding);
     }
     drawList->ChannelsMerge();
@@ -192,10 +524,55 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     {
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
                               ImGui::GetStyleColorVec4(ImGuiCol_Header));
-        if (UI::menuItem("Add Child", UiIcon::Add)) {}
+
+        // Add Child 作为子菜单：悬停时在右侧展开类型选择对话框，
+        // 鼠标移到其他菜单项时由 ImGui 自动收起子菜单。
+        char addLabel[256];
+        if (ImGUIFonts::hasIcons())
+        {
+            std::snprintf(addLabel, sizeof(addLabel), "%s   %s",
+                          uiIcon(UiIcon::Add), "Add Child");
+        }
+        else
+        {
+            std::snprintf(addLabel, sizeof(addLabel), "%s", "Add Child");
+        }
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                            ImVec2(dp(10.0f), dp(8.0f)));
+        // ImGui 用 ItemInnerSpacing.x 作为子菜单与父菜单的水平重叠量，
+        // 取负值使其变为间距，让类型选择对话框与右键菜单之间留出缝隙。
+        const float innerSpacingY = ImGui::GetStyle().ItemInnerSpacing.y;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing,
+                            ImVec2(-dp(6.0f), innerSpacingY));
+        const bool addMenuOpen = ImGui::BeginMenu(addLabel);
+        ImGui::PopStyleVar();
+        if (addMenuOpen)
+        {
+            if (drawAddPopup())
+            {
+                // 选中类型后关闭子菜单及父级右键菜单。
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::PopStyleVar();
+
         if (UI::menuItem("Delete", UiIcon::Delete)) {}
+        const bool hoveredDelete = ImGui::IsItemHovered();
         if (UI::menuItem("Copy", UiIcon::Copy)) {}
+        const bool hoveredCopy = ImGui::IsItemHovered();
         if (UI::menuItem("Rename", UiIcon::Rename)) {}
+        const bool hoveredRename = ImGui::IsItemHovered();
+
+        // 子菜单内控件(如搜索框)可能持有 ActiveId，导致 ImGui 自带的
+        // "悬停到其他菜单项时收起子菜单" 逻辑失效；这里显式清理并收起子菜单。
+        if (addMenuOpen && (hoveredDelete || hoveredCopy || hoveredRename))
+        {
+            ImGui::ClearActiveID();
+            ImGuiContext* context = ImGui::GetCurrentContext();
+            ImGui::ClosePopupToLevel(context->BeginPopupStack.Size, true);
+        }
+
         ImGui::PopStyleColor();
         ImGui::EndPopup();
     }
@@ -222,8 +599,19 @@ void ImGUITreePanel::draw()
     // 步骤 1：创建 Hierarchy 面板窗口。
     ImGui::Begin("Hierarchy");
 
-    // 步骤 2：绘制顶部对象操作按钮。
-    if (UI::iconButton("##treeAdd", UiIcon::Add, "Add Child")) {}
+    // 步骤 2：绘制顶部对象操作按钮；点击 Add 在其下方弹出可添加类型菜单，
+    // 默认挂到当前选中节点下(无选中时由 resolveAddParent 回退到根节点)。
+    const ImVec2 addButtonPos = ImGui::GetCursorScreenPos();
+    const bool addPopupOpen = ImGui::IsPopupOpen("##TreeAddPopup");
+    if (UI::iconButton("##treeAdd", UiIcon::Add,
+                       "Add Child (under selected)", addPopupOpen))
+    {
+        scheduleAddPopup(
+            m_selectedId,
+            ImVec2(addButtonPos.x,
+                   addButtonPos.y + ImGui::GetFrameHeight()
+                       + ImGUITheme::dp(2.0f)));
+    }
     ImGui::SameLine();
     if (UI::iconButton("##treeDelete", UiIcon::Delete, "Delete")) {}
     ImGui::SameLine();
@@ -261,7 +649,29 @@ void ImGUITreePanel::draw()
     }
     ImGui::EndChild();
 
-    // 步骤 6：结束当前帧的展开请求并关闭面板窗口。
+    // 步骤 6：处理延迟打开的 Add 弹出菜单(顶部按钮与右键菜单共用同一 picker)。
+    if (m_pendingAddPopupOpen)
+    {
+        m_pendingAddPopupOpen = false;
+        ImGui::OpenPopup("##TreeAddPopup");
+    }
+    if (ImGui::IsPopupOpen("##TreeAddPopup"))
+    {
+        ImGui::SetNextWindowPos(m_addPopupPos);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                            ImVec2(dp(10.0f), dp(8.0f)));
+        if (ImGui::BeginPopup("##TreeAddPopup"))
+        {
+            if (drawAddPopup())
+            {
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar();
+    }
+
+    // 步骤 7：结束当前帧的展开请求并关闭面板窗口。
     m_unfoldRequested = false;
     ImGui::End();
 }

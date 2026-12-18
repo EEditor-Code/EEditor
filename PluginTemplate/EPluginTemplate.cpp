@@ -3,7 +3,8 @@
 
 #include "EPluginTemplate.h"
 
-#include <I18n/EInternational.h>
+#include <International/EInternational.h>
+#include <PluginTemplate_autogen.hpp>
 #include <PluginTemplateResource_autogen.h>
 
 EPluginTemplate::EPluginTemplate() = default;
@@ -22,6 +23,7 @@ EString EPluginTemplate::getDescription()
 
 void EPluginTemplate::registThis()
 {
+    PluginTemplate_registItem_autogen();
     EInternational::instance()->registerTable(
         getName(), "zh", PluginTemplate_getResource("i18n_zh.json"));
     ELOG_INFO("EPluginTemplate is registered (i18n entries=%zu)",
