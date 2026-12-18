@@ -7,6 +7,8 @@
 #include <Item/EModel.h>
 #include "imgui.h"
 
+#include <vector>
+
 namespace PluginUIImgui
 {
 
@@ -28,9 +30,14 @@ private:
     void scheduleAddPopup(int parentId, const ImVec2& pos);
     EItemPtr resolveAddParent() const;
     void createAddItem(const EString& typeName);
+    bool isItemSelected(int itemId) const;
+    void selectOnly(int itemId);
+    void toggleItemSelection(int itemId);
+    int lastSelectedId() const;
+    void notifySelectionChanged();
 
     EModelPtr m_model;
-    int m_selectedId = 0;
+    std::vector<int> m_selectedIds;
     int m_addParentId = 0;
     int m_forceOpenId = 0;
     char m_filter[128] = {};

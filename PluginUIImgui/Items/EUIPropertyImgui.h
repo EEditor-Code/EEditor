@@ -19,6 +19,8 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    virtual void setModel(const EModelPtr& model);
+
 private:
     PluginUIImgui::ImGUIPropertyPanel m_panel;
 };

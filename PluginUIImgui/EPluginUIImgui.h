@@ -8,6 +8,7 @@
 
 #include "DefinePluginUIImgui.h"
 #include "Items/EUIMainWindowImgui.h"
+#include "Items/EUIPropertyImgui.h"
 #include "Items/EUITreeImgui.h"
 #include "Items/EUIVisitorTick.h"
 
@@ -32,6 +33,7 @@ private:
 
     EUIMainWindowImguiPtr m_mainWindow;
     EUITreeImguiPtr m_tree;
+    EUIPropertyImguiPtr m_property;
     EUIVisitorTickPtr m_visitorTick;
     ETimer m_timer;
     int m_newDocumentRegId = -1;

@@ -4,35 +4,62 @@
 #ifndef H_PLUGIN_UI_IMGUI_PROPERTY_PANEL
 #define H_PLUGIN_UI_IMGUI_PROPERTY_PANEL
 
+#include <Item/EModel.h>
+#include <Item/EItemMeta.h>
+
+#include <map>
+#include <string>
+
 namespace PluginUIImgui
 {
 
-/**属性面板(静态示例数据, 仅外观)。*/
+/**属性面板：根据选中 EItem 的 meta 动态显示属性与函数。*/
 class ImGUIPropertyPanel
 {
 public:
     ImGUIPropertyPanel() = default;
 
+    /**绑定要显示的模型。*/
+    void setModel(const EModelPtr& model);
+
     void draw();
 
 private:
-    char m_search[64] = {};
+    /**按 EVariant 类型分派的属性值绘制。*/
+    void drawPropertyRow(const EItemMetaPropertyPtr& prop);
+    void drawPropertyValue(const EItemMetaPropertyPtr& prop);
+    void drawFunctionRow(const EItemMetaFunctionPtr& fun);
 
-    char m_name[64] = "Assembly Node";
-    bool m_visible = true;
-    int m_count = 42;
-    double m_length = 2.50000;
-    int m_mode = 1;
-    float m_position[3] = {1.250f, -0.500f, 3.000f};
-    float m_rotation[4] = {0.000f, 0.000f, 0.000f, 1.000f};
-    float m_scale[3] = {1.000f, 1.000f, 1.000f};
-    int m_matrixMode = 0;
-    int m_matrixFrame = 0;
-    float m_translate[3] = {0.000f, 0.000f, 0.000f};
-    float m_euler[3] = {0.000f, 0.000f, 0.000f};
-    float m_matrixScale[3] = {1.000f, 1.000f, 1.000f};
-    float m_color[4] = {0.230f, 0.550f, 0.950f, 1.000f};
-    double m_opacity = 1.00000;
+    /**每种 EVariant 类型各自由独立函数负责绘制，返回是否修改了属性。*/
+    bool drawIntProperty(const EItemMetaPropertyPtr& prop);
+    bool drawEnumProperty(const EItemMetaPropertyPtr& prop);
+    bool drawLongProperty(const EItemMetaPropertyPtr& prop);
+    bool drawDoubleProperty(const EItemMetaPropertyPtr& prop);
+    bool drawBoolProperty(const EItemMetaPropertyPtr& prop);
+    bool drawVec2Property(const EItemMetaPropertyPtr& prop);
+    bool drawVec3Property(const EItemMetaPropertyPtr& prop);
+    bool drawVec4Property(const EItemMetaPropertyPtr& prop);
+    bool drawColorProperty(const EItemMetaPropertyPtr& prop);
+    bool drawMatrixProperty(const EItemMetaPropertyPtr& prop);
+    bool drawStringProperty(const EItemMetaPropertyPtr& prop);
+    bool drawIntptrProperty(const EItemMetaPropertyPtr& prop);
+    bool drawItemRefProperty(const EItemMetaPropertyPtr& prop);
+    bool drawVariantProperty(const EItemMetaPropertyPtr& prop);
+    bool drawIntListProperty(const EItemMetaPropertyPtr& prop);
+    bool drawDoubleListProperty(const EItemMetaPropertyPtr& prop);
+    bool drawStringListProperty(const EItemMetaPropertyPtr& prop);
+
+    struct GroupAnimState
+    {
+        bool open = true;
+        float openness = 1.0f;
+        float contentHeight = 0.0f;
+    };
+
+    EModelPtr m_model;
+    EItemPtr m_currentItem;
+    char m_search[64] = {};
+    std::map<std::string, GroupAnimState> m_groupStates;
 };
 
 } // namespace PluginUIImgui

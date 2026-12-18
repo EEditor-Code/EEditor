@@ -21,12 +21,20 @@ public:
     /**将 item 及其所有后代的 model 指针递归设置为 this。*/
     void OnAddChild(EItem* item);
 
+    /**更新当前被选中的对象集合。*/
+    void OnSelectionChanged(const std::vector<EItemPtr>& selectedItems);
+    /**获取当前被选中的对象集合。*/
+    const std::vector<EItemPtr>& getSelectedItems() const;
+    /**获取最后一个被选中的对象；没有选中项时返回 nullptr。*/
+    EItemPtr getLastSelection() const;
+
 protected:
     /**递归清空 item 及其所有后代的模型指针。*/
     void clearModelRecursive(EItem* item);
 
 private:
     EItemPtr m_root;
+    std::vector<EItemPtr> m_selectedItems;
 };
 
 /**EModel 的引用计数智能指针。*/

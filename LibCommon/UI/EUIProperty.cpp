@@ -14,3 +14,13 @@ EString EUIProperty::getType()
 {
     return "EUIProperty";
 }
+
+void EUIProperty::setModel(const EModelPtr& model)
+{
+    m_model = model;
+}
+
+const EModelPtr& EUIProperty::getModel() const
+{
+    return m_model;
+}

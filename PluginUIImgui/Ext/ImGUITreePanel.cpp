@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "imgui_internal.h" // ClearActiveID / ClosePopupToLevel: 关闭 Add 子菜单
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -364,11 +365,66 @@ void ImGUITreePanel::createAddItem(const EString& typeName)
     newItem->setName(typeName + "_" + std::to_string(newItem->getId()));
 
     parent->addChild(newItem);
-    m_selectedId = newItem->getId();
+    selectOnly(newItem->getId());
     m_forceOpenId = parent->getId();
 
     ELOG_INFO("ImGUITreePanel: add '%s' under '%s'",
               newItem->getName().c_str(), parent->getName().c_str());
+}
+
+bool ImGUITreePanel::isItemSelected(int itemId) const
+{
+    return std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId)
+        != m_selectedIds.end();
+}
+
+void ImGUITreePanel::selectOnly(int itemId)
+{
+    m_selectedIds.clear();
+    if (itemId != 0)
+    {
+        m_selectedIds.push_back(itemId);
+    }
+    notifySelectionChanged();
+}
+
+void ImGUITreePanel::toggleItemSelection(int itemId)
+{
+    auto it = std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId);
+    if (it != m_selectedIds.end())
+    {
+        m_selectedIds.erase(it);
+    }
+    else if (itemId != 0)
+    {
+        m_selectedIds.push_back(itemId);
+    }
+    notifySelectionChanged();
+}
+
+int ImGUITreePanel::lastSelectedId() const
+{
+    return m_selectedIds.empty() ? 0 : m_selectedIds.back();
+}
+
+void ImGUITreePanel::notifySelectionChanged()
+{
+    if (m_model == nullptr)
+    {
+        return;
+    }
+
+    std::vector<EItemPtr> selectedItems;
+    selectedItems.reserve(m_selectedIds.size());
+    for (int itemId : m_selectedIds)
+    {
+        EItemPtr item = m_model->getItemById(itemId);
+        if (item != nullptr)
+        {
+            selectedItems.push_back(item);
+        }
+    }
+    m_model->OnSelectionChanged(selectedItems);
 }
 
 void ImGUITreePanel::setModel(const EModelPtr& model)
@@ -376,8 +432,9 @@ void ImGUITreePanel::setModel(const EModelPtr& model)
     // 步骤 1：保存模型引用，保证绘制期间模型存活。
     m_model = model;
 
-    // 步骤 2：切换模型后清除旧的选择状态。
-    m_selectedId = 0;
+    // 步骤 2：切换模型后清除旧的选择状态，并同步给模型。
+    m_selectedIds.clear();
+    notifySelectionChanged();
 }
 
 bool ImGUITreePanel::isVisible(EItem* item, const char* filter) const
@@ -425,7 +482,7 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     {
         flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
     }
-    if (itemId == m_selectedId)
+    if (isItemSelected(itemId))
     {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
@@ -492,12 +549,24 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     const ImVec2 nodeRectMin = ImGui::GetItemRectMin();
     const ImVec2 nodeRectMax = ImGui::GetItemRectMax();
     const bool hovered = ImGui::IsItemHovered();
-    // 左键点击选中；右键打开上下文菜单时也选中该节点，保证菜单期间节点高亮不丢失。
+    // 左键点击：按住 Ctrl 切换多选，否则单选；
+    // 右键打开上下文菜单时，未选中节点则改为单选，已选中节点保持多选状态。
+    const bool leftClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
     const bool rightClicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
-    if ((ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
-        || rightClicked)
+    if (leftClicked)
     {
-        m_selectedId = itemId;
+        if (ImGui::GetIO().KeyCtrl)
+        {
+            toggleItemSelection(itemId);
+        }
+        else
+        {
+            selectOnly(itemId);
+        }
+    }
+    if (rightClicked && !isItemSelected(itemId))
+    {
+        selectOnly(itemId);
     }
     if (rightClicked)
     {
@@ -506,11 +575,11 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
         m_addSearch[0] = '\0';
     }
 
-    const bool isSelected = (itemId == m_selectedId);
-    if (hovered || isSelected)
+    const bool nodeSelected = isItemSelected(itemId);
+    if (hovered || nodeSelected)
     {
         // 选中为深蓝，悬停为浅一档蓝；选中节点悬停时保持选中色。
-        const ImVec4 bgColor = isSelected
+        const ImVec4 bgColor = nodeSelected
             ? tokens().selection : tokens().selectionHover;
         drawList->ChannelsSetCurrent(0);
         drawList->AddRectFilled(nodeRectMin, nodeRectMax,
@@ -607,7 +676,7 @@ void ImGUITreePanel::draw()
                        "Add Child (under selected)", addPopupOpen))
     {
         scheduleAddPopup(
-            m_selectedId,
+            lastSelectedId(),
             ImVec2(addButtonPos.x,
                    addButtonPos.y + ImGui::GetFrameHeight()
                        + ImGUITheme::dp(2.0f)));

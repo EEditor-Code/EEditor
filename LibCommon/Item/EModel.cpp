@@ -63,3 +63,22 @@ void EModel::OnAddChild(EItem* item)
         OnAddChild(item->getChild(static_cast<int>(i)).get());
     }
 }
+
+void EModel::OnSelectionChanged(const std::vector<EItemPtr>& selectedItems)
+{
+    m_selectedItems = selectedItems;
+}
+
+const std::vector<EItemPtr>& EModel::getSelectedItems() const
+{
+    return m_selectedItems;
+}
+
+EItemPtr EModel::getLastSelection() const
+{
+    if (m_selectedItems.empty())
+    {
+        return nullptr;
+    }
+    return m_selectedItems.back();
+}

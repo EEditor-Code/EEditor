@@ -52,8 +52,8 @@ void EPluginUIImgui::initThis()
     m_tree = new EUITreeImgui();
     m_mainWindow->addChild(m_tree);
 
-    EUIPropertyImguiPtr property(new EUIPropertyImgui());
-    m_mainWindow->addChild(property);
+    m_property = new EUIPropertyImgui();
+    m_mainWindow->addChild(m_property);
 
     EUILogImguiPtr log(new EUILogImgui());
     m_mainWindow->addChild(log);
@@ -81,12 +81,19 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
     ELOG_INFO("EPluginUIImgui::onNewDocument document=%p",
               static_cast<void*>(document.get()));
 
-    if (document == nullptr || m_tree == nullptr)
+    if (document == nullptr)
     {
         return;
     }
 
-    m_tree->setModel(document->getTreeModel());
+    if (m_tree != nullptr)
+    {
+        m_tree->setModel(document->getTreeModel());
+    }
+    if (m_property != nullptr)
+    {
+        m_property->setModel(document->getTreeModel());
+    }
 }
 
 void EPluginUIImgui::onTimerTimeout()

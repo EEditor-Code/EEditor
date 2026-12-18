@@ -222,6 +222,28 @@ void testMultiParentSameModel()
     CHECK(grandChild->getModel() == model.get());
 }
 
+void testSelectionChanged()
+{
+    EModelPtr model(new EModel());
+    EItemPtr itemA = new EItem();
+    EItemPtr itemB = new EItem();
+    CHECK(model->getRoot()->addChild(itemA));
+    CHECK(model->getRoot()->addChild(itemB));
+
+    CHECK(model->getSelectedItems().empty());
+    CHECK(model->getLastSelection() == nullptr);
+
+    model->OnSelectionChanged({itemA, itemB});
+    CHECK(model->getSelectedItems().size() == 2);
+    CHECK(model->getSelectedItems()[0] == itemA);
+    CHECK(model->getSelectedItems()[1] == itemB);
+    CHECK(model->getLastSelection() == itemB);
+
+    model->OnSelectionChanged(std::vector<EItemPtr>());
+    CHECK(model->getSelectedItems().empty());
+    CHECK(model->getLastSelection() == nullptr);
+}
+
 } // namespace
 
 void testEModel()
@@ -235,4 +257,5 @@ void testEModel()
     testOnAddChildDirect();
     testAddChildFailuresDoNotChangeModel();
     testMultiParentSameModel();
+    testSelectionChanged();
 }

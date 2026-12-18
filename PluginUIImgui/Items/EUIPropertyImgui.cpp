@@ -23,3 +23,12 @@ void EUIPropertyImgui::tick()
 void EUIPropertyImgui::tickEnd()
 {
 }
+
+void EUIPropertyImgui::setModel(const EModelPtr& model)
+{
+    // 步骤 1：基类保存模型引用，保证绑定期间模型存活。
+    EUIProperty::setModel(model);
+
+    // 步骤 2：把模型交给 Ext 面板。
+    m_panel.setModel(model);
+}
