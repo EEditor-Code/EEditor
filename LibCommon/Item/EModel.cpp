@@ -1,5 +1,6 @@
 #include "EModel.h"
 #include <Item/EItemVisitorFinder.h>
+#include <algorithm>
 
 EModel::EModel()
 {
@@ -67,6 +68,203 @@ void EModel::OnAddChild(EItem* item)
 void EModel::OnSelectionChanged(const std::vector<EItemPtr>& selectedItems)
 {
     m_selectedItems = selectedItems;
+}
+
+void EModel::OnDeleteSelection()
+{
+    if (m_selectedItems.empty())
+    {
+        return;
+    }
+
+    // 浅删: 只移除选中节点本身，直接子节点按原顺序提升到父节点原位置。
+    // 按操作前树深度升序处理，父子同时选中时先处理祖先，保证子节点先被提升。
+    std::vector<EItemPtr> items;
+    items.reserve(m_selectedItems.size());
+    for (const EItemPtr& item : m_selectedItems)
+    {
+        if (item != nullptr && item->getParentCount() > 0)
+        {
+            items.push_back(item);
+        }
+    }
+    auto depthOf = [](EItem* item) -> int
+    {
+        int depth = 0;
+        EItem* cur = item != nullptr && item->getParentCount() > 0
+            ? item->getParent(0) : nullptr;
+        while (cur != nullptr && depth < 1000)
+        {
+            cur = cur->getParentCount() > 0 ? cur->getParent(0) : nullptr;
+            ++depth;
+        }
+        return depth;
+    };
+    std::stable_sort(items.begin(), items.end(),
+                     [&depthOf](const EItemPtr& a, const EItemPtr& b)
+                     {
+                         return depthOf(a.get()) < depthOf(b.get());
+                     });
+
+    std::vector<EItem*> removed;
+    for (const EItemPtr& itemRef : items)
+    {
+        EItem* item = itemRef.get();
+        if (item == nullptr || item->getParentCount() == 0)
+        {
+            continue;
+        }
+        EItem* parent = item->getParent(0);
+        if (parent == nullptr)
+        {
+            continue;
+        }
+        int row = parent->getChildIndex(itemRef);
+        if (row < 0)
+        {
+            continue;
+        }
+
+        // 先把直接子节点按原顺序提升到父节点原索引位置。
+        std::vector<EItemPtr> children;
+        children.reserve(item->getChildCount());
+        for (size_t i = 0; i < item->getChildCount(); ++i)
+        {
+            children.push_back(item->getChild(i));
+        }
+        for (size_t k = 0; k < children.size(); ++k)
+        {
+            if (item->removeChild(children[k]))
+            {
+                parent->insertChild(row + static_cast<int>(k), children[k]);
+            }
+        }
+
+        if (parent->removeChild(itemRef))
+        {
+            removed.push_back(item);
+        }
+    }
+
+    if (removed.empty())
+    {
+        return;
+    }
+
+    // 只清理被删节点自身的选择状态(子节点已提升存活，保留其选择状态)。
+    m_selectedItems.erase(
+        std::remove_if(m_selectedItems.begin(), m_selectedItems.end(),
+                       [&removed](const EItemPtr& item)
+                       {
+                           if (item == nullptr)
+                           {
+                               return true;
+                           }
+                           for (EItem* r : removed)
+                           {
+                               if (r == item.get())
+                               {
+                                   return true;
+                               }
+                           }
+                           return false;
+                       }),
+        m_selectedItems.end());
+}
+
+void EModel::OnDeleteSelectionWithSubItem()
+{
+    if (m_selectedItems.empty())
+    {
+        return;
+    }
+
+    // 取快照: 后续移除会修改 m_selectedItems，同时持有强引用保证节点存活。
+    const std::vector<EItemPtr> selected = m_selectedItems;
+
+    // 查找所有选中节点的公共父节点: 全部选中节点父节点相同则统一从该父移除，
+    // 父节点不同时退回逐个使用节点自身父节点移除。
+    EItem* commonParent = nullptr;
+    bool firstParent = true;
+    bool hasCommonParent = true;
+    for (const EItemPtr& item : selected)
+    {
+        if (item == nullptr)
+        {
+            continue;
+        }
+        EItem* parent = item->getParentCount() > 0
+            ? item->getParent(0) : nullptr;
+        if (firstParent)
+        {
+            commonParent = parent;
+            firstParent = false;
+        }
+        else if (parent != commonParent)
+        {
+            hasCommonParent = false;
+        }
+    }
+
+    std::vector<EItem*> removed;
+    if (hasCommonParent && commonParent != nullptr)
+    {
+        for (const EItemPtr& item : selected)
+        {
+            if (item != nullptr && commonParent->removeChild(item))
+            {
+                removed.push_back(item.get());
+            }
+        }
+    }
+    else
+    {
+        for (const EItemPtr& item : selected)
+        {
+            if (item == nullptr)
+            {
+                continue;
+            }
+            EItem* parent = item->getParentCount() > 0
+                ? item->getParent(0) : nullptr;
+            if (parent != nullptr && parent->removeChild(item))
+            {
+                removed.push_back(item.get());
+            }
+        }
+    }
+
+    if (removed.empty())
+    {
+        return;
+    }
+
+    // 清理选择集: 被删节点及其后代退出选择。
+    auto isRemovedOrDescendant = [&removed](EItem* item) -> bool
+    {
+        EItem* cur = item;
+        int guard = 0;
+        while (cur != nullptr && guard++ < 1000)
+        {
+            for (EItem* r : removed)
+            {
+                if (r == cur)
+                {
+                    return true;
+                }
+            }
+            cur = cur->getParentCount() > 0 ? cur->getParent(0) : nullptr;
+        }
+        return false;
+    };
+    m_selectedItems.erase(
+        std::remove_if(m_selectedItems.begin(), m_selectedItems.end(),
+                       [&isRemovedOrDescendant](const EItemPtr& item)
+                       {
+                           return item == nullptr
+                               || isRemovedOrDescendant(item.get());
+                       }),
+        m_selectedItems.end());
 }
 
 const std::vector<EItemPtr>& EModel::getSelectedItems() const

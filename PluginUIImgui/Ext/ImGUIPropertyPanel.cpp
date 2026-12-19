@@ -997,7 +997,8 @@ void ImGUIPropertyPanel::drawFunctionRow(const EItemMetaFunctionPtr& fun)
         displayName = displayName.substr(3);
     }
     UI::rowLabel(displayName.c_str(),
-                 tooltip.empty() ? nullptr : tooltip.c_str(), false);
+                 tooltip.empty() ? nullptr : tooltip.c_str(), false,
+                 UiIcon::TypeFunction);
 
     ImGui::TableNextColumn();
     const size_t paramCount = fun->getPropertyCount();

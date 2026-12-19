@@ -244,6 +244,222 @@ void testSelectionChanged()
     CHECK(model->getLastSelection() == nullptr);
 }
 
+void testDeleteSelectionWithSubItemSiblings()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr childA = new EItem();
+    EItemPtr childB = new EItem();
+    EItemPtr grandChild = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(parentA->addChild(childA));
+    CHECK(parentA->addChild(childB));
+    CHECK(childA->addChild(grandChild));
+
+    // 公共父节点 = parentA，选中两个兄弟节点后整体从 parentA 移除。
+    model->OnSelectionChanged({childA, childB});
+    model->OnDeleteSelectionWithSubItem();
+
+    CHECK(parentA->getChildCount() == 0);
+    CHECK(root->getChildCount() == 2);
+    CHECK(childA->getParentCount() == 0);
+    CHECK(childB->getParentCount() == 0);
+    CHECK(model->getItemById(childA->getId()) == nullptr);
+    CHECK(model->getItemById(childB->getId()) == nullptr);
+    CHECK(model->getItemById(grandChild->getId()) == nullptr);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionWithSubItemMixedParents()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr childA = new EItem();
+    EItemPtr childB = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(parentA->addChild(childA));
+    CHECK(parentB->addChild(childB));
+
+    // 父节点不同：分别从各自父节点移除。
+    model->OnSelectionChanged({childA, parentB});
+    model->OnDeleteSelectionWithSubItem();
+
+    CHECK(root->getChildCount() == 1);
+    CHECK(root->getChild(0) == parentA);
+    CHECK(parentA->getChildCount() == 0);
+    CHECK(childA->getParentCount() == 0);
+    CHECK(parentB->getParentCount() == 0);
+    CHECK(model->getItemById(childB->getId()) == nullptr);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionWithSubItemParentAndChild()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parent = new EItem();
+    EItemPtr child = new EItem();
+    EItemPtr leaf = new EItem();
+    CHECK(root->addChild(parent));
+    CHECK(parent->addChild(child));
+    CHECK(child->addChild(leaf));
+
+    // 同时选中父节点与子节点：整棵子树从树中脱离。
+    model->OnSelectionChanged({parent, child});
+    model->OnDeleteSelectionWithSubItem();
+
+    CHECK(root->getChildCount() == 0);
+    CHECK(parent->getParentCount() == 0);
+    CHECK(child->getParentCount() == 0);
+    CHECK(model->getItemById(parent->getId()) == nullptr);
+    CHECK(model->getItemById(child->getId()) == nullptr);
+    CHECK(model->getItemById(leaf->getId()) == nullptr);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionWithSubItemGuards()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr child = new EItem();
+    CHECK(root->addChild(child));
+
+    // 空选择安全
+    model->OnDeleteSelectionWithSubItem();
+    CHECK(root->getChildCount() == 1);
+
+    // 根节点无父节点，不会被移除
+    model->OnSelectionChanged({root});
+    model->OnDeleteSelectionWithSubItem();
+    CHECK(root->getChildCount() == 1);
+    CHECK(model->getSelectedItems().size() == 1);
+
+    // 单个选中节点移除
+    model->OnSelectionChanged({child});
+    model->OnDeleteSelectionWithSubItem();
+    CHECK(root->getChildCount() == 0);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionShallowPromotesChildren()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr first = new EItem();
+    EItemPtr parent = new EItem();
+    EItemPtr childA = new EItem();
+    EItemPtr childB = new EItem();
+    EItemPtr last = new EItem();
+    CHECK(root->addChild(first));
+    CHECK(root->addChild(parent));
+    CHECK(root->addChild(last));
+    CHECK(parent->addChild(childA));
+    CHECK(parent->addChild(childB));
+
+    model->OnSelectionChanged({parent});
+    model->OnDeleteSelection();
+
+    // parent 被删，直接子节点按原顺序提升到 parent 原索引位置。
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(0) == first);
+    CHECK(root->getChild(1) == childA);
+    CHECK(root->getChild(2) == childB);
+    CHECK(root->getChild(3) == last);
+    CHECK(parent->getParentCount() == 0);
+    CHECK(parent->getChildCount() == 0);
+    CHECK(childA->getParentCount() == 1);
+    CHECK(childA->getParent(0) == root.get());
+    CHECK(childB->getParentCount() == 1);
+    CHECK(childB->getParent(0) == root.get());
+    CHECK(model->getItemById(parent->getId()) == nullptr);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionShallowSiblings()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parent = new EItem();
+    EItemPtr childA = new EItem();
+    EItemPtr childB = new EItem();
+    EItemPtr childC = new EItem();
+    CHECK(root->addChild(parent));
+    CHECK(parent->addChild(childA));
+    CHECK(parent->addChild(childB));
+    CHECK(parent->addChild(childC));
+
+    // 只删除选中的两个兄弟节点，其余子节点保持原位。
+    model->OnSelectionChanged({childA, childC});
+    model->OnDeleteSelection();
+
+    CHECK(parent->getChildCount() == 1);
+    CHECK(parent->getChild(0) == childB);
+    CHECK(childA->getParentCount() == 0);
+    CHECK(childC->getParentCount() == 0);
+    CHECK(model->getItemById(childA->getId()) == nullptr);
+    CHECK(model->getItemById(childC->getId()) == nullptr);
+    CHECK(model->getItemById(childB->getId()) == childB);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionShallowParentAndChild()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parent = new EItem();
+    EItemPtr child = new EItem();
+    EItemPtr leaf = new EItem();
+    CHECK(root->addChild(parent));
+    CHECK(parent->addChild(child));
+    CHECK(child->addChild(leaf));
+
+    // 父子同选且乱序传入：先删祖先(提升 child)，再删 child(提升 leaf)。
+    model->OnSelectionChanged({child, parent});
+    model->OnDeleteSelection();
+
+    CHECK(root->getChildCount() == 1);
+    CHECK(root->getChild(0) == leaf);
+    CHECK(parent->getParentCount() == 0);
+    CHECK(child->getParentCount() == 0);
+    CHECK(leaf->getParentCount() == 1);
+    CHECK(leaf->getParent(0) == root.get());
+    CHECK(model->getItemById(parent->getId()) == nullptr);
+    CHECK(model->getItemById(child->getId()) == nullptr);
+    CHECK(model->getItemById(leaf->getId()) == leaf);
+    CHECK(model->getSelectedItems().empty());
+}
+
+void testDeleteSelectionShallowGuards()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr child = new EItem();
+    CHECK(root->addChild(child));
+
+    // 空选择安全
+    model->OnDeleteSelection();
+    CHECK(root->getChildCount() == 1);
+
+    // 根节点无父节点，不会被移除
+    model->OnSelectionChanged({root});
+    model->OnDeleteSelection();
+    CHECK(root->getChildCount() == 1);
+    CHECK(model->getSelectedItems().size() == 1);
+
+    // 仅选中叶子节点时直接删除
+    model->OnSelectionChanged({child});
+    model->OnDeleteSelection();
+    CHECK(root->getChildCount() == 0);
+    CHECK(child->getParentCount() == 0);
+    CHECK(model->getSelectedItems().empty());
+}
+
 } // namespace
 
 void testEModel()
@@ -258,4 +474,12 @@ void testEModel()
     testAddChildFailuresDoNotChangeModel();
     testMultiParentSameModel();
     testSelectionChanged();
+    testDeleteSelectionWithSubItemSiblings();
+    testDeleteSelectionWithSubItemMixedParents();
+    testDeleteSelectionWithSubItemParentAndChild();
+    testDeleteSelectionWithSubItemGuards();
+    testDeleteSelectionShallowPromotesChildren();
+    testDeleteSelectionShallowSiblings();
+    testDeleteSelectionShallowParentAndChild();
+    testDeleteSelectionShallowGuards();
 }

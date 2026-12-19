@@ -87,6 +87,7 @@ ICONS = [
     ("TypeBoolList", "list-checks"),
     ("TypeVariant", "braces"),
     ("TypeRef", "link"),
+    ("TypeFunction", "function-square"),
 ]
 
 

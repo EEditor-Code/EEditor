@@ -61,6 +61,7 @@ enum class UiIcon
     TypeBoolList,
     TypeVariant,
     TypeRef,
+    TypeFunction,
 };
 
 inline const char* uiIcon(UiIcon icon)
@@ -117,6 +118,7 @@ inline const char* uiIcon(UiIcon icon)
     case UiIcon::TypeBoolList: return u8"\uE1D0"; // list-checks
     case UiIcon::TypeVariant: return u8"\uE36A"; // braces
     case UiIcon::TypeRef: return u8"\uE102"; // link
+    case UiIcon::TypeFunction: return u8"\uE22D"; // function-square
     }
     return "";
 }

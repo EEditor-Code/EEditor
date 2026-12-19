@@ -682,9 +682,21 @@ void ImGUITreePanel::draw()
                        + ImGUITheme::dp(2.0f)));
     }
     ImGui::SameLine();
-    if (UI::iconButton("##treeDelete", UiIcon::Delete, "Delete")) {}
+    if (UI::iconButton("##treeDelete", UiIcon::Delete, "Delete"))
+    {
+        if (m_model != nullptr)
+        {
+            m_model->OnDeleteSelection();
+        }
+    }
     ImGui::SameLine();
-    if (UI::iconButton("##treeDeleteSub", UiIcon::DeleteSubTree, "Delete Sub Tree")) {}
+    if (UI::iconButton("##treeDeleteSub", UiIcon::DeleteSubTree, "Delete Sub Tree"))
+    {
+        if (m_model != nullptr)
+        {
+            m_model->OnDeleteSelectionWithSubItem();
+        }
+    }
     ImGui::SameLine();
     if (UI::iconButton("##treeCopy", UiIcon::Copy, "Copy")) {}
     ImGui::SameLine();

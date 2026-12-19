@@ -23,6 +23,10 @@ public:
 
     /**更新当前被选中的对象集合。*/
     void OnSelectionChanged(const std::vector<EItemPtr>& selectedItems);
+    /**删除当前选中对象及其子项(暂未实现)。*/
+    void OnDeleteSelectionWithSubItem();
+    /**删除当前选中对象自身(子项提升到父节点原位置)。*/
+    void OnDeleteSelection();
     /**获取当前被选中的对象集合。*/
     const std::vector<EItemPtr>& getSelectedItems() const;
     /**获取最后一个被选中的对象；没有选中项时返回 nullptr。*/
