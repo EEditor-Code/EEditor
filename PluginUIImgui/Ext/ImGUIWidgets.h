@@ -33,6 +33,10 @@ bool sectionHeader(const char* label, UiIcon icon, bool defaultOpen = true);
 /**属性行标签(次要文字色 + tooltip + 可选 lock 图标)。*/
 void rowLabel(const char* label, const char* tooltip, bool locked = false);
 
+/**属性行标签(带类型图标前缀)。*/
+void rowLabel(const char* label, const char* tooltip, bool locked,
+              UiIcon typeIcon);
+
 /**行尾重置图标按钮。*/
 bool resetButton(const char* id, const char* tooltip = "Reset");
 

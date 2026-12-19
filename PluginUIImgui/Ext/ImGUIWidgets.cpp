@@ -279,16 +279,23 @@ bool sectionHeader(const char* label, UiIcon icon, bool defaultOpen)
     return open;
 }
 
-void rowLabel(const char* label, const char* tooltip, bool locked)
+void rowLabelImpl(const char* label, const char* tooltip, bool locked,
+                  bool hasTypeIcon, UiIcon typeIcon)
 {
+    const ImVec2 startPos = ImGui::GetCursorScreenPos();
+    const float availWidth = ImGui::GetContentRegionAvail().x;
+    const float rowHeight = ImGui::GetFrameHeight();
     ImGui::AlignTextToFramePadding();
+    if (hasTypeIcon && ImGUIFonts::hasIcons())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, tokens().textDisabled);
+        ImGui::TextUnformatted(uiIcon(typeIcon));
+        ImGui::PopStyleColor();
+        ImGui::SameLine(0.0f, dp(4.0f));
+    }
     ImGui::PushStyleColor(ImGuiCol_Text, tokens().textSecondary);
     ImGui::TextUnformatted(label);
     ImGui::PopStyleColor();
-    if (tooltip != nullptr)
-    {
-        ImGui::SetItemTooltip("%s", tooltip);
-    }
     if (locked && ImGUIFonts::hasIcons())
     {
         ImGui::SameLine(0.0f, dp(4.0f));
@@ -296,6 +303,25 @@ void rowLabel(const char* label, const char* tooltip, bool locked)
         ImGui::TextUnformatted(uiIcon(UiIcon::Lock));
         ImGui::PopStyleColor();
     }
+    if (tooltip != nullptr)
+    {
+        // 整个名称单元格作为 hover 区域，悬停显示属性/函数说明。
+        ImGui::SetCursorScreenPos(startPos);
+        ImGui::InvisibleButton("##rowLabelArea",
+            ImVec2(availWidth > 1.0f ? availWidth : 1.0f, rowHeight));
+        ImGui::SetItemTooltip("%s", tooltip);
+    }
+}
+
+void rowLabel(const char* label, const char* tooltip, bool locked)
+{
+    rowLabelImpl(label, tooltip, locked, false, UiIcon::Info);
+}
+
+void rowLabel(const char* label, const char* tooltip, bool locked,
+              UiIcon typeIcon)
+{
+    rowLabelImpl(label, tooltip, locked, true, typeIcon);
 }
 
 bool resetButton(const char* id, const char* tooltip)

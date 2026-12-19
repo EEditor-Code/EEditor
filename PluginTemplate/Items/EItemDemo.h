@@ -130,6 +130,13 @@ public:
     EStringList ui_testStringList;
     void OnSet_ui_testStringList(const EStringList& value);
     /*!
+        \brief 布尔列表测试值。
+        \~english Boolean list test value.
+        \nameCN 测试布尔列表
+    */
+    EBoolList ui_testBoolList;
+    void OnSet_ui_testBoolList(const EBoolList& value);
+    /*!
         \brief 对象引用测试值(面板为 Item 下拉选择器; OnSet_ 不会被 autogen 调用)。
         \~english Object reference test value (panel shows an item selector; OnSet_ is
         not invoked by autogen).
@@ -137,12 +144,31 @@ public:
     */
     EItemPtr ui_testRefItem;
     /*!
+        \brief 类型化对象引用测试值(EItemDemoPtr, 面板为 Item 下拉选择器)。
+        \~english Typed object reference test value (EItemDemoPtr, shown as an item
+        selector in the panel).
+        \nameCN 测试类引用
+    */
+    EItemDemoPtr ui_testDemoPtr;
+    /*!
         \brief 泛型值测试值(面板支持 string/int/double/bool/null 子编辑器)。
         \~english Variant test value (panel provides string/int/double/bool sub-editors).
         \nameCN 测试泛型值
     */
     EVariant ui_testVariant;
     void OnSet_ui_testVariant(const EVariant& value);
+    /*!
+        \brief 无参测试函数。
+        \~english Parameterless test function.
+        \nameCN 测试函数
+    */
+    void ui_testFunc();
+    /*!
+        \brief 带参数与返回值的测试函数(返回 a + b)。
+        \~english Test function with parameters and return value (returns a + b).
+        \nameCN 测试加法
+    */
+    int ui_testAdd(int a, int b);
 
 protected:
     EItemDemoData* m_data;

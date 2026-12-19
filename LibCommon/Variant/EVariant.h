@@ -17,6 +17,7 @@
 using EIntList    = std::vector<int>;
 using EDoubleList = std::vector<double>;
 using EStringList = std::vector<EString>;
+using EBoolList   = std::vector<bool>;
 
 class COMMON_DLL EVariant
 {
@@ -38,7 +39,8 @@ public:
         VARIANT,
         INT_LIST,
         DOUBLE_LIST,
-        STRING_LIST
+        STRING_LIST,
+        BOOL_LIST
     };
     enum AsVariantTag { AsVariant };
 
@@ -57,6 +59,7 @@ public:
     EVariant(const EIntList& value);
     EVariant(const EDoubleList& value);
     EVariant(const EStringList& value);
+    EVariant(const EBoolList& value);
     
 #ifdef _WIN32
     EVariant(intptr_t value);
@@ -103,6 +106,7 @@ public:
     EVariant& operator=(const EIntList& value);
     EVariant& operator=(const EDoubleList& value);
     EVariant& operator=(const EStringList& value);
+    EVariant& operator=(const EBoolList& value);
 #ifdef _WIN32
     EVariant& operator=(intptr_t value);
 #endif
@@ -151,6 +155,9 @@ public:
 
     const EStringList& to_EStringList() const;
     EStringList& to_EStringList();
+
+    const EBoolList& to_EBoolList() const;
+    EBoolList& to_EBoolList();
 
     /*just for debug*/
     EString getStrForDebug();

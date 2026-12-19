@@ -29,6 +29,13 @@ namespace
 
 using namespace ImGUITheme;
 
+// 当前分组表格的屏幕左边界与整表宽度（供需要跨列独占一行的属性使用）。
+float g_groupTableLeft = 0.0f;
+float g_groupTableWidth = 0.0f;
+// 表格行分隔线补丁：隐藏指定行顶边线 / 追加指定 y 的分隔线(函数子控件用)。
+std::vector<float> g_hiddenRowBorders;
+std::vector<float> g_extraRowBorders;
+
 // 紧凑表格：FramePadding 降至 3px，CellPadding 4x2，约 23px 行高。
 void pushTableStyle()
 {
@@ -40,11 +47,16 @@ void pushTableStyle()
 
 bool beginGroupTable(const char* id)
 {
+    g_groupTableLeft = ImGui::GetCursorScreenPos().x;
+    g_groupTableWidth = ImGui::GetContentRegionAvail().x;
+    g_hiddenRowBorders.clear();
+    g_extraRowBorders.clear();
     pushTableStyle();
     const ImGuiTableFlags flags =
         ImGuiTableFlags_SizingStretchProp
         | ImGuiTableFlags_BordersInnerH
-        | ImGuiTableFlags_NoPadOuterX;
+        | ImGuiTableFlags_NoPadOuterX
+        | ImGuiTableFlags_NoClip; // 允许矩阵三行跨两列绘制
     if (!ImGui::BeginTable(id, 2, flags))
     {
         ImGui::PopStyleVar(2);
@@ -58,6 +70,25 @@ bool beginGroupTable(const char* id)
 void endGroupTable()
 {
     ImGui::EndTable();
+    if (!g_hiddenRowBorders.empty() || !g_extraRowBorders.empty())
+    {
+        ImDrawList* drawList = ImGui::GetWindowDrawList();
+        const float left = g_groupTableLeft;
+        const float right = g_groupTableLeft + g_groupTableWidth;
+        for (float y : g_hiddenRowBorders)
+        {
+            drawList->AddRectFilled(
+                ImVec2(left, y - dp(1.0f)), ImVec2(right, y + dp(2.0f)),
+                u32(tokens().panelAlt));
+        }
+        for (float y : g_extraRowBorders)
+        {
+            drawList->AddLineH(left, right, y, u32(tokens().border),
+                               dp(1.0f), ImDrawFlags_StrokeCenterBiased);
+        }
+        g_hiddenRowBorders.clear();
+        g_extraRowBorders.clear();
+    }
     ImGui::PopStyleVar(2);
 }
 
@@ -99,18 +130,339 @@ bool containsIgnoreCase(const EString& text, const char* needle)
     return false;
 }
 
+bool propertyTypeIcon(const EItemMetaPropertyPtr& prop, UiIcon& icon)
+{
+    const EString& typeName = prop->typeName;
+    if (typeName == "int")
+    {
+        icon = prop->ifEnum ? UiIcon::TypeEnum : UiIcon::TypeInt;
+        return true;
+    }
+    if (typeName == "long")
+    {
+        icon = UiIcon::TypeInt;
+        return true;
+    }
+    if (typeName == "double")
+    {
+        icon = UiIcon::TypeDouble;
+        return true;
+    }
+    if (typeName == "bool")
+    {
+        icon = UiIcon::TypeBool;
+        return true;
+    }
+    if (typeName == "EString")
+    {
+        icon = UiIcon::TypeString;
+        return true;
+    }
+    if (typeName == "EVec2")
+    {
+        icon = UiIcon::TypeVec2;
+        return true;
+    }
+    if (typeName == "EVec3")
+    {
+        icon = UiIcon::TypeVec3;
+        return true;
+    }
+    if (typeName == "EVec4")
+    {
+        icon = UiIcon::TypeVec4;
+        return true;
+    }
+    if (typeName == "EColor")
+    {
+        icon = UiIcon::TypeColor;
+        return true;
+    }
+    if (typeName == "EMatrix4x4")
+    {
+        icon = UiIcon::TypeMatrix;
+        return true;
+    }
+    if (typeName == "EVariant")
+    {
+        icon = UiIcon::TypeVariant;
+        return true;
+    }
+    if (typeName == "EIntList")
+    {
+        icon = UiIcon::TypeIntList;
+        return true;
+    }
+    if (typeName == "EDoubleList")
+    {
+        icon = UiIcon::TypeDoubleList;
+        return true;
+    }
+    if (typeName == "EStringList")
+    {
+        icon = UiIcon::TypeStringList;
+        return true;
+    }
+    if (typeName == "EBoolList")
+    {
+        icon = UiIcon::TypeBoolList;
+        return true;
+    }
+    if (typeName == "intptr_t" && prop->ifItemRef)
+    {
+        icon = UiIcon::TypeRef;
+        return true;
+    }
+    return false;
+}
+
+void ensureFunctionParamDefault(const EItemMetaPropertyPtr& prop)
+{
+    if (prop == nullptr || prop->value.m_type != EVariant::EMPTY)
+    {
+        return;
+    }
+    const EString& typeName = prop->typeName;
+    if (typeName == "int")
+    {
+        prop->value = EVariant(0);
+    }
+    else if (typeName == "long")
+    {
+        prop->value = EVariant(static_cast<long>(0));
+    }
+    else if (typeName == "double")
+    {
+        prop->value = EVariant(0.0);
+    }
+    else if (typeName == "bool")
+    {
+        prop->value = EVariant(false);
+    }
+    else if (typeName == "EString")
+    {
+        prop->value = EVariant(EString());
+    }
+    else if (typeName == "EVec2")
+    {
+        prop->value = EVariant(EVec2());
+    }
+    else if (typeName == "EVec3")
+    {
+        prop->value = EVariant(EVec3());
+    }
+    else if (typeName == "EVec4")
+    {
+        prop->value = EVariant(EVec4());
+    }
+    else if (typeName == "EColor")
+    {
+        prop->value = EVariant(EColor());
+    }
+    else if (typeName == "EMatrix4x4")
+    {
+        prop->value = EVariant(EMatrix4x4());
+    }
+    else if (typeName == "EVariant")
+    {
+        prop->value = EVariant(EVariant());
+    }
+    else if (typeName == "EIntList")
+    {
+        prop->value = EVariant(EIntList());
+    }
+    else if (typeName == "EDoubleList")
+    {
+        prop->value = EVariant(EDoubleList());
+    }
+    else if (typeName == "EStringList")
+    {
+        prop->value = EVariant(EStringList());
+    }
+    else if (typeName == "EBoolList")
+    {
+        prop->value = EVariant(EBoolList());
+    }
+#ifdef _WIN32
+    else if (typeName == "intptr_t")
+    {
+        prop->value = EVariant(static_cast<intptr_t>(0));
+    }
+#endif
+}
+
+// 数值输入框 + 步进按钮：+ 在左、- 在右（与 ImGui 默认顺序相反）。
+// 按钮与 InputScalar 内置按钮尺寸/间距一致，支持长按连发与 Ctrl+单击快速步进。
+bool inputIntWithPlusMinus(const char* label, int* value,
+                           int step, int stepFast)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float buttonSize = ImGui::GetFrameHeight();
+    const float spacing = style.ItemInnerSpacing.x;
+    const float totalWidth = ImGui::CalcItemWidth();
+
+    ImGui::PushID(label);
+    ImGui::SetNextItemWidth(std::max(
+        1.0f, totalWidth - (buttonSize + spacing) * 2.0f));
+    bool changed = ImGui::InputInt("##input", value, 0, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(style.FramePadding.y, style.FramePadding.y));
+    ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
+    ImGui::SameLine(0.0f, spacing);
+    if (ImGui::Button("+", ImVec2(buttonSize, buttonSize)))
+    {
+        *value += ImGui::GetIO().KeyCtrl ? stepFast : step;
+        changed = true;
+    }
+    ImGui::SameLine(0.0f, spacing);
+    if (ImGui::Button("-", ImVec2(buttonSize, buttonSize)))
+    {
+        *value -= ImGui::GetIO().KeyCtrl ? stepFast : step;
+        changed = true;
+    }
+    ImGui::PopItemFlag();
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+    return changed;
+}
+
+bool inputDoubleWithPlusMinus(const char* label, double* value,
+                              double step, double stepFast,
+                              const char* format)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float buttonSize = ImGui::GetFrameHeight();
+    const float spacing = style.ItemInnerSpacing.x;
+    const float totalWidth = ImGui::CalcItemWidth();
+
+    ImGui::PushID(label);
+    ImGui::SetNextItemWidth(std::max(
+        1.0f, totalWidth - (buttonSize + spacing) * 2.0f));
+    bool changed = ImGui::InputDouble("##input", value, 0.0, 0.0, format);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(style.FramePadding.y, style.FramePadding.y));
+    ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
+    ImGui::SameLine(0.0f, spacing);
+    if (ImGui::Button("+", ImVec2(buttonSize, buttonSize)))
+    {
+        *value += ImGui::GetIO().KeyCtrl ? stepFast : step;
+        changed = true;
+    }
+    ImGui::SameLine(0.0f, spacing);
+    if (ImGui::Button("-", ImVec2(buttonSize, buttonSize)))
+    {
+        *value -= ImGui::GetIO().KeyCtrl ? stepFast : step;
+        changed = true;
+    }
+    ImGui::PopItemFlag();
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+    return changed;
+}
+
+void drawDashedLine(ImDrawList* drawList, const ImVec2& a, const ImVec2& b,
+                    ImU32 color, float thickness,
+                    float dashLength, float gapLength)
+{
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float total = std::sqrt(dx * dx + dy * dy);
+    if (total < 1e-3f)
+    {
+        return;
+    }
+    const ImVec2 dir(dx / total, dy / total);
+    for (float t = 0.0f; t < total; t += dashLength + gapLength)
+    {
+        const float end = std::min(t + dashLength, total);
+        drawList->AddLine(
+            ImVec2(a.x + dir.x * t, a.y + dir.y * t),
+            ImVec2(a.x + dir.x * end, a.y + dir.y * end),
+            color, thickness);
+    }
+}
+
 void drawAxisDouble(const char* id, const char* axisLabel,
-                    const ImVec4& axisColor, double* value, bool& changed)
+                    const ImVec4& axisColor, double* value, bool& changed,
+                    bool withSteps = false, float inputWidth = 0.0f,
+                    bool draggableLabel = false)
 {
     ImGui::PushID(id);
-    ImGui::PushStyleColor(ImGuiCol_Text, axisColor);
-    ImGui::TextUnformatted(axisLabel);
-    ImGui::PopStyleColor();
+    bool drawDragIndicator = false;
+    ImVec2 dragStart(0.0f, 0.0f);
+    ImVec2 dragEnd(0.0f, 0.0f);
+    if (draggableLabel)
+    {
+        // 轴字母作为拖动把手：按住上下拖动改值（上拖增大、下拖减小）。
+        const ImVec2 labelSize = ImGui::CalcTextSize(axisLabel);
+        const float frameHeight = ImGui::GetFrameHeight();
+        const float labelWidth = labelSize.x + dp(6.0f);
+        const ImVec2 pos = ImGui::GetCursorScreenPos();
+        ImGui::InvisibleButton("##axisDrag", ImVec2(labelWidth, frameHeight));
+        const bool hovered = ImGui::IsItemHovered();
+        const bool active = ImGui::IsItemActive();
+        ImDrawList* drawList = ImGui::GetWindowDrawList();
+        if (hovered || active)
+        {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+            drawList->AddRectFilled(
+                pos, ImVec2(pos.x + labelWidth, pos.y + frameHeight),
+                u32(tokens().rowHover), dp(3.0f));
+        }
+        drawList->AddText(
+            ImVec2(pos.x + (labelWidth - labelSize.x) * 0.5f,
+                   pos.y + (frameHeight - labelSize.y) * 0.5f),
+            u32(axisColor), axisLabel);
+        dragStart = ImVec2(pos.x + labelWidth * 0.5f,
+                           pos.y + frameHeight * 0.5f);
+        if (active)
+        {
+            drawDragIndicator = true;
+            dragEnd = ImGui::GetIO().MousePos;
+            const ImGuiIO& io = ImGui::GetIO();
+            if (io.MouseDelta.y != 0.0f)
+            {
+                // 依据鼠标 Y 方向位移累计改值；Shift 微调(×0.1)，Ctrl 加速(×10)。
+                double speed = 0.1;
+                if (io.KeyShift)
+                {
+                    speed *= 0.1;
+                }
+                if (io.KeyCtrl)
+                {
+                    speed *= 10.0;
+                }
+                *value += -static_cast<double>(io.MouseDelta.y) * speed;
+                changed = true;
+            }
+        }
+    }
+    else
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, axisColor);
+        ImGui::TextUnformatted(axisLabel);
+        ImGui::PopStyleColor();
+    }
     ImGui::SameLine(0.0f, dp(4.0f));
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputDouble("##value", value, 0.0, 0.0, "%.4f"))
+    ImGui::SetNextItemWidth(inputWidth > 0.0f ? inputWidth : -FLT_MIN);
+    if (withSteps)
+    {
+        // + 在左、- 在右（±0.1，Ctrl+单击 ±1.0）。
+        if (inputDoubleWithPlusMinus("##value", value, 0.1, 1.0, "%.4f"))
+        {
+            changed = true;
+        }
+    }
+    else if (ImGui::InputDouble("##value", value, 0.0, 0.0, "%.4f"))
     {
         changed = true;
+    }
+    if (drawDragIndicator)
+    {
+        // 拖动时用前景虚线连接轴字母与鼠标位置（使用对应轴色）。
+        drawDashedLine(ImGui::GetForegroundDrawList(), dragStart, dragEnd,
+                       u32(withAlpha(axisColor, 0.95f)), dp(1.5f),
+                       dp(5.0f), dp(4.0f));
     }
     ImGui::PopID();
 }
@@ -133,6 +485,118 @@ void collectModelItems(const EItemPtr& item, std::vector<EItemPtr>& out)
     {
         collectModelItems(item->getChild(static_cast<int>(i)), out);
     }
+}
+
+struct ListDragState
+{
+    const void* owner = nullptr;
+    int from = -1;
+};
+
+ListDragState g_listDrag;
+
+/**列表行首拖拽把手：按住上下拖动可调整列表顺序。当前行的垂直范围记入 ranges。*/
+void listDragHandle(const void* owner, int index,
+                    const ImVec2& rowStart, float rowHeight,
+                    std::vector<ImVec2>& ranges)
+{
+    const float handleWidth = dp(14.0f);
+    ImGui::PushID("##listDrag");
+    ImGui::InvisibleButton("##grip", ImVec2(handleWidth, rowHeight));
+    const bool hovered = ImGui::IsItemHovered();
+    const bool active = ImGui::IsItemActive();
+    if (ImGui::IsItemActivated())
+    {
+        g_listDrag.owner = owner;
+        g_listDrag.from = index;
+    }
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    if (hovered || active)
+    {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        drawList->AddRectFilled(
+            rowStart,
+            ImVec2(rowStart.x + handleWidth, rowStart.y + rowHeight),
+            u32(tokens().rowHover), dp(2.0f));
+    }
+    // 两列三行圆点 grip 图标。
+    const ImU32 dotColor = u32((hovered || active)
+        ? tokens().text : tokens().textSecondary);
+    const float cx = rowStart.x + handleWidth * 0.5f;
+    const float cy = rowStart.y + rowHeight * 0.5f;
+    for (int row = -1; row <= 1; ++row)
+    {
+        const float py = cy + dp(3.0f) * static_cast<float>(row);
+        drawList->AddCircleFilled(ImVec2(cx - dp(1.6f), py), dp(1.0f), dotColor);
+        drawList->AddCircleFilled(ImVec2(cx + dp(1.6f), py), dp(1.0f), dotColor);
+    }
+    ImGui::PopID();
+    ranges.emplace_back(rowStart.y, rowStart.y + rowHeight);
+}
+
+/**列表拖拽收尾：绘制插入指示线；松开鼠标时输出 from/to（to != from 表示需要移动）。*/
+bool finishListDragReorder(const void* owner, int count,
+                           const std::vector<ImVec2>& ranges,
+                           const ImVec2& listOrigin, float listWidth,
+                           int& outFrom, int& outTo)
+{
+    outFrom = -1;
+    outTo = -1;
+    if (g_listDrag.owner != owner || g_listDrag.from < 0)
+    {
+        return false;
+    }
+    if (g_listDrag.from >= count || ranges.empty())
+    {
+        g_listDrag = ListDragState();
+        return false;
+    }
+    const float mouseY = ImGui::GetIO().MousePos.y;
+    int slot = count;
+    for (int i = 0; i < count && i < static_cast<int>(ranges.size()); ++i)
+    {
+        const float center = (ranges[i].x + ranges[i].y) * 0.5f;
+        if (mouseY < center)
+        {
+            slot = i;
+            break;
+        }
+    }
+    float lineY = 0.0f;
+    if (slot <= 0)
+    {
+        lineY = ranges[0].x - dp(2.0f);
+    }
+    else if (slot >= count)
+    {
+        lineY = ranges.back().y + dp(2.0f);
+    }
+    else
+    {
+        lineY = (ranges[slot - 1].y + ranges[slot].x) * 0.5f;
+    }
+    if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    {
+        ImGui::GetForegroundDrawList()->AddRectFilled(
+            ImVec2(listOrigin.x, lineY - dp(1.0f)),
+            ImVec2(listOrigin.x + listWidth, lineY + dp(1.0f)),
+            u32(tokens().accent), dp(1.0f));
+        return false;
+    }
+    const int from = g_listDrag.from;
+    int to = (slot > from) ? slot - 1 : slot;
+    g_listDrag = ListDragState();
+    if (to < 0)
+    {
+        to = 0;
+    }
+    if (to >= count)
+    {
+        to = count - 1;
+    }
+    outFrom = from;
+    outTo = to;
+    return to != from;
 }
 
 } // namespace
@@ -434,10 +898,82 @@ void ImGUIPropertyPanel::drawPropertyRow(const EItemMetaPropertyPtr& prop)
     {
         tooltip += "\n" + prop->description;
     }
-    UI::rowLabel(prop->name.c_str(), tooltip.c_str(), prop->ifReadOnly);
+    // 属性显示名去掉 "ui_" 前缀（底层属性名保持不变）。
+    EString displayName = prop->name;
+    if (displayName.rfind("ui_", 0) == 0)
+    {
+        displayName = displayName.substr(3);
+    }
+    UiIcon typeIcon = UiIcon::Info;
+    if (propertyTypeIcon(prop, typeIcon))
+    {
+        UI::rowLabel(displayName.c_str(), tooltip.c_str(), prop->ifReadOnly,
+                     typeIcon);
+    }
+    else
+    {
+        UI::rowLabel(displayName.c_str(), tooltip.c_str(), prop->ifReadOnly);
+    }
 
     ImGui::TableNextColumn();
-    drawPropertyValue(prop);
+    if (prop->typeName == "EMatrix4x4")
+    {
+        // 首行最右端：Local / World 参考系下拉框。
+        EMatrix4x4 matrixValue = prop->value.m_type == EVariant::MATRIX_4X4
+            ? prop->value.to_EMatrix4x4() : EMatrix4x4();
+        int frameIndex = (matrixValue.frame == EMatrix4x4::WORLD) ? 1 : 0;
+        if (prop->ifReadOnly)
+        {
+            ImGui::BeginDisabled();
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::BeginCombo("##matrixFrame",
+                              frameIndex == 1 ? "World" : "Local"))
+        {
+            const char* frameLabels[2] = {"Local", "World"};
+            for (int i = 0; i < 2; ++i)
+            {
+                const bool itemSelected = (i == frameIndex);
+                ImGui::PushID(i);
+                // 与树节点/枚举下拉一致：选中项深蓝选中色，悬停项浅一档悬停色。
+                ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
+                ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+                    itemSelected ? tokens().selection : tokens().selectionHover);
+                ImGui::PushStyleColor(ImGuiCol_HeaderActive,
+                    itemSelected ? tokens().selection : tokens().selectionHover);
+                const bool clicked = ImGui::Selectable(frameLabels[i], itemSelected);
+                ImGui::PopStyleColor(3);
+                if (clicked && !itemSelected)
+                {
+                    EMatrix4x4 updated = matrixValue;
+                    updated.frame = (i == 1)
+                        ? EMatrix4x4::WORLD : EMatrix4x4::LOCAL;
+                    prop->setPropertyValueAndNotify(EVariant(updated));
+                }
+                if (itemSelected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        if (prop->ifReadOnly)
+        {
+            ImGui::EndDisabled();
+        }
+
+        // 矩阵：Position/Rotation/Scale 三行并排布局，沿用当前表格行跨两列续画，
+        // 不再另起一行，避免 Matrix 标题行下方多出表格横线。
+        const float bodyY = ImGui::GetCursorScreenPos().y;
+        ImGui::SetCursorScreenPos(ImVec2(
+            g_groupTableLeft + ImGui::GetStyle().CellPadding.x, bodyY));
+        drawPropertyValue(prop);
+    }
+    else
+    {
+        drawPropertyValue(prop);
+    }
     ImGui::PopID();
 }
 
@@ -454,25 +990,118 @@ void ImGUIPropertyPanel::drawFunctionRow(const EItemMetaFunctionPtr& fun)
 
     EString tooltip = fun->descriptionEN.empty()
         ? fun->description : fun->descriptionEN;
-    UI::rowLabel(fun->getName().c_str(),
+    // 函数显示名同样去掉 "ui_" 前缀（底层函数名保持不变）。
+    EString displayName = fun->getName();
+    if (displayName.rfind("ui_", 0) == 0)
+    {
+        displayName = displayName.substr(3);
+    }
+    UI::rowLabel(displayName.c_str(),
                  tooltip.empty() ? nullptr : tooltip.c_str(), false);
 
     ImGui::TableNextColumn();
-    const bool callable = fun->getPropertyCount() == 0;
+    const size_t paramCount = fun->getPropertyCount();
+    const bool callable = paramCount <= 5;
     if (!callable)
     {
         ImGui::BeginDisabled();
     }
     if (UI::iconTextButton("##call", UiIcon::Select, "Call"))
     {
+        std::vector<EVariant> argumentValues;
+        std::vector<EVariant*> argumentPtrs;
+        argumentValues.reserve(paramCount);
+        argumentPtrs.reserve(paramCount);
+        for (size_t i = 0; i < paramCount; ++i)
+        {
+            EItemMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
+            ensureFunctionParamDefault(param);
+            argumentValues.push_back(
+                param != nullptr ? param->value : EVariant());
+            argumentPtrs.push_back(&argumentValues.back());
+        }
         EVariant result;
-        fun->call(&result);
+        fun->call(&result, argumentPtrs);
+        EItemMetaPropertyPtr returnProp = fun->getReturnProperty();
+        if (returnProp != nullptr)
+        {
+            returnProp->setPropertyValue(result);
+        }
     }
     if (!callable)
     {
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Functions with parameters are not supported yet");
+        ImGui::SetItemTooltip(
+            "Functions with more than 5 parameters are not supported yet");
     }
+
+    // 参数子控件：缩进显示在函数行下方，复用属性编辑控件。
+    for (size_t i = 0; i < paramCount; ++i)
+    {
+        EItemMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
+        if (param == nullptr)
+        {
+            continue;
+        }
+        ensureFunctionParamDefault(param);
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        g_hiddenRowBorders.push_back(
+            ImGui::GetCursorScreenPos().y - ImGui::GetStyle().CellPadding.y);
+        ImGui::Indent(dp(14.0f));
+        EString paramTooltip = "Type: " + param->typeName;
+        UiIcon paramIcon = UiIcon::Info;
+        if (propertyTypeIcon(param, paramIcon))
+        {
+            UI::rowLabel(param->name.c_str(), paramTooltip.c_str(), false,
+                         paramIcon);
+        }
+        else
+        {
+            UI::rowLabel(param->name.c_str(), paramTooltip.c_str(), false);
+        }
+        ImGui::Unindent(dp(14.0f));
+        ImGui::TableNextColumn();
+        drawPropertyValue(param);
+        ImGui::PopID();
+    }
+
+    // 返回值子控件：只读显示调用结果(返回类型为 void 时不显示)。
+    EItemMetaPropertyPtr returnProp = fun->getReturnProperty();
+    if (returnProp != nullptr && !returnProp->typeName.empty()
+        && returnProp->typeName != "void")
+    {
+        ImGui::PushID("##return");
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        g_hiddenRowBorders.push_back(
+            ImGui::GetCursorScreenPos().y - ImGui::GetStyle().CellPadding.y);
+        ImGui::Indent(dp(14.0f));
+        EString returnTooltip = "Return type: " + returnProp->typeName;
+        UiIcon returnIcon = UiIcon::Info;
+        if (propertyTypeIcon(returnProp, returnIcon))
+        {
+            UI::rowLabel("Return", returnTooltip.c_str(), false, returnIcon);
+        }
+        else
+        {
+            UI::rowLabel("Return", returnTooltip.c_str(), false);
+        }
+        ImGui::Unindent(dp(14.0f));
+        const float labelBottom = ImGui::GetItemRectMax().y;
+        ImGui::TableNextColumn();
+        const bool wasReadOnly = returnProp->ifReadOnly;
+        returnProp->ifReadOnly = true;
+        drawPropertyValue(returnProp);
+        returnProp->ifReadOnly = wasReadOnly;
+        const float contentBottom =
+            std::max(labelBottom, ImGui::GetItemRectMax().y);
+        g_extraRowBorders.push_back(
+            contentBottom + ImGui::GetStyle().CellPadding.y);
+        ImGui::PopID();
+    }
+
     ImGui::PopID();
 }
 
@@ -552,6 +1181,10 @@ void ImGUIPropertyPanel::drawPropertyValue(const EItemMetaPropertyPtr& prop)
     {
         drawStringListProperty(prop);
     }
+    else if (typeName == "EBoolList")
+    {
+        drawBoolListProperty(prop);
+    }
     else if (typeName == "intptr_t")
     {
         drawIntptrProperty(prop);
@@ -571,7 +1204,7 @@ bool ImGUIPropertyPanel::drawIntProperty(const EItemMetaPropertyPtr& prop)
 {
     int value = prop->value.m_type == EVariant::INT ? prop->value.to_int() : 0;
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputInt("##value", &value))
+    if (inputIntWithPlusMinus("##value", &value, 1, 100))
     {
         prop->setPropertyValueAndNotify(EVariant(value));
         return true;
@@ -587,7 +1220,6 @@ bool ImGUIPropertyPanel::drawEnumProperty(const EItemMetaPropertyPtr& prop)
     std::vector<int> keys;
     std::vector<EString> labels;
     int currentIndex = -1;
-    std::string combined;
     for (const auto& entry : prop->enumNames)
     {
         if (entry.first == current)
@@ -596,21 +1228,48 @@ bool ImGUIPropertyPanel::drawEnumProperty(const EItemMetaPropertyPtr& prop)
         }
         keys.push_back(entry.first);
         labels.push_back(entry.second);
-        combined += entry.second;
-        combined.push_back('\0');
     }
-    combined.push_back('\0');
+
+    const char* preview = (currentIndex >= 0
+        && currentIndex < static_cast<int>(labels.size()))
+        ? labels[currentIndex].c_str() : "";
 
     int selected = currentIndex;
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::Combo("##enum", &selected, combined.c_str()))
+    bool changed = false;
+    if (ImGui::BeginCombo("##enum", preview))
     {
-        if (selected >= 0 && selected < static_cast<int>(keys.size())
-            && selected != currentIndex)
+        for (int i = 0; i < static_cast<int>(labels.size()); ++i)
         {
-            prop->setPropertyValueAndNotify(EVariant(keys[selected]));
-            return true;
+            const bool itemSelected = (i == currentIndex);
+            ImGui::PushID(i);
+            // 与树节点一致：选中项保持深蓝选中色，悬停项用浅一档悬停色。
+            ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+                itemSelected ? tokens().selection : tokens().selectionHover);
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive,
+                itemSelected ? tokens().selection : tokens().selectionHover);
+            const bool clicked = ImGui::Selectable(
+                labels[i].c_str(), itemSelected);
+            ImGui::PopStyleColor(3);
+            if (clicked && !itemSelected)
+            {
+                selected = i;
+                changed = true;
+            }
+            if (itemSelected)
+            {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
         }
+        ImGui::EndCombo();
+    }
+    if (changed && selected >= 0 && selected < static_cast<int>(keys.size())
+        && selected != currentIndex)
+    {
+        prop->setPropertyValueAndNotify(EVariant(keys[selected]));
+        return true;
     }
     return false;
 }
@@ -621,7 +1280,7 @@ bool ImGUIPropertyPanel::drawLongProperty(const EItemMetaPropertyPtr& prop)
         ? prop->value.to_long() : 0;
     int temp = static_cast<int>(value);
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputInt("##value", &temp))
+    if (inputIntWithPlusMinus("##value", &temp, 1, 100))
     {
         prop->setPropertyValueAndNotify(EVariant(static_cast<long>(temp)));
         return true;
@@ -634,8 +1293,8 @@ bool ImGUIPropertyPanel::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
     double value = prop->value.m_type == EVariant::DOUBLE
         ? prop->value.to_double() : 0.0;
     ImGui::SetNextItemWidth(-FLT_MIN);
-    // 与 int 一致：提供 +/- 步进按钮。
-    if (ImGui::InputDouble("##value", &value, 0.1, 1.0, "%.4f"))
+    // 与 int 一致：提供步进按钮，+ 在左、- 在右。
+    if (inputDoubleWithPlusMinus("##value", &value, 0.1, 1.0, "%.4f"))
     {
         prop->setPropertyValueAndNotify(EVariant(value));
         return true;
@@ -660,8 +1319,8 @@ bool ImGUIPropertyPanel::drawVec2Property(const EItemMetaPropertyPtr& prop)
     EVec2 value = prop->value.m_type == EVariant::VEC2
         ? prop->value.to_EVec2() : EVec2();
     bool changed = false;
-    drawAxisDouble("x", "X", tokens().error, &value.x, changed);
-    drawAxisDouble("y", "Y", tokens().success, &value.y, changed);
+    drawAxisDouble("x", "X", tokens().error, &value.x, changed, true, 0.0f, true);
+    drawAxisDouble("y", "Y", tokens().success, &value.y, changed, true, 0.0f, true);
     if (changed)
     {
         prop->setPropertyValueAndNotify(EVariant(value));
@@ -675,9 +1334,9 @@ bool ImGUIPropertyPanel::drawVec3Property(const EItemMetaPropertyPtr& prop)
     EVec3 value = prop->value.m_type == EVariant::VEC3
         ? prop->value.to_EVec3() : EVec3();
     bool changed = false;
-    drawAxisDouble("x", "X", tokens().error, &value.x, changed);
-    drawAxisDouble("y", "Y", tokens().success, &value.y, changed);
-    drawAxisDouble("z", "Z", tokens().accent, &value.z, changed);
+    drawAxisDouble("x", "X", tokens().error, &value.x, changed, true, 0.0f, true);
+    drawAxisDouble("y", "Y", tokens().success, &value.y, changed, true, 0.0f, true);
+    drawAxisDouble("z", "Z", tokens().accent, &value.z, changed, true, 0.0f, true);
     if (changed)
     {
         prop->setPropertyValueAndNotify(EVariant(value));
@@ -691,10 +1350,10 @@ bool ImGUIPropertyPanel::drawVec4Property(const EItemMetaPropertyPtr& prop)
     EVec4 value = prop->value.m_type == EVariant::VEC4
         ? prop->value.to_EVec4() : EVec4();
     bool changed = false;
-    drawAxisDouble("x", "X", tokens().error, &value.x, changed);
-    drawAxisDouble("y", "Y", tokens().success, &value.y, changed);
-    drawAxisDouble("z", "Z", tokens().accent, &value.z, changed);
-    drawAxisDouble("w", "W", tokens().textSecondary, &value.w, changed);
+    drawAxisDouble("x", "X", tokens().error, &value.x, changed, true, 0.0f, true);
+    drawAxisDouble("y", "Y", tokens().success, &value.y, changed, true, 0.0f, true);
+    drawAxisDouble("z", "Z", tokens().accent, &value.z, changed, true, 0.0f, true);
+    drawAxisDouble("w", "W", tokens().textSecondary, &value.w, changed, true, 0.0f, true);
     if (changed)
     {
         prop->setPropertyValueAndNotify(EVariant(value));
@@ -740,7 +1399,7 @@ bool ImGUIPropertyPanel::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
     EMatrix4x4 value = prop->value.m_type == EVariant::MATRIX_4X4
         ? prop->value.to_EMatrix4x4() : EMatrix4x4();
 
-    // 步骤 1：将矩阵分解为平移、缩放与旋转(Euler)，参考 UE 的 Location/Rotation/Scale 形式。
+    // 步骤 1：将矩阵分解为平移、缩放与旋转(Euler)，参考 UE 的 Position/Rotation/Scale 形式。
     const EVec3 translation = value.getTrans();
     const double rowLen[3] = {
         std::sqrt(value.data[0][0] * value.data[0][0]
@@ -771,50 +1430,170 @@ bool ImGUIPropertyPanel::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
         }
     }
     const EVec3 euler = rotationOnly.getEulerAngle();
+    const EVec4 quat = rotationOnly.getQuat();
 
     double trans[3] = {translation.x, translation.y, translation.z};
     double rotDeg[3] = {euler.x * 180.0 / kPi,
                         euler.y * 180.0 / kPi,
                         euler.z * 180.0 / kPi};
+    double quatArr[4] = {quat.x, quat.y, quat.z, quat.w};
     double scale[3] = {det < 0.0 ? -rowLen[0] : rowLen[0],
                        rowLen[1], rowLen[2]};
 
-    // 步骤 2：绘制 Location / Rotation / Scale 九宫格形式的数值输入。
+    // 步骤 2：Position / Rotation / Scale 各占一行，行内 X/Y/Z 并排（类 UE/Blender）。
     bool changed = false;
-    ImGui::PushID("location");
-    ImGui::TextDisabled("Location");
-    drawAxisDouble("x", "X", tokens().error, &trans[0], changed);
-    drawAxisDouble("y", "Y", tokens().success, &trans[1], changed);
-    drawAxisDouble("z", "Z", tokens().accent, &trans[2], changed);
-    ImGui::PopID();
+    const float indent = dp(12.0f);
+    const float cellPad = ImGui::GetStyle().CellPadding.x;
+    const float rightEdge = g_groupTableLeft + g_groupTableWidth - cellPad;
+    const float leftEdge = ImGui::GetCursorScreenPos().x + indent;
+    const float rowWidth = std::max(dp(80.0f), rightEdge - leftEdge);
+    const float titleWidth = std::max({
+        ImGui::CalcTextSize("Position").x,
+        ImGui::CalcTextSize("Rotation").x + dp(12.0f),
+        ImGui::CalcTextSize("Scale").x});
+    const float titleGap = dp(8.0f);
+    const float groupGap = dp(8.0f);
+    const float axisLabelWidth = std::max({
+        ImGui::CalcTextSize("X").x,
+        ImGui::CalcTextSize("Y").x,
+        ImGui::CalcTextSize("Z").x}) + dp(6.0f);
+    const float axisGap = dp(4.0f);
+    const float groupWidth =
+        (rowWidth - titleWidth - titleGap - groupGap * 2.0f) / 3.0f;
+    const float inputWidth = std::max(dp(16.0f),
+        groupWidth - axisLabelWidth - axisGap);
+    const float fieldsStartX = leftEdge + titleWidth + titleGap;
 
-    ImGui::PushID("rotation");
-    ImGui::TextDisabled("Rotation");
-    drawAxisDouble("x", "X", tokens().error, &rotDeg[0], changed);
-    drawAxisDouble("y", "Y", tokens().success, &rotDeg[1], changed);
-    drawAxisDouble("z", "Z", tokens().accent, &rotDeg[2], changed);
-    ImGui::PopID();
+    auto drawRow = [&](const char* id, const char* title,
+                       double eulerValues[3], double* quatValues)
+    {
+        ImGui::PushID(id);
+        const bool isRotation = std::strcmp(id, "rotation") == 0;
 
-    ImGui::PushID("scale");
-    ImGui::TextDisabled("Scale");
-    drawAxisDouble("x", "X", tokens().error, &scale[0], changed);
-    drawAxisDouble("y", "Y", tokens().success, &scale[1], changed);
-    drawAxisDouble("z", "Z", tokens().accent, &scale[2], changed);
-    ImGui::PopID();
+        // 整体右移缩进：视觉上表现为 Matrix 属性的内部控件。
+        const float rowY = ImGui::GetCursorScreenPos().y;
+        const ImVec2 rowStart(leftEdge, rowY);
+
+        if (isRotation)
+        {
+            // Rotation 文字连同右下角箭头整体可点击，点击后弹出 Euler / Quat 选项。
+            const ImVec2 titleSize = ImGui::CalcTextSize(title);
+            const float frameH = ImGui::GetFrameHeight();
+            const float arrowSize = dp(10.0f);
+            const ImVec2 hitSize(
+                titleSize.x + dp(2.0f) + arrowSize, frameH);
+            ImGui::SetCursorScreenPos(rowStart);
+            ImGui::InvisibleButton("##rotMode", hitSize);
+            const bool rotHovered = ImGui::IsItemHovered();
+            const bool rotActive = ImGui::IsItemActive();
+            if (ImGui::IsItemClicked())
+            {
+                ImGui::OpenPopup("##rotModePopup");
+            }
+            if (rotHovered || rotActive)
+            {
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    rowStart,
+                    ImVec2(rowStart.x + hitSize.x, rowStart.y + hitSize.y),
+                    u32(tokens().rowHover), dp(2.0f));
+            }
+            ImGui::SetCursorScreenPos(rowStart);
+            ImGui::PushStyleColor(ImGuiCol_Text, (rotHovered || rotActive)
+                ? tokens().text : tokens().textSecondary);
+            ImGui::TextUnformatted(title);
+            ImGui::PopStyleColor();
+
+            const ImVec2 arrowPos(
+                rowStart.x + titleSize.x + dp(1.0f),
+                rowStart.y + frameH - arrowSize - dp(1.0f));
+            ImDrawList* arrowDrawList = ImGui::GetWindowDrawList();
+            const ImVec2 c(arrowPos.x + arrowSize * 0.5f,
+                           arrowPos.y + arrowSize * 0.5f + dp(0.5f));
+            const float aw = dp(2.6f);
+            const ImU32 arrowColor = u32((rotHovered || rotActive)
+                ? tokens().text : tokens().textSecondary);
+            arrowDrawList->AddLine(
+                ImVec2(c.x - aw, c.y - aw * 0.5f),
+                ImVec2(c.x, c.y + aw * 0.5f), arrowColor, dp(1.2f));
+            arrowDrawList->AddLine(
+                ImVec2(c.x, c.y + aw * 0.5f),
+                ImVec2(c.x + aw, c.y - aw * 0.5f), arrowColor, dp(1.2f));
+            // 弹窗固定在 Rotation 文字正下方。
+            ImGui::SetNextWindowPos(
+                ImVec2(rowStart.x,
+                       rowStart.y + frameH + dp(2.0f)),
+                ImGuiCond_Always);
+            if (ImGui::BeginPopup("##rotModePopup"))
+            {
+                if (ImGui::Selectable("Euler", !m_matrixRotationQuat))
+                {
+                    m_matrixRotationQuat = false;
+                }
+                if (ImGui::Selectable("Quat", m_matrixRotationQuat))
+                {
+                    m_matrixRotationQuat = true;
+                }
+                ImGui::EndPopup();
+            }
+        }
+        else
+        {
+            ImGui::SetCursorScreenPos(rowStart);
+            ImGui::PushStyleColor(ImGuiCol_Text, tokens().textSecondary);
+            ImGui::TextUnformatted(title);
+            ImGui::PopStyleColor();
+        }
+
+        // 所有行从同一列 startX 绘制输入控件，保证三行对齐。
+        ImGui::SetCursorScreenPos(ImVec2(fieldsStartX, rowStart.y));
+        const bool useQuat = isRotation && m_matrixRotationQuat
+            && quatValues != nullptr;
+        double* values = useQuat ? quatValues : eulerValues;
+        drawAxisDouble("x", "X", tokens().error, &values[0],
+                       changed, false, inputWidth, true);
+        ImGui::SameLine(0.0f, groupGap);
+        drawAxisDouble("y", "Y", tokens().success, &values[1],
+                       changed, false, inputWidth, true);
+        ImGui::SameLine(0.0f, groupGap);
+        drawAxisDouble("z", "Z", tokens().accent, &values[2],
+                       changed, false, inputWidth, true);
+
+        if (useQuat)
+        {
+            // Quat 模式第二行：W 与 X 列对齐。
+            const ImVec2 nextLine = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos(ImVec2(fieldsStartX, nextLine.y));
+            drawAxisDouble("w", "W", tokens().textSecondary, &quatValues[3],
+                           changed, false, inputWidth, true);
+        }
+        ImGui::PopID();
+    };
+    drawRow("position", "Position", trans, nullptr);
+    drawRow("rotation", "Rotation", rotDeg, quatArr);
+    drawRow("scale", "Scale", scale, nullptr);
 
     if (changed)
     {
-        // 步骤 3：按 R = Rz * Ry * Rx 重组矩阵(乘缩放、填平移，保留参考系)。
-        EVec4 qx;
-        EVec4 qy;
-        EVec4 qz;
-        qx.makeRotate(rotDeg[0] * kPi / 180.0, EVec3(1.0, 0.0, 0.0));
-        qy.makeRotate(rotDeg[1] * kPi / 180.0, EVec3(0.0, 1.0, 0.0));
-        qz.makeRotate(rotDeg[2] * kPi / 180.0, EVec3(0.0, 0.0, 1.0));
-        const EVec4 quat = qz * qy * qx;
+        EVec4 rotationQuat;
+        if (m_matrixRotationQuat)
+        {
+            rotationQuat = EVec4(quatArr[0], quatArr[1], quatArr[2],
+                                 quatArr[3]);
+        }
+        else
+        {
+            // 步骤 3：按 R = Rz * Ry * Rx 重组矩阵(乘缩放、填平移，保留参考系)。
+            EVec4 qx;
+            EVec4 qy;
+            EVec4 qz;
+            qx.makeRotate(rotDeg[0] * kPi / 180.0, EVec3(1.0, 0.0, 0.0));
+            qy.makeRotate(rotDeg[1] * kPi / 180.0, EVec3(0.0, 1.0, 0.0));
+            qz.makeRotate(rotDeg[2] * kPi / 180.0, EVec3(0.0, 0.0, 1.0));
+            rotationQuat = qz * qy * qx;
+        }
 
         EMatrix4x4 result;
-        result.makeRotate(quat);
+        result.makeRotate(rotationQuat);
         const double s[3] = {scale[0], scale[1], scale[2]};
         for (int row = 0; row < 3; ++row)
         {
@@ -880,27 +1659,57 @@ bool ImGUIPropertyPanel::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
             currentIndex = static_cast<int>(labels.size() - 1);
         }
     }
+    const char* preview = (currentIndex >= 0
+        && currentIndex < static_cast<int>(labels.size()))
+        ? labels[currentIndex].c_str() : "";
 
-    std::string combined;
-    for (const EString& label : labels)
-    {
-        combined += label;
-        combined.push_back('\0');
-    }
-    combined.push_back('\0');
-
-    int selected = currentIndex;
+    int selected = -1;
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::Combo("##itemRef", &selected, combined.c_str()))
+    if (ImGui::BeginCombo("##itemRef", preview))
     {
-        if (selected != currentIndex && selected >= 0)
+        if (ImGui::IsWindowAppearing())
         {
-            EItem* chosen = selected == 0
-                ? nullptr : items[static_cast<size_t>(selected - 1)].get();
-            prop->setPropertyValueAndNotify(
-                EVariant(reinterpret_cast<intptr_t>(chosen)));
-            return true;
+            m_itemRefSearch[0] = '\0';
+            ImGui::SetKeyboardFocusHere();
         }
+        UI::searchField("##itemRefSearch", m_itemRefSearch,
+                        IM_ARRAYSIZE(m_itemRefSearch), "Search...");
+        ImGui::Separator();
+        for (int i = 0; i < static_cast<int>(labels.size()); ++i)
+        {
+            if (!containsIgnoreCase(labels[i], m_itemRefSearch))
+            {
+                continue;
+            }
+            const bool itemSelected = (i == currentIndex);
+            ImGui::PushID(i);
+            // 与树节点/枚举下拉一致：选中项深蓝选中色，悬停项浅一档悬停色。
+            ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+                itemSelected ? tokens().selection : tokens().selectionHover);
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive,
+                itemSelected ? tokens().selection : tokens().selectionHover);
+            const bool clicked = ImGui::Selectable(labels[i].c_str(), itemSelected);
+            ImGui::PopStyleColor(3);
+            if (clicked)
+            {
+                selected = i;
+            }
+            if (itemSelected)
+            {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    if (selected >= 0 && selected != currentIndex)
+    {
+        EItem* chosen = selected == 0
+            ? nullptr : items[static_cast<size_t>(selected - 1)].get();
+        prop->setPropertyValueAndNotify(
+            EVariant(reinterpret_cast<intptr_t>(chosen)));
+        return true;
     }
     return false;
 }
@@ -955,7 +1764,7 @@ bool ImGUIPropertyPanel::drawVariantProperty(const EItemMetaPropertyPtr& prop)
     {
         int intValue = value.to_int();
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputInt("##variantInt", &intValue))
+        if (inputIntWithPlusMinus("##variantInt", &intValue, 1, 100))
         {
             value = EVariant(intValue);
             changed = true;
@@ -1005,12 +1814,21 @@ bool ImGUIPropertyPanel::drawIntListProperty(const EItemMetaPropertyPtr& prop)
 
     bool changed = false;
     int removeIndex = -1;
+    const void* dragOwner = prop.get();
+    const ImVec2 listOrigin = ImGui::GetCursorScreenPos();
+    const float listWidth = ImGui::GetContentRegionAvail().x;
+    const float rowHeight = ImGui::GetFrameHeight();
+    std::vector<ImVec2> rowRanges;
     for (size_t i = 0; i < list.size(); ++i)
     {
         ImGui::PushID(static_cast<int>(i));
+        const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+        listDragHandle(dragOwner, static_cast<int>(i),
+                       rowStart, rowHeight, rowRanges);
+        ImGui::SameLine(0.0f, dp(4.0f));
         int item = list[i];
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - dp(32.0f));
-        if (ImGui::InputInt("##item", &item))
+        if (inputIntWithPlusMinus("##item", &item, 1, 100))
         {
             list[i] = item;
             changed = true;
@@ -1021,6 +1839,17 @@ bool ImGUIPropertyPanel::drawIntListProperty(const EItemMetaPropertyPtr& prop)
             removeIndex = static_cast<int>(i);
         }
         ImGui::PopID();
+    }
+    int dragFrom = -1;
+    int dragTo = -1;
+    if (finishListDragReorder(dragOwner, static_cast<int>(list.size()),
+                              rowRanges, listOrigin, listWidth,
+                              dragFrom, dragTo))
+    {
+        const int moved = list[dragFrom];
+        list.erase(list.begin() + dragFrom);
+        list.insert(list.begin() + dragTo, moved);
+        changed = true;
     }
     if (removeIndex >= 0)
     {
@@ -1047,12 +1876,21 @@ bool ImGUIPropertyPanel::drawDoubleListProperty(const EItemMetaPropertyPtr& prop
 
     bool changed = false;
     int removeIndex = -1;
+    const void* dragOwner = prop.get();
+    const ImVec2 listOrigin = ImGui::GetCursorScreenPos();
+    const float listWidth = ImGui::GetContentRegionAvail().x;
+    const float rowHeight = ImGui::GetFrameHeight();
+    std::vector<ImVec2> rowRanges;
     for (size_t i = 0; i < list.size(); ++i)
     {
         ImGui::PushID(static_cast<int>(i));
+        const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+        listDragHandle(dragOwner, static_cast<int>(i),
+                       rowStart, rowHeight, rowRanges);
+        ImGui::SameLine(0.0f, dp(4.0f));
         double item = list[i];
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - dp(32.0f));
-        if (ImGui::InputDouble("##item", &item, 0.1, 1.0, "%.4f"))
+        if (inputDoubleWithPlusMinus("##item", &item, 0.1, 1.0, "%.4f"))
         {
             list[i] = item;
             changed = true;
@@ -1063,6 +1901,17 @@ bool ImGUIPropertyPanel::drawDoubleListProperty(const EItemMetaPropertyPtr& prop
             removeIndex = static_cast<int>(i);
         }
         ImGui::PopID();
+    }
+    int dragFrom = -1;
+    int dragTo = -1;
+    if (finishListDragReorder(dragOwner, static_cast<int>(list.size()),
+                              rowRanges, listOrigin, listWidth,
+                              dragFrom, dragTo))
+    {
+        const double moved = list[dragFrom];
+        list.erase(list.begin() + dragFrom);
+        list.insert(list.begin() + dragTo, moved);
+        changed = true;
     }
     if (removeIndex >= 0)
     {
@@ -1089,9 +1938,18 @@ bool ImGUIPropertyPanel::drawStringListProperty(const EItemMetaPropertyPtr& prop
 
     bool changed = false;
     int removeIndex = -1;
+    const void* dragOwner = prop.get();
+    const ImVec2 listOrigin = ImGui::GetCursorScreenPos();
+    const float listWidth = ImGui::GetContentRegionAvail().x;
+    const float rowHeight = ImGui::GetFrameHeight();
+    std::vector<ImVec2> rowRanges;
     for (size_t i = 0; i < list.size(); ++i)
     {
         ImGui::PushID(static_cast<int>(i));
+        const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+        listDragHandle(dragOwner, static_cast<int>(i),
+                       rowStart, rowHeight, rowRanges);
+        ImGui::SameLine(0.0f, dp(4.0f));
         char buffer[256] = {};
         copyToBuffer(list[i], buffer, sizeof(buffer));
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - dp(32.0f));
@@ -1107,6 +1965,17 @@ bool ImGUIPropertyPanel::drawStringListProperty(const EItemMetaPropertyPtr& prop
         }
         ImGui::PopID();
     }
+    int dragFrom = -1;
+    int dragTo = -1;
+    if (finishListDragReorder(dragOwner, static_cast<int>(list.size()),
+                              rowRanges, listOrigin, listWidth,
+                              dragFrom, dragTo))
+    {
+        const EString moved = list[dragFrom];
+        list.erase(list.begin() + dragFrom);
+        list.insert(list.begin() + dragTo, moved);
+        changed = true;
+    }
     if (removeIndex >= 0)
     {
         list.erase(list.begin() + removeIndex);
@@ -1115,6 +1984,69 @@ bool ImGUIPropertyPanel::drawStringListProperty(const EItemMetaPropertyPtr& prop
     if (ImGui::Button("+ Add"))
     {
         list.push_back(EString());
+        changed = true;
+    }
+    if (changed)
+    {
+        prop->setPropertyValueAndNotify(EVariant(list));
+        return true;
+    }
+    return false;
+}
+
+bool ImGUIPropertyPanel::drawBoolListProperty(const EItemMetaPropertyPtr& prop)
+{
+    EBoolList list = prop->value.m_type == EVariant::BOOL_LIST
+        ? prop->value.to_EBoolList() : EBoolList();
+
+    bool changed = false;
+    int removeIndex = -1;
+    const void* dragOwner = prop.get();
+    const ImVec2 listOrigin = ImGui::GetCursorScreenPos();
+    const float listWidth = ImGui::GetContentRegionAvail().x;
+    const float rowHeight = ImGui::GetFrameHeight();
+    std::vector<ImVec2> rowRanges;
+    for (size_t i = 0; i < list.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+        listDragHandle(dragOwner, static_cast<int>(i),
+                       rowStart, rowHeight, rowRanges);
+        ImGui::SameLine(0.0f, dp(4.0f));
+        bool item = list[i];
+        if (ImGui::Checkbox("##item", &item))
+        {
+            list[i] = item;
+            changed = true;
+        }
+        ImGui::SameLine(0.0f, dp(4.0f));
+        ImGui::TextUnformatted(list[i] ? "true" : "false");
+        ImGui::SameLine(0.0f, dp(4.0f));
+        if (ImGui::Button("x", ImVec2(dp(24.0f), 0.0f)))
+        {
+            removeIndex = static_cast<int>(i);
+        }
+        ImGui::PopID();
+    }
+    int dragFrom = -1;
+    int dragTo = -1;
+    if (finishListDragReorder(dragOwner, static_cast<int>(list.size()),
+                              rowRanges, listOrigin, listWidth,
+                              dragFrom, dragTo))
+    {
+        const bool moved = list[dragFrom];
+        list.erase(list.begin() + dragFrom);
+        list.insert(list.begin() + dragTo, moved);
+        changed = true;
+    }
+    if (removeIndex >= 0)
+    {
+        list.erase(list.begin() + removeIndex);
+        changed = true;
+    }
+    if (ImGui::Button("+ Add"))
+    {
+        list.push_back(false);
         changed = true;
     }
     if (changed)

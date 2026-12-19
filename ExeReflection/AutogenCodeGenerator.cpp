@@ -70,6 +70,7 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         "EIntList",
         "EDoubleList",
         "EStringList",
+        "EBoolList",
         // 文件引用(EVariant::FILE_INFO)。虽是 E…Ptr 形式, 但已注册为独立 EVariant 类型,
         // 走 EVariant 正常路径(见下方 ifPtrType 的"白名单优先"注释)
         "EFileInfoPtr",
@@ -382,6 +383,12 @@ void AutogenCodeGenerator::replaceTemplateMemberFun(const EString& templateStr, 
         temp = EStringUtil::replace(temp, "#MemberFunDescription#", escapeCppLiteral(fun->description));
         temp = EStringUtil::replace(temp, "#MemberFunDescriptionEN#", escapeCppLiteral(fun->descriptionEN));
         temp = EStringUtil::replace(temp, "#MemberFunNameCN#", escapeCppLiteral(fun->nameCN));
+        EString returnAssign;
+        if (!fun->returnType.empty() && fun->returnType != "void")
+        {
+            returnAssign = "if (valueReturn != nullptr) *valueReturn = ";
+        }
+        temp = EStringUtil::replace(temp, "#MemberFunReturnAssign#", returnAssign.data());
 
         size_t pos1 = 0;
         size_t pos2 = 0;
@@ -891,7 +898,7 @@ class #EItemName#_MemberFun_#MemberFunName# : public EItemMetaFunction
             #LOOPEND#
 
              #EItemName#* itemSubPtr = (#EItemName#*)this->getOwner();
-                 itemSubPtr->#MemberFunName#(
+             #MemberFunReturnAssign#itemSubPtr->#MemberFunName#(
                     #LOOPSTA#                  
                         value_#parameterName#->to_#parameterType#(),#LOOPEND#
                       );

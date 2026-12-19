@@ -70,6 +70,23 @@ ICONS = [
     ("Redo", "redo-2"),
     ("Help", "circle-help"),
     ("Info", "info"),
+    # 属性面板类型图标
+    ("TypeInt", "numbers"),
+    ("TypeDouble", "chart-spline"),
+    ("TypeBool", "toggle-left"),
+    ("TypeString", "type"),
+    ("TypeVec2", "move"),
+    ("TypeVec3", "move-3-d"),
+    ("TypeVec4", "axis-3-d"),
+    ("TypeColor", "palette"),
+    ("TypeMatrix", "grid-3-x-3"),
+    ("TypeEnum", "list-filter"),
+    ("TypeIntList", "list"),
+    ("TypeDoubleList", "list-ordered"),
+    ("TypeStringList", "list"),
+    ("TypeBoolList", "list-checks"),
+    ("TypeVariant", "braces"),
+    ("TypeRef", "link"),
 ]
 
 

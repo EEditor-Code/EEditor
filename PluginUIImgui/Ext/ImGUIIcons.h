@@ -45,6 +45,22 @@ enum class UiIcon
     Redo,
     Help,
     Info,
+    TypeInt,
+    TypeDouble,
+    TypeBool,
+    TypeString,
+    TypeVec2,
+    TypeVec3,
+    TypeVec4,
+    TypeColor,
+    TypeMatrix,
+    TypeEnum,
+    TypeIntList,
+    TypeDoubleList,
+    TypeStringList,
+    TypeBoolList,
+    TypeVariant,
+    TypeRef,
 };
 
 inline const char* uiIcon(UiIcon icon)
@@ -85,6 +101,22 @@ inline const char* uiIcon(UiIcon icon)
     case UiIcon::Redo: return u8"\uE2A0"; // redo-2
     case UiIcon::Help: return u8"\uE082"; // circle-help
     case UiIcon::Info: return u8"\uE0F9"; // info
+    case UiIcon::TypeInt: return u8"\uE804"; // numbers
+    case UiIcon::TypeDouble: return u8"\uE60D"; // chart-spline
+    case UiIcon::TypeBool: return u8"\uE18B"; // toggle-left
+    case UiIcon::TypeString: return u8"\uE198"; // type
+    case UiIcon::TypeVec2: return u8"\uE121"; // move
+    case UiIcon::TypeVec3: return u8"\uE2E5"; // move-3-d
+    case UiIcon::TypeVec4: return u8"\uE2FE"; // axis-3-d
+    case UiIcon::TypeColor: return u8"\uE1DD"; // palette
+    case UiIcon::TypeMatrix: return u8"\uE0E9"; // grid-3-x-3
+    case UiIcon::TypeEnum: return u8"\uE460"; // list-filter
+    case UiIcon::TypeIntList: return u8"\uE106"; // list
+    case UiIcon::TypeDoubleList: return u8"\uE1D1"; // list-ordered
+    case UiIcon::TypeStringList: return u8"\uE106"; // list
+    case UiIcon::TypeBoolList: return u8"\uE1D0"; // list-checks
+    case UiIcon::TypeVariant: return u8"\uE36A"; // braces
+    case UiIcon::TypeRef: return u8"\uE102"; // link
     }
     return "";
 }

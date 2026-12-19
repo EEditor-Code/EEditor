@@ -27,10 +27,11 @@ static const char* EItemMeta_typeStrArray[] = {
     "EVariant",     // VARIANT
     "EIntList",     // INT_LIST
     "EDoubleList",  // DOUBLE_LIST
-    "EStringList"   // STRING_LIST
+    "EStringList",  // STRING_LIST
+    "EBoolList"     // BOOL_LIST
 };
 static_assert(sizeof(EItemMeta_typeStrArray) / sizeof(EItemMeta_typeStrArray[0])
-                  == EVariant::STRING_LIST + 1,
+                  == EVariant::BOOL_LIST + 1,
               "EItemMeta_typeStrArray must match EVariant::EVariantType");
 
 struct EItemMetaData

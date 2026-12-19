@@ -75,6 +75,19 @@ int main(int argc, char* argv[])
             EItemPtr sun(new EItem());
             sun->setName("Sun");
             lights->addChild(sun);
+
+            // 默认加入 EItemDemo 演示对象（属性类型全覆盖演示类）。
+            EItemPtr demo = EManager::instance()->newItem("EItemDemo");
+            if (demo != nullptr)
+            {
+                demo->setName("EItemDemo");
+                root->addChild(demo);
+                ELOG_INFO("ExeUI test tree added EItemDemo id=%d", demo->getId());
+            }
+            else
+            {
+                ELOG_WARN("ExeUI test tree: create EItemDemo failed");
+            }
         }
     }
 

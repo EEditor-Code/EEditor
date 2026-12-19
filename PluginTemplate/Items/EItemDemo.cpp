@@ -23,7 +23,9 @@ EItemDemo::EItemDemo()
     ui_testIntList = { 1, 2, 3 };
     ui_testDoubleList = { 1.1, 2.2, 3.3 };
     ui_testStringList = { "alpha", "beta", "gamma" };
+    ui_testBoolList = { true, false, true };
     ui_testRefItem = nullptr;    // 面板显示为引用下拉; 指向 UI 类时嵌入其控件(旧行为)
+    ui_testDemoPtr = nullptr;    // EItemDemoPtr 类型化引用
     ui_testVariant = EVariant(); // 空值(EMPTY); 面板可切换 string/int/double/bool
 }
 
@@ -103,7 +105,21 @@ void EItemDemo::OnSet_ui_testStringList(const EStringList& value)
     (void)value;
 }
 
+void EItemDemo::OnSet_ui_testBoolList(const EBoolList& value)
+{
+    (void)value;
+}
+
 void EItemDemo::OnSet_ui_testVariant(const EVariant& value)
 {
     (void)value;
+}
+
+void EItemDemo::ui_testFunc()
+{
+}
+
+int EItemDemo::ui_testAdd(int a, int b)
+{
+    return a + b;
 }

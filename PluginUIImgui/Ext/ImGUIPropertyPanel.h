@@ -48,6 +48,7 @@ private:
     bool drawIntListProperty(const EItemMetaPropertyPtr& prop);
     bool drawDoubleListProperty(const EItemMetaPropertyPtr& prop);
     bool drawStringListProperty(const EItemMetaPropertyPtr& prop);
+    bool drawBoolListProperty(const EItemMetaPropertyPtr& prop);
 
     struct GroupAnimState
     {
@@ -59,7 +60,9 @@ private:
     EModelPtr m_model;
     EItemPtr m_currentItem;
     char m_search[64] = {};
+    char m_itemRefSearch[64] = {};
     std::map<std::string, GroupAnimState> m_groupStates;
+    bool m_matrixRotationQuat = false; // Matrix Rotation 显示模式：false=Euler，true=Quat
 };
 
 } // namespace PluginUIImgui

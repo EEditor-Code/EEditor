@@ -122,6 +122,14 @@ EVariant::EVariant(const EStringList& value)
     value_ptr = (intptr_t)tempPtr;
 }
 
+EVariant::EVariant(const EBoolList& value)
+{
+    this->m_type = EVariant::EVariantType::BOOL_LIST;
+    auto* tempPtr = new EBoolList;
+    *tempPtr = value;
+    value_ptr = (intptr_t)tempPtr;
+}
+
 #ifdef _WIN32
 EVariant::EVariant(intptr_t value)
 {
@@ -217,6 +225,12 @@ void EVariant::clear()
         else if(m_type == EVariant::EVariantType::STRING_LIST)
         {
             auto* valuePtr = (EStringList*)value_ptr;
+            delete valuePtr;
+            value_ptr = NULL;
+        }
+        else if(m_type == EVariant::EVariantType::BOOL_LIST)
+        {
+            auto* valuePtr = (EBoolList*)value_ptr;
             delete valuePtr;
             value_ptr = NULL;
         }
@@ -461,6 +475,21 @@ EVariant& EVariant::operator=(const EStringList& value)
     return *this;
 }
 
+EVariant& EVariant::operator=(const EBoolList& value)
+{
+    if (m_type != EVariant::EVariantType::BOOL_LIST)
+        this->clear();
+
+    m_type = EVariant::EVariantType::BOOL_LIST;
+    auto* vecPtr = (EBoolList*)value_ptr;
+    if (vecPtr == nullptr)
+        vecPtr = new EBoolList();
+
+    *vecPtr = value;
+    value_ptr = (intptr_t)vecPtr;
+    return *this;
+}
+
 #ifdef _WIN32
 EVariant& EVariant::operator=(intptr_t value)
 {
@@ -554,6 +583,11 @@ EVariant& EVariant::operator=(const EVariant& value)
     else if(m_type == EVariantType::STRING_LIST)
     {
         auto* tempPtr = (EStringList*)value.value_ptr;
+        *this = *tempPtr;
+    }
+    else if(m_type == EVariantType::BOOL_LIST)
+    {
+        auto* tempPtr = (EBoolList*)value.value_ptr;
         *this = *tempPtr;
     }
     else if(m_type == EVariantType::EMPTY)
@@ -735,6 +769,18 @@ EStringList& EVariant::to_EStringList()
     return *tempPtr;
 }
 
+const EBoolList& EVariant::to_EBoolList() const
+{
+    auto* tempPtr = (EBoolList*)value_ptr;
+    return *tempPtr;
+}
+
+EBoolList& EVariant::to_EBoolList()
+{
+    auto* tempPtr = (EBoolList*)value_ptr;
+    return *tempPtr;
+}
+
 EString EVariant::getStrForDebug()
 {
     EString str = "EVariant, Type=";
@@ -874,6 +920,18 @@ EString EVariant::getStrForDebug()
         }
         str += "]";
     }
+    else if(m_type == EVariantType::BOOL_LIST)
+    {
+        auto* vecPtr = (EBoolList*)value_ptr;
+        str += "BoolList";
+        str += " value=[";
+        for (size_t i = 0; i < vecPtr->size(); ++i)
+        {
+            if (i > 0) str += ", ";
+            str += (*vecPtr)[i] ? "true" : "false";
+        }
+        str += "]";
+    }
     else if(m_type == EVariantType::EMPTY)
     {
         str += "Empty";
@@ -1003,6 +1061,17 @@ EString EVariant::getStrForDisplay()
         {
             if (i > 0) str += ", ";
             str += "\"" + (*vecPtr)[i] + "\"";
+        }
+        str += "]";
+    }
+    else if(m_type == EVariantType::BOOL_LIST)
+    {
+        auto* vecPtr = (EBoolList*)value_ptr;
+        str = "[";
+        for (size_t i = 0; i < vecPtr->size(); ++i)
+        {
+            if (i > 0) str += ", ";
+            str += (*vecPtr)[i] ? "true" : "false";
         }
         str += "]";
     }
