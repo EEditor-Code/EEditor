@@ -39,6 +39,7 @@ ICONS = [
     ("Add", "plus"),
     ("Delete", "trash-2"),
     ("DeleteSubTree", "trash-2"),
+    ("ChangeParent", "merge"),
     ("Copy", "copy"),
     ("CopySubTree", "copy-plus"),
     ("UnfoldAll", "chevrons-down"),

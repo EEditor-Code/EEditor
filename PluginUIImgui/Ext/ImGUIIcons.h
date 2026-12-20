@@ -14,6 +14,7 @@ enum class UiIcon
     Add,
     Delete,
     DeleteSubTree,
+    ChangeParent,
     Copy,
     CopySubTree,
     UnfoldAll,
@@ -71,6 +72,7 @@ inline const char* uiIcon(UiIcon icon)
     case UiIcon::Add: return u8"\uE13D"; // plus
     case UiIcon::Delete: return u8"\uE18D"; // trash-2
     case UiIcon::DeleteSubTree: return u8"\uE18D"; // trash-2
+    case UiIcon::ChangeParent: return u8"\uE43F"; // merge
     case UiIcon::Copy: return u8"\uE09E"; // copy
     case UiIcon::CopySubTree: return u8"\uE3FD"; // copy-plus
     case UiIcon::UnfoldAll: return u8"\uE071"; // chevrons-down

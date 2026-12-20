@@ -460,6 +460,227 @@ void testDeleteSelectionShallowGuards()
     CHECK(model->getSelectedItems().empty());
 }
 
+void testChangeParentSingleNode()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr node = new EItem();
+    EItemPtr leaf = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(parentA->addChild(node));
+    CHECK(node->addChild(leaf));
+
+    model->OnSelectionChanged({node});
+    model->OnChangeParentOfSelectin(parentB);
+
+    CHECK(parentA->getChildCount() == 0);
+    CHECK(parentB->getChildCount() == 1);
+    CHECK(parentB->getChild(0) == node);
+    CHECK(node->getParentCount() == 1);
+    CHECK(node->getParent(0) == parentB.get());
+    CHECK(node->getChildCount() == 1);
+    CHECK(node->getChild(0) == leaf);
+    CHECK(leaf->getParentCount() == 1);
+    CHECK(leaf->getParent(0) == node.get());
+    CHECK(model->getSelectedItems().size() == 1);
+    CHECK(model->getLastSelection() == node);
+}
+
+void testChangeParentCommonParentSiblings()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr child1 = new EItem();
+    EItemPtr child2 = new EItem();
+    EItemPtr child3 = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(parentA->addChild(child1));
+    CHECK(parentA->addChild(child2));
+    CHECK(parentA->addChild(child3));
+
+    // 共享公共父节点 parentA 的两个选中节点迁移到 parentB。
+    model->OnSelectionChanged({child1, child3});
+    model->OnChangeParentOfSelectin(parentB);
+
+    CHECK(parentA->getChildCount() == 1);
+    CHECK(parentA->getChild(0) == child2);
+    CHECK(parentB->getChildCount() == 2);
+    CHECK(parentB->getChild(0) == child1);
+    CHECK(parentB->getChild(1) == child3);
+    CHECK(child1->getParent(0) == parentB.get());
+    CHECK(child3->getParent(0) == parentB.get());
+    CHECK(child2->getParent(0) == parentA.get());
+    CHECK(model->getSelectedItems().size() == 2);
+}
+
+void testChangeParentMixedParents()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr newParent = new EItem();
+    EItemPtr nodeA = new EItem();
+    EItemPtr nodeB = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(root->addChild(newParent));
+    CHECK(parentA->addChild(nodeA));
+    CHECK(parentB->addChild(nodeB));
+
+    // 选中节点父节点不同：分别从各自旧父节点移除后挂到 newParent。
+    model->OnSelectionChanged({nodeA, nodeB});
+    model->OnChangeParentOfSelectin(newParent);
+
+    CHECK(parentA->getChildCount() == 0);
+    CHECK(parentB->getChildCount() == 0);
+    CHECK(newParent->getChildCount() == 2);
+    CHECK(newParent->getChild(0) == nodeA);
+    CHECK(newParent->getChild(1) == nodeB);
+    CHECK(nodeA->getParent(0) == newParent.get());
+    CHECK(nodeB->getParent(0) == newParent.get());
+}
+
+void testChangeParentGuards()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr node = new EItem();
+    EItemPtr leaf = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(parentA->addChild(node));
+    CHECK(node->addChild(leaf));
+
+    // 空的新父节点：不变
+    model->OnSelectionChanged({node});
+    model->OnChangeParentOfSelectin(EItemPtr());
+    CHECK(node->getParent(0) == parentA.get());
+
+    // 新父节点为自己：不变
+    model->OnChangeParentOfSelectin(node);
+    CHECK(node->getParent(0) == parentA.get());
+    CHECK(parentA->getChildCount() == 1);
+
+    // 新父节点为自己的后代(会成环)：不变
+    model->OnChangeParentOfSelectin(leaf);
+    CHECK(node->getParent(0) == parentA.get());
+    CHECK(parentA->getChildCount() == 1);
+    CHECK(leaf->getParent(0) == node.get());
+
+    // 新父节点与旧父节点相同：不变
+    model->OnChangeParentOfSelectin(parentA);
+    CHECK(node->getParent(0) == parentA.get());
+    CHECK(parentA->getChildCount() == 1);
+
+    // 根节点无父节点，不能被迁移
+    model->OnSelectionChanged({root});
+    model->OnChangeParentOfSelectin(parentB);
+    CHECK(root->getParentCount() == 0);
+    CHECK(root->getChildCount() == 2);
+    CHECK(parentA->getChildCount() == 1);
+}
+
+void testChangeParentSelectionContainsNewParent()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr parentA = new EItem();
+    EItemPtr parentB = new EItem();
+    EItemPtr target = new EItem();
+    EItemPtr sibling = new EItem();
+    EItemPtr childOfTarget = new EItem();
+    CHECK(root->addChild(parentA));
+    CHECK(root->addChild(parentB));
+    CHECK(root->addChild(target));
+    CHECK(root->addChild(sibling));
+    CHECK(target->addChild(childOfTarget));
+
+    // 选中集包含新父节点(最后选中)：其余不在新父节点下的节点迁移到它下面，新父节点自身不动。
+    model->OnSelectionChanged({parentB, sibling, target});
+    model->OnChangeParentOfSelectin(target);
+
+    CHECK(target->getParent(0) == root.get());
+    CHECK(target->getChildCount() == 3);
+    CHECK(target->getChild(0) == childOfTarget);
+    CHECK(target->getChild(1) == parentB);
+    CHECK(target->getChild(2) == sibling);
+    CHECK(parentB->getParent(0) == target.get());
+    CHECK(sibling->getParent(0) == target.get());
+    CHECK(childOfTarget->getParent(0) == target.get());
+    CHECK(parentA->getParent(0) == root.get());
+}
+
+void testChangeParentNewParentDirectChildSkipped()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr target = new EItem();
+    EItemPtr directChild = new EItem();
+    EItemPtr grandChild = new EItem();
+    CHECK(root->addChild(target));
+    CHECK(target->addChild(directChild));
+    CHECK(directChild->addChild(grandChild));
+
+    // 新父节点直接子节点不重复迁移；更深层选中后代会被提升到新父节点下。
+    model->OnSelectionChanged({grandChild, directChild, target});
+    model->OnChangeParentOfSelectin(target);
+
+    CHECK(target->getChildCount() == 2);
+    CHECK(target->getChild(0) == directChild);
+    CHECK(target->getChild(1) == grandChild);
+    CHECK(directChild->getChildCount() == 0);
+    CHECK(grandChild->getParent(0) == target.get());
+}
+
+void testChangeParentAncestorOfNewParentSkipped()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr ancestor = new EItem();
+    EItemPtr target = new EItem();
+    CHECK(root->addChild(ancestor));
+    CHECK(ancestor->addChild(target));
+
+    // 新父节点是选中祖先的后代：祖先被跳过，不发生成环迁移。
+    model->OnSelectionChanged({ancestor, target});
+    model->OnChangeParentOfSelectin(target);
+
+    CHECK(root->getChildCount() == 1);
+    CHECK(root->getChild(0) == ancestor);
+    CHECK(ancestor->getChildCount() == 1);
+    CHECK(ancestor->getChild(0) == target);
+    CHECK(target->getParent(0) == ancestor.get());
+}
+
+void testChangeParentRootAsTarget()
+{
+    EModelPtr model(new EModel());
+    EItemPtr root = model->getRoot();
+    EItemPtr branch = new EItem();
+    EItemPtr leaf = new EItem();
+    CHECK(root->addChild(branch));
+    CHECK(branch->addChild(leaf));
+
+    // 新父节点为根节点且根节点也在选中集中：根节点自身不动，其余节点迁到根节点下。
+    model->OnSelectionChanged({leaf, root});
+    model->OnChangeParentOfSelectin(root);
+
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(0) == branch);
+    CHECK(root->getChild(1) == leaf);
+    CHECK(branch->getChildCount() == 0);
+    CHECK(leaf->getParent(0) == root.get());
+}
+
 } // namespace
 
 void testEModel()
@@ -482,4 +703,12 @@ void testEModel()
     testDeleteSelectionShallowSiblings();
     testDeleteSelectionShallowParentAndChild();
     testDeleteSelectionShallowGuards();
+    testChangeParentSingleNode();
+    testChangeParentCommonParentSiblings();
+    testChangeParentMixedParents();
+    testChangeParentGuards();
+    testChangeParentSelectionContainsNewParent();
+    testChangeParentNewParentDirectChildSkipped();
+    testChangeParentAncestorOfNewParentSkipped();
+    testChangeParentRootAsTarget();
 }

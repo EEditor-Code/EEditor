@@ -139,11 +139,11 @@ void apply(float dpiScale)
     col[ImGuiCol_SliderGrabActive] = c.accentHover;
     col[ImGuiCol_Button] = c.button;
     col[ImGuiCol_ButtonHovered] = c.buttonHover;
-    col[ImGuiCol_ButtonActive] = c.selection;
+    col[ImGuiCol_ButtonActive] = c.rowHover;
     col[ImGuiCol_Header] = c.selection;
-    // 与树节点统一：悬停高亮色与选中色保持一致。
-    col[ImGuiCol_HeaderHovered] = c.selection;
-    col[ImGuiCol_HeaderActive] = c.selection;
+    // 选中为蓝色，鼠标经过/按下为灰色系。
+    col[ImGuiCol_HeaderHovered] = c.rowHover;
+    col[ImGuiCol_HeaderActive] = c.rowHover;
     col[ImGuiCol_Separator] = c.border;
     col[ImGuiCol_SeparatorHovered] = c.accentHover;
     col[ImGuiCol_SeparatorActive] = c.accent;

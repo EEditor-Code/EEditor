@@ -172,13 +172,13 @@ bool drawAddMenuEntry(const AddMenuEntry& entry, float width, float rowHeight)
     const bool clicked = ImGui::InvisibleButton("##row", ImVec2(width, rowHeight));
     const bool highlighted = ImGui::IsItemHovered() || ImGui::IsItemActive();
 
-    // 步骤 2：悬停/按下时绘制与树节点一致的圆角高亮背景。
+    // 步骤 2：悬停/按下时绘制灰色系圆角高亮背景。
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     if (highlighted)
     {
         drawList->AddRectFilled(
             pos, ImVec2(pos.x + width, pos.y + rowHeight),
-            ImGui::GetColorU32(ImGuiCol_Header), dp(4.0f));
+            u32(tokens().rowHover), dp(4.0f));
     }
 
     // 步骤 3：绘制左侧图标与文本标签。
@@ -427,6 +427,26 @@ void ImGUITreePanel::notifySelectionChanged()
     m_model->OnSelectionChanged(selectedItems);
 }
 
+void ImGUITreePanel::pruneSelectionAfterDelete()
+{
+    if (m_model == nullptr)
+    {
+        m_selectedIds.clear();
+        return;
+    }
+    std::vector<int> kept;
+    kept.reserve(m_selectedIds.size());
+    for (int id : m_selectedIds)
+    {
+        if (m_model->getItemById(id) != nullptr)
+        {
+            kept.push_back(id);
+        }
+    }
+    m_selectedIds.swap(kept);
+    notifySelectionChanged();
+}
+
 void ImGUITreePanel::setModel(const EModelPtr& model)
 {
     // 步骤 1：保存模型引用，保证绘制期间模型存活。
@@ -434,7 +454,87 @@ void ImGUITreePanel::setModel(const EModelPtr& model)
 
     // 步骤 2：切换模型后清除旧的选择状态，并同步给模型。
     m_selectedIds.clear();
+    cancelRename();
     notifySelectionChanged();
+}
+
+bool ImGUITreePanel::isItemNameReadOnly(EItem* item) const
+{
+    if (item == nullptr)
+    {
+        return true;
+    }
+    EItemMetaPtr meta = item->getOrCreatMeta();
+    if (meta == nullptr)
+    {
+        return false;
+    }
+    EItemMetaPropertyPtr nameProp = meta->getProperty("m_name");
+    return nameProp != nullptr && nameProp->ifReadOnly;
+}
+
+void ImGUITreePanel::commitRename(EItem* item)
+{
+    const int renameId = m_renamingItemId;
+    m_renamingItemId = 0;
+    m_renameFocusPending = false;
+    if (item == nullptr || item->getId() != renameId)
+    {
+        m_renameBuffer[0] = '\0';
+        return;
+    }
+    if (isItemNameReadOnly(item))
+    {
+        m_renameBuffer[0] = '\0';
+        return;
+    }
+    std::string raw(m_renameBuffer);
+    size_t begin = 0;
+    while (begin < raw.size()
+           && std::isspace(static_cast<unsigned char>(raw[begin])))
+    {
+        ++begin;
+    }
+    size_t end = raw.size();
+    while (end > begin
+           && std::isspace(static_cast<unsigned char>(raw[end - 1])))
+    {
+        --end;
+    }
+    const EString newName = raw.substr(begin, end - begin);
+    m_renameBuffer[0] = '\0';
+    if (newName.empty())
+    {
+        return;
+    }
+    const EString oldName = item->getName();
+    if (newName == oldName)
+    {
+        return;
+    }
+    EItemMetaPtr meta = item->getOrCreatMeta();
+    EItemMetaPropertyPtr nameProp = meta != nullptr
+        ? meta->getProperty("m_name") : nullptr;
+    if (nameProp != nullptr)
+    {
+        if (!nameProp->ifReadOnly)
+        {
+            nameProp->setPropertyValueAndNotify(EVariant(newName));
+        }
+    }
+    else
+    {
+        item->setName(newName);
+    }
+    ELOG_INFO("ImGUITreePanel: rename item %d '%s' -> '%s'",
+              renameId, oldName.c_str(), newName.c_str());
+}
+
+void ImGUITreePanel::cancelRename()
+{
+    m_renamingItemId = 0;
+    m_renameFocusPending = false;
+    m_renameBuffer[0] = '\0';
 }
 
 bool ImGUITreePanel::isVisible(EItem* item, const char* filter) const
@@ -472,6 +572,7 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     // 步骤 1：根据节点是否有子节点、是否被选中，准备 TreeNode 标志。
     const bool leaf = item->getChildCount() == 0;
     const int itemId = item->getId();
+    const bool renaming = (itemId == m_renamingItemId);
 
     ImGuiTreeNodeFlags flags =
         ImGuiTreeNodeFlags_OpenOnArrow
@@ -487,11 +588,10 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
         flags |= ImGuiTreeNodeFlags_Selected;
     }
 
-    // 步骤 2：按展开请求或搜索过滤状态决定节点初始展开行为。
+    // 步骤 2：按搜索过滤状态决定节点初始展开行为。
     if (!leaf)
     {
-        const bool expand = m_unfoldRequested
-            || (filter != nullptr && *filter != '\0');
+        const bool expand = (filter != nullptr && *filter != '\0');
         ImGui::SetNextItemOpen(true,
             expand ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
         if (itemId == m_forceOpenId)
@@ -501,10 +601,15 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     }
 
     // 步骤 3：准备带图标或纯文本的显示标签（有子项用 Folder，叶子用 Box）。
+    // 正在重命名的节点标签留空，名称位置由下方 InputText 替代。
     const EString name = item->getName();
     const UiIcon icon = leaf ? UiIcon::Box : UiIcon::Folder;
     char label[256];
-    if (ImGUIFonts::hasIcons())
+    if (renaming)
+    {
+        label[0] = '\0';
+    }
+    else if (ImGUIFonts::hasIcons())
     {
         std::snprintf(label, sizeof(label), "%s   %s",
                       uiIcon(icon), name.c_str());
@@ -530,10 +635,15 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     {
         ImGui::PushFont(treeFont, 0.0f);
     }
+    if (renaming)
+    {
+        ImGui::SetNextItemAllowOverlap();
+    }
     ImGui::PushID(itemId);
     const bool open = ImGui::TreeNodeEx(
         reinterpret_cast<void*>(static_cast<intptr_t>(itemId)),
         flags, "%s", label);
+    const ImVec2 cursorAfterNode = ImGui::GetCursorScreenPos();
     if (treeFont != nullptr)
     {
         ImGui::PopFont();
@@ -551,17 +661,25 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     const bool hovered = ImGui::IsItemHovered();
     // 左键点击：按住 Ctrl 切换多选，否则单选；
     // 右键打开上下文菜单时，未选中节点则改为单选，已选中节点保持多选状态。
-    const bool leftClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
-    const bool rightClicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
+    const bool leftClicked = !renaming && ImGui::IsItemClicked()
+        && !ImGui::IsItemToggledOpen();
+    const bool rightClicked = !renaming
+        && ImGui::IsItemClicked(ImGuiMouseButton_Right);
     if (leftClicked)
     {
         if (ImGui::GetIO().KeyCtrl)
         {
             toggleItemSelection(itemId);
         }
-        else
+        else if (!isItemSelected(itemId))
         {
             selectOnly(itemId);
+        }
+        else
+        {
+            // 按住已选中节点时先不收敛单选，便于多选拖拽；
+            // 若鼠标释放时未发生拖拽，再在 draw() 中收敛为该节点单选。
+            m_pendingClickCollapseId = itemId;
         }
     }
     if (rightClicked && !isItemSelected(itemId))
@@ -578,9 +696,9 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     const bool nodeSelected = isItemSelected(itemId);
     if (hovered || nodeSelected)
     {
-        // 选中为深蓝，悬停为浅一档蓝；选中节点悬停时保持选中色。
+        // 选中为蓝色，鼠标经过为灰色系；选中节点悬停时保持选中蓝色。
         const ImVec4 bgColor = nodeSelected
-            ? tokens().selection : tokens().selectionHover;
+            ? tokens().selection : tokens().rowHover;
         drawList->ChannelsSetCurrent(0);
         drawList->AddRectFilled(nodeRectMin, nodeRectMax,
                                 u32(bgColor),
@@ -588,11 +706,174 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     }
     drawList->ChannelsMerge();
 
-    // 步骤 5：绘制节点右键上下文菜单；悬停色与选中色保持一致。
-    if (ImGui::BeginPopupContextItem("##HierarchyContext"))
+    // 步骤 4.2：重命名节点的行内编辑框(图标 + InputText 覆盖名称位置)。
+    if (renaming)
     {
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-                              ImGui::GetStyleColorVec4(ImGuiCol_Header));
+        float inputX = nodeRectMin.x + ImGui::GetTreeNodeToLabelSpacing();
+        const float rowHeight = nodeRectMax.y - nodeRectMin.y;
+        if (ImGUIFonts::hasIcons())
+        {
+            const char* glyph = uiIcon(icon);
+            ImFont* iconFont = ImGUIFonts::treeFont();
+            if (iconFont == nullptr)
+            {
+                iconFont = ImGui::GetFont();
+            }
+            const float fontSize = ImGui::GetFontSize();
+            const ImVec2 glyphSize = ImGui::CalcTextSize(glyph);
+            drawList->AddText(
+                iconFont, fontSize,
+                ImVec2(inputX, nodeRectMin.y + (rowHeight - fontSize) * 0.5f),
+                ImGui::GetColorU32(ImGuiCol_Text), glyph);
+            inputX += glyphSize.x + dp(4.0f);
+        }
+        const float inputWidth = std::max(
+            dp(40.0f), nodeRectMax.x - inputX - dp(4.0f));
+        const float inputHeight = ImGui::GetFrameHeight();
+        const float inputY = nodeRectMin.y
+            + (rowHeight - inputHeight) * 0.5f;
+        ImGui::SetCursorScreenPos(ImVec2(inputX, inputY));
+        ImGui::SetNextItemWidth(inputWidth);
+        if (m_renameFocusPending)
+        {
+            ImGui::SetWindowFocus();
+            ImGui::SetKeyboardFocusHere();
+            ImGui::ActivateItemByID(ImGui::GetID("##renameInput"));
+            m_renameFocusPending = false;
+        }
+        const ImGuiInputTextFlags inputFlags =
+            ImGuiInputTextFlags_EnterReturnsTrue
+            | ImGuiInputTextFlags_AutoSelectAll;
+        const bool enterPressed = ImGui::InputText(
+            "##renameInput", m_renameBuffer, sizeof(m_renameBuffer),
+            inputFlags);
+        const bool deactivated = ImGui::IsItemDeactivated();
+        const bool escPressed = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+        if (escPressed)
+        {
+            cancelRename();
+        }
+        else if (enterPressed || deactivated)
+        {
+            commitRename(item);
+        }
+        ImGui::SetCursorScreenPos(cursorAfterNode);
+    }
+
+    // 步骤 4.5：拖拽换父节点：目标检测与拖拽源(仅选中节点可拖拽)。
+    if (!renaming)
+    {
+        auto isPayloadAcceptable = [&](const ImGuiPayload* payload) -> bool
+        {
+            if (payload == nullptr || payload->Data == nullptr
+                || payload->DataSize <= 0
+                || payload->DataSize % static_cast<int>(sizeof(int)) != 0)
+            {
+                return false;
+            }
+            const int count = payload->DataSize / static_cast<int>(sizeof(int));
+            const int* ids = static_cast<const int*>(payload->Data);
+            for (int i = 0; i < count; ++i)
+            {
+                if (ids[i] == itemId || m_model == nullptr)
+                {
+                    return false;
+                }
+                EItemPtr src = m_model->getItemById(ids[i]);
+                if (src == nullptr)
+                {
+                    return false;
+                }
+                EItem* cur = item;
+                int guard = 0;
+                while (cur != nullptr && guard++ < 1000)
+                {
+                    if (cur == src.get())
+                    {
+                        return false; // 目标是被拖节点的后代，防成环
+                    }
+                    cur = cur->getParentCount() > 0 ? cur->getParent(0) : nullptr;
+                }
+            }
+            return true;
+        };
+
+        ImGuiContext& g = *GImGui;
+        const ImGuiLastItemData savedItemData = g.LastItemData;
+
+        if (ImGui::BeginDragDropTarget())
+        {
+            const ImGuiPayload* peek = ImGui::GetDragDropPayload();
+            if (peek != nullptr && peek->IsDataType("EE_TREE_SELECTION")
+                && isPayloadAcceptable(peek))
+            {
+                const ImGuiPayload* accepted = ImGui::AcceptDragDropPayload(
+                    "EE_TREE_SELECTION",
+                    ImGuiDragDropFlags_AcceptBeforeDelivery
+                        | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+                if (accepted != nullptr)
+                {
+                    if (accepted->IsDelivery())
+                    {
+                        m_pendingReparentTargetId = itemId;
+                    }
+                    ImGui::GetWindowDrawList()->AddRect(
+                        nodeRectMin, nodeRectMax, u32(tokens().accent),
+                        ImGui::GetStyle().FrameRounding, 0, dp(2.0f));
+                }
+            }
+            ImGui::EndDragDropTarget();
+        }
+        g.LastItemData = savedItemData;
+
+        if (nodeSelected
+            && ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
+        {
+            m_pendingClickCollapseId = 0;
+            if (!m_selectedIds.empty())
+            {
+                ImGui::SetDragDropPayload(
+                    "EE_TREE_SELECTION", m_selectedIds.data(),
+                    m_selectedIds.size() * sizeof(int));
+            }
+            char preview[256];
+            if (ImGUIFonts::hasIcons())
+            {
+                std::snprintf(preview, sizeof(preview),
+                              "%s  Move %zu item(s)",
+                              uiIcon(UiIcon::ChangeParent),
+                              m_selectedIds.size());
+            }
+            else
+            {
+                std::snprintf(preview, sizeof(preview),
+                              "Move %zu item(s)", m_selectedIds.size());
+            }
+            ImGui::TextUnformatted(preview);
+            ImGui::EndDragDropSource();
+        }
+        g.LastItemData = savedItemData;
+    }
+
+    // 步骤 5：绘制节点右键上下文菜单(悬停为灰色系)。
+    if (!renaming && ImGui::BeginPopupContextItem("##HierarchyContext"))
+    {
+        const bool nameReadOnly = isItemNameReadOnly(item);
+        if (UI::menuItem("Rename", UiIcon::Rename, nullptr, false,
+                         !nameReadOnly))
+        {
+            m_renamingItemId = itemId;
+            std::snprintf(m_renameBuffer, sizeof(m_renameBuffer), "%s",
+                          item->getName().c_str());
+            m_renameBuffer[sizeof(m_renameBuffer) - 1] = '\0';
+            m_renameFocusPending = true;
+        }
+        const bool hoveredRename = ImGui::IsItemHovered(
+            ImGuiHoveredFlags_AllowWhenDisabled);
+        if (nameReadOnly && hoveredRename)
+        {
+            ImGui::SetTooltip("Name is read-only");
+        }
 
         // Add Child 作为子菜单：悬停时在右侧展开类型选择对话框，
         // 鼠标移到其他菜单项时由 ImGui 自动收起子菜单。
@@ -626,23 +907,42 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
         }
         ImGui::PopStyleVar();
 
-        if (UI::menuItem("Delete", UiIcon::Delete)) {}
+        if (UI::menuItem("Delete", UiIcon::Delete))
+        {
+            m_pendingDelete = PendingDelete::Selected;
+        }
         const bool hoveredDelete = ImGui::IsItemHovered();
+        if (UI::menuItem("Delete with sub items", UiIcon::DeleteSubTree))
+        {
+            m_pendingDelete = PendingDelete::SelectionWithSubItem;
+        }
+        const bool hoveredDeleteSub = ImGui::IsItemHovered();
+        if (UI::menuItem("Change Parent", UiIcon::ChangeParent))
+        {
+            if (m_model != nullptr)
+            {
+                EItemPtr target = m_model->getLastSelection();
+                if (target != nullptr)
+                {
+                    m_pendingReparentTargetId = target->getId();
+                }
+            }
+        }
+        const bool hoveredChangeParent = ImGui::IsItemHovered();
         if (UI::menuItem("Copy", UiIcon::Copy)) {}
         const bool hoveredCopy = ImGui::IsItemHovered();
-        if (UI::menuItem("Rename", UiIcon::Rename)) {}
-        const bool hoveredRename = ImGui::IsItemHovered();
 
         // 子菜单内控件(如搜索框)可能持有 ActiveId，导致 ImGui 自带的
         // "悬停到其他菜单项时收起子菜单" 逻辑失效；这里显式清理并收起子菜单。
-        if (addMenuOpen && (hoveredDelete || hoveredCopy || hoveredRename))
+        if (addMenuOpen && (hoveredDelete || hoveredDeleteSub
+                            || hoveredChangeParent || hoveredCopy
+                            || hoveredRename))
         {
             ImGui::ClearActiveID();
             ImGuiContext* context = ImGui::GetCurrentContext();
             ImGui::ClosePopupToLevel(context->BeginPopupStack.Size, true);
         }
 
-        ImGui::PopStyleColor();
         ImGui::EndPopup();
     }
 
@@ -665,6 +965,14 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
 
 void ImGUITreePanel::draw()
 {
+    // 重命名目标被外部删除时清理编辑状态。
+    if (m_renamingItemId != 0
+        && (m_model == nullptr
+            || m_model->getItemById(m_renamingItemId) == nullptr))
+    {
+        cancelRename();
+    }
+
     // 步骤 1：创建 Hierarchy 面板窗口。
     ImGui::Begin("Hierarchy");
 
@@ -687,25 +995,22 @@ void ImGUITreePanel::draw()
         if (m_model != nullptr)
         {
             m_model->OnDeleteSelection();
+            pruneSelectionAfterDelete();
         }
     }
     ImGui::SameLine();
-    if (UI::iconButton("##treeDeleteSub", UiIcon::DeleteSubTree, "Delete Sub Tree"))
+    if (UI::iconButton("##treeChangeParent", UiIcon::ChangeParent,
+                       "Change Parent"))
     {
         if (m_model != nullptr)
         {
-            m_model->OnDeleteSelectionWithSubItem();
+            m_model->OnChangeParentOfSelectin(m_model->getLastSelection());
         }
     }
     ImGui::SameLine();
     if (UI::iconButton("##treeCopy", UiIcon::Copy, "Copy")) {}
     ImGui::SameLine();
     if (UI::iconButton("##treeCopySub", UiIcon::CopySubTree, "Copy Sub Tree")) {}
-    ImGui::SameLine();
-    if (UI::iconButton("##treeUnfold", UiIcon::UnfoldAll, "Unfold All"))
-    {
-        m_unfoldRequested = true;
-    }
 
     // 步骤 3：绘制对象过滤搜索框。
     UI::searchField("##HierarchySearch", m_filter,
@@ -730,6 +1035,53 @@ void ImGUITreePanel::draw()
     }
     ImGui::EndChild();
 
+    // 处理拖放换父节点(延迟到树递归绘制结束后执行)。
+    if (m_pendingReparentTargetId != 0)
+    {
+        const int targetId = m_pendingReparentTargetId;
+        m_pendingReparentTargetId = 0;
+        if (m_model != nullptr)
+        {
+            EItemPtr target = m_model->getItemById(targetId);
+            if (target != nullptr)
+            {
+                m_model->OnChangeParentOfSelectin(target);
+                m_forceOpenId = targetId;
+            }
+        }
+    }
+
+    // 按在已选中节点上且未发生拖拽：鼠标释放后收敛为单选。
+    if (m_pendingClickCollapseId != 0 && !ImGui::IsMouseDown(0)
+        && !ImGui::IsDragDropActive())
+    {
+        const int collapseId = m_pendingClickCollapseId;
+        m_pendingClickCollapseId = 0;
+        if (m_model != nullptr && m_model->getItemById(collapseId) != nullptr)
+        {
+            selectOnly(collapseId);
+        }
+    }
+
+    // 处理右键菜单触发的延迟删除(需在树递归绘制结束后执行，避免悬垂节点)。
+    if (m_pendingDelete != PendingDelete::None)
+    {
+        const PendingDelete pending = m_pendingDelete;
+        m_pendingDelete = PendingDelete::None;
+        if (m_model != nullptr)
+        {
+            if (pending == PendingDelete::Selected)
+            {
+                m_model->OnDeleteSelection();
+            }
+            else if (pending == PendingDelete::SelectionWithSubItem)
+            {
+                m_model->OnDeleteSelectionWithSubItem();
+            }
+            pruneSelectionAfterDelete();
+        }
+    }
+
     // 步骤 6：处理延迟打开的 Add 弹出菜单(顶部按钮与右键菜单共用同一 picker)。
     if (m_pendingAddPopupOpen)
     {
@@ -752,8 +1104,7 @@ void ImGUITreePanel::draw()
         ImGui::PopStyleVar();
     }
 
-    // 步骤 7：结束当前帧的展开请求并关闭面板窗口。
-    m_unfoldRequested = false;
+    // 步骤 7：关闭面板窗口。
     ImGui::End();
 }
 

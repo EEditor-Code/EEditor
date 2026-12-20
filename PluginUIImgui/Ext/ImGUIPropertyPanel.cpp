@@ -29,6 +29,21 @@ namespace
 
 using namespace ImGUITheme;
 
+// 下拉/弹出列表项配色：选中项蓝色(悬停保持蓝色)，非选中项悬停为灰色系。
+void pushSelectableItemColors(bool itemSelected)
+{
+    ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+        itemSelected ? tokens().selection : tokens().rowHover);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive,
+        itemSelected ? tokens().selection : tokens().rowHover);
+}
+
+void popSelectableItemColors()
+{
+    ImGui::PopStyleColor(3);
+}
+
 // 当前分组表格的屏幕左边界与整表宽度（供需要跨列独占一行的属性使用）。
 float g_groupTableLeft = 0.0f;
 float g_groupTableWidth = 0.0f;
@@ -935,14 +950,10 @@ void ImGUIPropertyPanel::drawPropertyRow(const EItemMetaPropertyPtr& prop)
             {
                 const bool itemSelected = (i == frameIndex);
                 ImGui::PushID(i);
-                // 与树节点/枚举下拉一致：选中项深蓝选中色，悬停项浅一档悬停色。
-                ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
-                ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-                    itemSelected ? tokens().selection : tokens().selectionHover);
-                ImGui::PushStyleColor(ImGuiCol_HeaderActive,
-                    itemSelected ? tokens().selection : tokens().selectionHover);
+                // 与树节点/枚举下拉一致：选中项蓝色，悬停项灰色系。
+                pushSelectableItemColors(itemSelected);
                 const bool clicked = ImGui::Selectable(frameLabels[i], itemSelected);
-                ImGui::PopStyleColor(3);
+                popSelectableItemColors();
                 if (clicked && !itemSelected)
                 {
                     EMatrix4x4 updated = matrixValue;
@@ -1244,15 +1255,11 @@ bool ImGUIPropertyPanel::drawEnumProperty(const EItemMetaPropertyPtr& prop)
         {
             const bool itemSelected = (i == currentIndex);
             ImGui::PushID(i);
-            // 与树节点一致：选中项保持深蓝选中色，悬停项用浅一档悬停色。
-            ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
-            ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-                itemSelected ? tokens().selection : tokens().selectionHover);
-            ImGui::PushStyleColor(ImGuiCol_HeaderActive,
-                itemSelected ? tokens().selection : tokens().selectionHover);
+            // 与树节点一致：选中项保持蓝色，悬停项用灰色系。
+            pushSelectableItemColors(itemSelected);
             const bool clicked = ImGui::Selectable(
                 labels[i].c_str(), itemSelected);
-            ImGui::PopStyleColor(3);
+            popSelectableItemColors();
             if (clicked && !itemSelected)
             {
                 selected = i;
@@ -1526,14 +1533,18 @@ bool ImGUIPropertyPanel::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
                 ImGuiCond_Always);
             if (ImGui::BeginPopup("##rotModePopup"))
             {
+                pushSelectableItemColors(!m_matrixRotationQuat);
                 if (ImGui::Selectable("Euler", !m_matrixRotationQuat))
                 {
                     m_matrixRotationQuat = false;
                 }
+                popSelectableItemColors();
+                pushSelectableItemColors(m_matrixRotationQuat);
                 if (ImGui::Selectable("Quat", m_matrixRotationQuat))
                 {
                     m_matrixRotationQuat = true;
                 }
+                popSelectableItemColors();
                 ImGui::EndPopup();
             }
         }
@@ -1684,14 +1695,10 @@ bool ImGUIPropertyPanel::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
             }
             const bool itemSelected = (i == currentIndex);
             ImGui::PushID(i);
-            // 与树节点/枚举下拉一致：选中项深蓝选中色，悬停项浅一档悬停色。
-            ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
-            ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-                itemSelected ? tokens().selection : tokens().selectionHover);
-            ImGui::PushStyleColor(ImGuiCol_HeaderActive,
-                itemSelected ? tokens().selection : tokens().selectionHover);
+            // 与树节点/枚举下拉一致：选中项蓝色，悬停项灰色系。
+            pushSelectableItemColors(itemSelected);
             const bool clicked = ImGui::Selectable(labels[i].c_str(), itemSelected);
-            ImGui::PopStyleColor(3);
+            popSelectableItemColors();
             if (clicked)
             {
                 selected = i;

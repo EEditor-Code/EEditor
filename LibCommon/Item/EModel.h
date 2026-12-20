@@ -27,6 +27,8 @@ public:
     void OnDeleteSelectionWithSubItem();
     /**删除当前选中对象自身(子项提升到父节点原位置)。*/
     void OnDeleteSelection();
+    /**修改当前选中对象的父节点。*/
+    void OnChangeParentOfSelectin(const EItemPtr& newParent);
     /**获取当前被选中的对象集合。*/
     const std::vector<EItemPtr>& getSelectedItems() const;
     /**获取最后一个被选中的对象；没有选中项时返回 nullptr。*/

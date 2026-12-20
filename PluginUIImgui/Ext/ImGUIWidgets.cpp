@@ -71,17 +71,12 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     {
         ImGui::PushFont(nullptr, fontSize);
     }
-    // 与树节点统一：选中为深蓝，悬停为浅一档蓝。
+    // 选中为蓝色，鼠标经过为灰色系(沿用全局按钮悬停色)。
     if (active)
     {
         ImGui::PushStyleColor(ImGuiCol_Button, tokens().selection);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selection);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selection);
-    }
-    else
-    {
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tokens().selectionHover);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, tokens().selectionHover);
     }
 
     const char* glyph = uiIcon(icon);
@@ -118,10 +113,6 @@ bool iconButton(const char* id, UiIcon icon, const char* tooltip,
     if (active)
     {
         ImGui::PopStyleColor(3);
-    }
-    else
-    {
-        ImGui::PopStyleColor(2);
     }
     if (fontSize > 0.0f)
     {
@@ -341,7 +332,18 @@ bool menuItem(const char* label, UiIcon icon, const char* shortcut,
     {
         std::snprintf(text, sizeof(text), "%s", label);
     }
-    return ImGui::MenuItem(text, shortcut, selected, enabled);
+    // 选中项保持蓝色(含悬停)，普通项悬停沿用全局灰色系。
+    if (selected)
+    {
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, tokens().selection);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, tokens().selection);
+    }
+    const bool pressed = ImGui::MenuItem(text, shortcut, selected, enabled);
+    if (selected)
+    {
+        ImGui::PopStyleColor(2);
+    }
+    return pressed;
 }
 
 void levelBadge(const char* level)

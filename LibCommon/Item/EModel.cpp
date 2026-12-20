@@ -267,6 +267,89 @@ void EModel::OnDeleteSelectionWithSubItem()
         m_selectedItems.end());
 }
 
+void EModel::OnChangeParentOfSelectin(const EItemPtr& newParent)
+{
+    if (newParent == nullptr || m_selectedItems.empty())
+    {
+        return;
+    }
+
+    // 过滤可迁移的选中节点: 跳过空指针、新父节点自身、根/游离节点、
+    // 会形成父子环的目标(新父节点是自己的后代)以及已在目标父节点下的节点。
+    EItem* newParentRaw = newParent.get();
+    std::vector<EItemPtr> movedItems;
+    movedItems.reserve(m_selectedItems.size());
+    for (const EItemPtr& item : m_selectedItems)
+    {
+        if (item == nullptr || item.get() == newParentRaw)
+        {
+            continue;
+        }
+        if (item->getParentCount() == 0)
+        {
+            continue;
+        }
+        if (newParent->isChildOf(item))
+        {
+            continue;
+        }
+        if (item->getParent(0) == newParentRaw)
+        {
+            continue;
+        }
+        movedItems.push_back(item);
+    }
+    if (movedItems.empty())
+    {
+        return;
+    }
+
+    // 仿照 OnDeleteSelectionWithSubItem: 查找选中节点的公共父节点，
+    // 公共父节点不存在(父节点不同)时退回逐个使用节点自身父节点。
+    EItem* commonParent = nullptr;
+    bool firstParent = true;
+    bool hasCommonParent = true;
+    for (const EItemPtr& item : movedItems)
+    {
+        EItem* parent = item->getParentCount() > 0
+            ? item->getParent(0) : nullptr;
+        if (firstParent)
+        {
+            commonParent = parent;
+            firstParent = false;
+        }
+        else if (parent != commonParent)
+        {
+            hasCommonParent = false;
+        }
+    }
+
+    // 先从旧父节点移除，再依次挂到新的父节点下(先全部移除避免父子里同时选中时互相干扰)。
+    if (hasCommonParent && commonParent != nullptr)
+    {
+        for (const EItemPtr& item : movedItems)
+        {
+            commonParent->removeChild(item);
+        }
+    }
+    else
+    {
+        for (const EItemPtr& item : movedItems)
+        {
+            EItem* parent = item->getParentCount() > 0
+                ? item->getParent(0) : nullptr;
+            if (parent != nullptr)
+            {
+                parent->removeChild(item);
+            }
+        }
+    }
+    for (const EItemPtr& item : movedItems)
+    {
+        newParent->addChild(item);
+    }
+}
+
 const std::vector<EItemPtr>& EModel::getSelectedItems() const
 {
     return m_selectedItems;

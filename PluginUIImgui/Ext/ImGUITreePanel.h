@@ -35,6 +35,17 @@ private:
     void toggleItemSelection(int itemId);
     int lastSelectedId() const;
     void notifySelectionChanged();
+    void pruneSelectionAfterDelete();
+    bool isItemNameReadOnly(EItem* item) const;
+    void commitRename(EItem* item);
+    void cancelRename();
+
+    enum class PendingDelete
+    {
+        None,
+        Selected,
+        SelectionWithSubItem
+    };
 
     EModelPtr m_model;
     std::vector<int> m_selectedIds;
@@ -42,8 +53,13 @@ private:
     int m_forceOpenId = 0;
     char m_filter[128] = {};
     char m_addSearch[64] = {};
-    bool m_unfoldRequested = false;
     bool m_pendingAddPopupOpen = false;
+    PendingDelete m_pendingDelete = PendingDelete::None;
+    int m_pendingClickCollapseId = 0;
+    int m_pendingReparentTargetId = 0;
+    int m_renamingItemId = 0;
+    char m_renameBuffer[256] = {};
+    bool m_renameFocusPending = false;
     ImVec2 m_addPopupPos;
 };
 
