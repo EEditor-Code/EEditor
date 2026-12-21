@@ -43,7 +43,7 @@ void ImGUIMenu::draw()
         {
             ELOG_INFO("ImGUIMenu: New");
         }
-        if (UI::menuItem("Open...", UiIcon::Open, "Ctrl+O"))
+        if (UI::menuItem("Open", UiIcon::Open, "Ctrl+O"))
         {
             ELOG_INFO("ImGUIMenu: Open");
         }
@@ -77,7 +77,26 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 5：绘制 Help 菜单。
+    // 步骤 5：绘制 Windows 菜单(主面板显示/隐藏入口；当前仅 UI 勾选外观)。
+    if (ImGui::BeginMenu("Windows"))
+    {
+        if (UI::menuItem("Tree", UiIcon::MenuTree, nullptr, m_showTree))
+        {
+            m_showTree = !m_showTree;
+        }
+        if (UI::menuItem("Property", UiIcon::MenuProperty, nullptr,
+                         m_showProperty))
+        {
+            m_showProperty = !m_showProperty;
+        }
+        if (UI::menuItem("Log", UiIcon::MenuLog, nullptr, m_showLog))
+        {
+            m_showLog = !m_showLog;
+        }
+        ImGui::EndMenu();
+    }
+
+    // 步骤 6：绘制 Help 菜单。
     if (ImGui::BeginMenu("Help"))
     {
         if (UI::menuItem("About", UiIcon::Info))
@@ -87,7 +106,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 6：记录菜单栏实际高度，结束主菜单栏并恢复样式。
+    // 步骤 7：记录菜单栏实际高度，结束主菜单栏并恢复样式。
     s_menuBarHeight = ImGui::GetWindowSize().y;
     ImGui::EndMainMenuBar();
     ImGui::PopStyleVar();

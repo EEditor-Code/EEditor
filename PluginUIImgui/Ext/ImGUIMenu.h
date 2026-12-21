@@ -19,6 +19,9 @@ public:
 
 private:
     static float s_menuBarHeight;
+    bool m_showTree = true;
+    bool m_showProperty = true;
+    bool m_showLog = true;
 };
 
 } // namespace PluginUIImgui

@@ -34,9 +34,9 @@ void pushSelectableItemColors(bool itemSelected)
 {
     ImGui::PushStyleColor(ImGuiCol_Header, tokens().selection);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
-        itemSelected ? tokens().selection : tokens().rowHover);
+        itemSelected ? tokens().selectionHover : tokens().buttonHover);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive,
-        itemSelected ? tokens().selection : tokens().rowHover);
+        itemSelected ? tokens().selectionHover : tokens().buttonHover);
 }
 
 void popSelectableItemColors()
@@ -634,8 +634,8 @@ void ImGUIPropertyPanel::draw()
         m_currentItem = selectedItem;
     }
 
-    // 步骤 1：创建 Inspector 面板窗口并绘制属性搜索框。
-    ImGui::Begin("Inspector");
+    // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)并绘制属性搜索框。
+    ImGui::Begin("Property");
 
     UI::searchField("##PropertySearch", m_search,
                     IM_ARRAYSIZE(m_search), "Search properties...");

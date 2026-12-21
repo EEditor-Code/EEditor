@@ -89,6 +89,10 @@ ICONS = [
     ("TypeVariant", "braces"),
     ("TypeRef", "link"),
     ("TypeFunction", "function-square"),
+    # Windows 菜单图标
+    ("MenuTree", "folder-tree"),
+    ("MenuProperty", "sliders-horizontal"),
+    ("MenuLog", "scroll-text"),
 ]
 
 

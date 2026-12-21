@@ -120,7 +120,7 @@ void apply(float dpiScale)
     col[ImGuiCol_TextDisabled] = c.textDisabled;
     col[ImGuiCol_WindowBg] = c.panelAlt;
     col[ImGuiCol_ChildBg] = c.panel;
-    col[ImGuiCol_PopupBg] = c.elevated;
+    col[ImGuiCol_PopupBg] = c.panel;
     col[ImGuiCol_Border] = c.border;
     col[ImGuiCol_BorderShadow] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
     col[ImGuiCol_FrameBg] = c.input;
@@ -141,9 +141,9 @@ void apply(float dpiScale)
     col[ImGuiCol_ButtonHovered] = c.buttonHover;
     col[ImGuiCol_ButtonActive] = c.rowHover;
     col[ImGuiCol_Header] = c.selection;
-    // 选中为蓝色，鼠标经过/按下为灰色系。
-    col[ImGuiCol_HeaderHovered] = c.rowHover;
-    col[ImGuiCol_HeaderActive] = c.rowHover;
+    // 菜单/选择项悬停使用更明显的灰色高亮(与 #1E1E1E 弹出层拉开对比)。
+    col[ImGuiCol_HeaderHovered] = c.buttonHover;
+    col[ImGuiCol_HeaderActive] = c.buttonHover;
     col[ImGuiCol_Separator] = c.border;
     col[ImGuiCol_SeparatorHovered] = c.accentHover;
     col[ImGuiCol_SeparatorActive] = c.accent;

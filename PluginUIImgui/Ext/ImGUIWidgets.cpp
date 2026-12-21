@@ -332,17 +332,13 @@ bool menuItem(const char* label, UiIcon icon, const char* shortcut,
     {
         std::snprintf(text, sizeof(text), "%s", label);
     }
-    // 选中项保持蓝色(含悬停)，普通项悬停沿用全局灰色系。
-    if (selected)
-    {
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, tokens().selection);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive, tokens().selection);
-    }
+    // 选中项悬停用醒目蓝色，普通项悬停用更明显的灰色高亮。
+    const ImVec4 hoverColor = selected
+        ? tokens().selectionHover : tokens().buttonHover;
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, hoverColor);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, hoverColor);
     const bool pressed = ImGui::MenuItem(text, shortcut, selected, enabled);
-    if (selected)
-    {
-        ImGui::PopStyleColor(2);
-    }
+    ImGui::PopStyleColor(2);
     return pressed;
 }
 

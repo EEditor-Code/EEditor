@@ -63,6 +63,9 @@ enum class UiIcon
     TypeVariant,
     TypeRef,
     TypeFunction,
+    MenuTree,
+    MenuProperty,
+    MenuLog,
 };
 
 inline const char* uiIcon(UiIcon icon)
@@ -121,6 +124,9 @@ inline const char* uiIcon(UiIcon icon)
     case UiIcon::TypeVariant: return u8"\uE36A"; // braces
     case UiIcon::TypeRef: return u8"\uE102"; // link
     case UiIcon::TypeFunction: return u8"\uE22D"; // function-square
+    case UiIcon::MenuTree: return u8"\uE33C"; // folder-tree
+    case UiIcon::MenuProperty: return u8"\uE29A"; // sliders-horizontal
+    case UiIcon::MenuLog: return u8"\uE45F"; // scroll-text
     }
     return "";
 }

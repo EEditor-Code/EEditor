@@ -178,7 +178,7 @@ bool drawAddMenuEntry(const AddMenuEntry& entry, float width, float rowHeight)
     {
         drawList->AddRectFilled(
             pos, ImVec2(pos.x + width, pos.y + rowHeight),
-            u32(tokens().rowHover), dp(4.0f));
+            u32(tokens().buttonHover), dp(4.0f));
     }
 
     // 步骤 3：绘制左侧图标与文本标签。
@@ -696,9 +696,10 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     const bool nodeSelected = isItemSelected(itemId);
     if (hovered || nodeSelected)
     {
-        // 选中为蓝色，鼠标经过为灰色系；选中节点悬停时保持选中蓝色。
+        // 与菜单配色一致：选中蓝色、悬停灰色 #3F3F46、选中悬停亮蓝 #17618F。
         const ImVec4 bgColor = nodeSelected
-            ? tokens().selection : tokens().rowHover;
+            ? (hovered ? tokens().selectionHover : tokens().selection)
+            : tokens().buttonHover;
         drawList->ChannelsSetCurrent(0);
         drawList->AddRectFilled(nodeRectMin, nodeRectMax,
                                 u32(bgColor),
@@ -973,8 +974,8 @@ void ImGUITreePanel::draw()
         cancelRename();
     }
 
-    // 步骤 1：创建 Hierarchy 面板窗口。
-    ImGui::Begin("Hierarchy");
+    // 步骤 1：创建 Tree 面板窗口(标题与 Windows 菜单名称保持一致)。
+    ImGui::Begin("Tree");
 
     // 步骤 2：绘制顶部对象操作按钮；点击 Add 在其下方弹出可添加类型菜单，
     // 默认挂到当前选中节点下(无选中时由 resolveAddParent 回退到根节点)。

@@ -612,8 +612,8 @@ void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     const ImGuiID bottom = ImGui::DockBuilderSplitNode(
         center, ImGuiDir_Down, 0.25f, nullptr, &center);
 
-    ImGui::DockBuilderDockWindow("Hierarchy", left);
-    ImGui::DockBuilderDockWindow("Inspector", right);
+    ImGui::DockBuilderDockWindow("Tree", left);
+    ImGui::DockBuilderDockWindow("Property", right);
     ImGui::DockBuilderDockWindow("Log", bottom);
     ImGui::DockBuilderFinish(dockId);
 }
