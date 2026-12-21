@@ -4,13 +4,16 @@
 #ifndef H_PLUGIN_UI_IMGUI_LOG_PANEL
 #define H_PLUGIN_UI_IMGUI_LOG_PANEL
 
+#include <log/log.h>
+
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace PluginUIImgui
 {
 
-/**日志面板(静态示例数据, 仅外观)。*/
+/**日志面板：展示 ELog 单例收集的日志信息。*/
 class ImGUILogPanel
 {
 public:
@@ -19,18 +22,16 @@ public:
     void draw();
 
 private:
-    struct LogLine
-    {
-        std::string time;
-        std::string level;
-        std::string location;
-        std::string message;
-    };
-
-    static std::string formatLine(const LogLine& line);
+    static std::string formatLine(const ELog::LogLine& line);
     void copyVisible() const;
+    void saveToFile() const;
 
-    std::vector<LogLine> m_lines;
+    std::vector<ELog::LogLine> m_logs;
+    std::vector<size_t> m_filteredIndices;
+    std::string m_lastFilter;
+    size_t m_filterScannedCount = 0;
+    uint64_t m_logGeneration = 0;
+    size_t m_logCount = 0;
     char m_filter[128] = {};
     bool m_autoScroll = true;
 };

@@ -1,6 +1,7 @@
 #include "EUIMainWindowImgui.h"
 
 #include <Thread/EMainThreadPolling.h>
+#include <UI/EUICentre.h>
 
 EUIMainWindowImgui::EUIMainWindowImgui() = default;
 
@@ -26,6 +27,20 @@ void EUIMainWindowImgui::tickBegin()
             return;
         }
     }
+
+    // 碰到 EUICentre(EUICentreImgui) 子对象时，通知主窗口在中心区域停靠 Centre 控件。
+    bool hasCentre = false;
+    for (size_t i = 0; i < getChildCount(); ++i)
+    {
+        EItemPtr child = getChild(static_cast<int>(i));
+        if (child != nullptr
+            && dynamic_cast<EUICentre*>(child.get()) != nullptr)
+        {
+            hasCentre = true;
+            break;
+        }
+    }
+    m_imguiWindow.setHasCentre(hasCentre);
 
     if (!m_imguiWindow.beginFrame())
     {

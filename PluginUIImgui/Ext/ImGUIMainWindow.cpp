@@ -103,6 +103,10 @@ struct ImGUIMainWindow::Impl
     int pendingWidth = 0;
     int pendingHeight = 0;
 
+    bool hasCentre = false;
+    bool centreDockApplied = false;
+
+    void setHasCentre(bool value);
     bool initialize();
     bool setupVulkan();
     bool setupVulkanWindow();
@@ -615,7 +619,21 @@ void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     ImGui::DockBuilderDockWindow("Tree", left);
     ImGui::DockBuilderDockWindow("Property", right);
     ImGui::DockBuilderDockWindow("Log", bottom);
+    if (hasCentre)
+    {
+        // 存在中央区域对象时，把 Centre 空白控件停靠到中心节点。
+        ImGui::DockBuilderDockWindow("Centre", center);
+    }
     ImGui::DockBuilderFinish(dockId);
+}
+
+void ImGUIMainWindow::Impl::setHasCentre(bool value)
+{
+    if (hasCentre != value)
+    {
+        hasCentre = value;
+        centreDockApplied = false;
+    }
 }
 
 void ImGUIMainWindow::Impl::drawDockSpace()
@@ -667,9 +685,23 @@ void ImGUIMainWindow::Impl::drawDockSpace()
     {
         // DockBuilder 必须在节点提交(DockSpace)之前运行。
         buildDefaultDockLayout(dockId, avail);
+        centreDockApplied = hasCentre;
     }
-    ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f),
-                     ImGuiDockNodeFlags_PassthruCentralNode);
+    else if (hasCentre && !centreDockApplied)
+    {
+        // 已有保存布局时，把 Centre 窗口补停靠到中心节点。
+        ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockId);
+        if (centralNode != nullptr)
+        {
+            ImGui::DockBuilderDockWindow("Centre", centralNode->ID);
+            ImGui::DockBuilderFinish(dockId);
+        }
+        centreDockApplied = true;
+    }
+    const ImGuiDockNodeFlags dockFlags = hasCentre
+        ? ImGuiDockNodeFlags_None
+        : ImGuiDockNodeFlags_PassthruCentralNode;
+    ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), dockFlags);
     ImGui::End();
 }
 
@@ -840,6 +872,11 @@ ImGUIMainWindow::~ImGUIMainWindow() = default;
 bool ImGUIMainWindow::initialize()
 {
     return m_impl->initialize();
+}
+
+void ImGUIMainWindow::setHasCentre(bool hasCentre)
+{
+    m_impl->setHasCentre(hasCentre);
 }
 
 bool ImGUIMainWindow::beginFrame()

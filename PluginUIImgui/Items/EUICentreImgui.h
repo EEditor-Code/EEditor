@@ -6,6 +6,8 @@
 
 #include <UI/EUICentre.h>
 
+#include "../Ext/ImGUICentrePanel.h"
+
 class EUICentreImgui;
 typedef ESmartPtr<EUICentreImgui> EUICentreImguiPtr;
 typedef std::vector<EUICentreImguiPtr> EUICentreImguiList;
@@ -20,6 +22,9 @@ public:
     virtual void tickBegin();
     virtual void tick();
     virtual void tickEnd();
+
+private:
+    PluginUIImgui::ImGUICentrePanel m_panel;
 };
 
 #endif // H_EUICentreImgui

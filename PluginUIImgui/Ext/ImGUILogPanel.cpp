@@ -7,12 +7,18 @@
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
+#include <ECommonDefines.h>
+#include <FileInfo/EFileDialog.h>
+
 #include "imgui.h"
 
 #include <cctype>
 #include <cfloat>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
 
 namespace PluginUIImgui
 {
@@ -70,10 +76,6 @@ ImVec4 levelTextColor(const std::string& level)
     {
         return tokens().error;
     }
-    if (level == "FATAL")
-    {
-        return ImVec4(1.0f, 0.42f, 0.42f, 1.0f);
-    }
     return tokens().text;
 }
 
@@ -91,10 +93,6 @@ ImVec4 levelBadgeBg(const std::string& level)
     {
         return ImVec4(0.227f, 0.125f, 0.125f, 0.9f);
     }
-    if (level == "FATAL")
-    {
-        return ImVec4(0.353f, 0.102f, 0.102f, 1.0f);
-    }
     return tokens().chrome;
 }
 
@@ -104,7 +102,7 @@ ImVec4 levelRowBg(const std::string& level)
     {
         return withAlpha(tokens().warning, 0.07f);
     }
-    if (level == "ERROR" || level == "FATAL")
+    if (level == "ERROR")
     {
         return withAlpha(tokens().error, 0.10f);
     }
@@ -126,25 +124,9 @@ void drawBadge(ImDrawList* drawList, const ImVec2& pos,
 
 } // namespace
 
-ImGUILogPanel::ImGUILogPanel()
-{
-    m_lines = {
-        {"09:12:01", "INFO", "main.cpp:19 main", "ExeUI started"},
-        {"09:12:01", "INFO", "EPluginLoader.cpp:135 loadLibrary", "Load library PluginTemplated.dll"},
-        {"09:12:01", "INFO", "EPluginLoader.cpp:135 loadLibrary", "Load library PluginUIImguid.dll"},
-        {"09:12:01", "DEBUG", "ImGUIMainWindow.cpp:335 initialize", "DPI scale=1.00, client=1280x720"},
-        {"09:12:01", "INFO", "ImGUIFonts.cpp:89 load", "UI 13px + icons yes + mono yes"},
-        {"09:12:02", "WARN", "EFileInfo.cpp:204 getWritableDataDir", "fallback to user data directory"},
-        {"09:12:03", "DEBUG", "ImGUIMainWindow.cpp:621 drawDockSpace", "default dock layout applied"},
-        {"09:12:05", "INFO", "EPluginTemplate.cpp:28 registThis", "i18n entries=2"},
-        {"09:12:06", "ERROR", "EItem.cpp:103 addChild", "cannot add an ancestor as a child"},
-        {"09:12:07", "INFO", "main.cpp:40 main", "ExeUI main loop started"},
-        {"09:12:09", "FATAL", "Demo.cpp:1 demo", "example fatal entry (demo only)"},
-        {"09:12:10", "WARN", "Demo.cpp:2 demo", "example warning entry (demo only)"},
-    };
-}
+ImGUILogPanel::ImGUILogPanel() = default;
 
-std::string ImGUILogPanel::formatLine(const LogLine& line)
+std::string ImGUILogPanel::formatLine(const ELog::LogLine& line)
 {
     char buffer[512] = {};
     std::snprintf(buffer, sizeof(buffer), "[%s][%s][%s]: %s",
@@ -156,7 +138,7 @@ std::string ImGUILogPanel::formatLine(const LogLine& line)
 void ImGUILogPanel::copyVisible() const
 {
     std::string text;
-    for (const LogLine& line : m_lines)
+    for (const ELog::LogLine& line : m_logs)
     {
         const std::string formatted = formatLine(line);
         if (containsIgnoreCase(formatted, m_filter))
@@ -168,20 +150,106 @@ void ImGUILogPanel::copyVisible() const
     ImGui::SetClipboardText(text.c_str());
 }
 
+void ImGUILogPanel::saveToFile() const
+{
+    namespace fs = std::filesystem;
+
+    // 先弹出系统文件夹选择对话框，让用户选择目标文件夹。
+    const EString selectedDir =
+        EFileDialog::getExistingDirectory("Select Log Output Folder", "");
+    if (selectedDir.empty())
+    {
+        return; // 用户取消或对话框打开失败
+    }
+    const fs::path logDir = fs::u8path(selectedDir.c_str());
+
+    char nameBuf[64] = {};
+    time_t now = time(NULL);
+    struct tm nowTm;
+#ifdef _WIN32
+    localtime_s(&nowTm, &now);
+#else
+    localtime_r(&now, &nowTm);
+#endif
+    strftime(nameBuf, sizeof(nameBuf), "EEditorLog_%Y%m%d_%H%M%S.log", &nowTm);
+
+    const fs::path filePath = logDir / nameBuf;
+    std::ofstream file(filePath, std::ios::out | std::ios::trunc);
+    if (!file.is_open())
+    {
+        ELOG_ERROR("ImGUILogPanel: open log file failed: %s",
+                   filePath.u8string().c_str());
+        return;
+    }
+
+    size_t savedCount = 0;
+    for (const ELog::LogLine& line : m_logs)
+    {
+        const std::string formatted = formatLine(line);
+        if (!containsIgnoreCase(formatted, m_filter))
+        {
+            continue;
+        }
+        file << formatted << '\n';
+        ++savedCount;
+    }
+    file.close();
+
+    ELOG_INFO("ImGUILogPanel: saved %zu logs to %s",
+              savedCount, filePath.u8string().c_str());
+}
+
 void ImGUILogPanel::draw()
 {
-    // 步骤 1：创建 Log 面板窗口。
+    // 步骤 1：创建 Log 面板窗口，并增量同步 ELog 新日志到本地缓存。
     ImGui::Begin("Log");
+    const uint64_t previousGeneration = m_logGeneration;
+    ELog::instance()->syncLogs(m_logGeneration, m_logCount, m_logs);
+    if (m_logGeneration != previousGeneration)
+    {
+        // 日志被清空过：过滤缓存整体失效。
+        m_filteredIndices.clear();
+        m_filterScannedCount = 0;
+    }
+    if (m_lastFilter != m_filter)
+    {
+        // 过滤词变化：重建过滤缓存。
+        m_lastFilter = m_filter;
+        m_filteredIndices.clear();
+        m_filterScannedCount = 0;
+    }
+    const bool filtering = m_filter[0] != '\0';
+    if (filtering)
+    {
+        // 仅扫描新追加的日志，增量维护过滤结果索引。
+        for (size_t i = m_filterScannedCount; i < m_logs.size(); ++i)
+        {
+            const ELog::LogLine& line = m_logs[i];
+            if (containsIgnoreCase(line.time, m_filter)
+                || containsIgnoreCase(line.level, m_filter)
+                || containsIgnoreCase(line.location, m_filter)
+                || containsIgnoreCase(line.message, m_filter))
+            {
+                m_filteredIndices.push_back(i);
+            }
+        }
+        m_filterScannedCount = m_logs.size();
+    }
 
     // 步骤 2：绘制顶部操作按钮（清空、复制、自动滚动开关）。
-    if (UI::iconButton("##logClear", UiIcon::Delete, "Clear"))
+    if (UI::iconButton("##logClear", UiIcon::Delete, "Clear All"))
     {
-        m_lines.clear();
+        ELog::instance()->clearLogs();
     }
     ImGui::SameLine();
-    if (UI::iconButton("##logCopy", UiIcon::Copy, "Copy"))
+    if (UI::iconButton("##logCopy", UiIcon::Copy, "Copy All"))
     {
         copyVisible();
+    }
+    ImGui::SameLine();
+    if (UI::iconButton("##logSave", UiIcon::Save, "Save to File"))
+    {
+        saveToFile();
     }
     ImGui::SameLine();
     if (UI::iconButton("##logAuto", UiIcon::AutoScroll, "Auto-scroll",
@@ -200,120 +268,151 @@ void ImGUILogPanel::draw()
     {
         if (UI::menuItem("Clear", UiIcon::Close))
         {
-            m_lines.clear();
+            ELog::instance()->clearLogs();
         }
         ImGui::EndPopup();
     }
 
-    // 步骤 5：切换等宽字体，并创建可滚动的日志列表子区域。
+    // 步骤 5：切换等宽字体。
     ImFont* mono = ImGUIFonts::monoFont();
     if (mono != nullptr)
     {
         ImGui::PushFont(mono, 12.0f);
     }
 
-    ImGui::BeginChild("##LogScroll", ImVec2(0.0f, 0.0f),
-                      ImGuiChildFlags_None,
-                      ImGuiWindowFlags_HorizontalScrollbar);
+    // 步骤 6：使用本地增量缓存 m_logs，以可缩放表格形式绘制日志
+    // (列宽可拖动调整，超长 location 会被裁剪在所在列内，不会覆盖消息列)。
+    const std::vector<ELog::LogLine>& logs = m_logs;
+    const ImGuiTableFlags tableFlags =
+        ImGuiTableFlags_BordersInnerV
+        | ImGuiTableFlags_BordersInnerH
+        | ImGuiTableFlags_Resizable
+        | ImGuiTableFlags_ScrollY;
 
-    const bool atBottom =
-        ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
-    const float rowHeight = ImGui::GetFontSize() + dp(6.0f);
-    const float timeWidth = dp(74.0f);
-    const float badgeWidth = dp(52.0f);
-    const float locationWidth = dp(196.0f);
-    const float columnGap = dp(8.0f);
-    const float badgeHeight = ImGui::GetFontSize() + dp(2.0f);
-
-    // 步骤 6：逐行遍历日志，过滤后绘制行背景、选择区域、右键菜单及时间/级别/位置/内容列。
-    bool clearRequested = false;
-    for (size_t index = 0; index < m_lines.size(); ++index)
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,
+                        ImVec2(dp(6.0f), dp(2.0f)));
+    if (ImGui::BeginTable("##LogTable", 4, tableFlags, ImVec2(0.0f, 0.0f)))
     {
-        const LogLine& line = m_lines[index];
-        const std::string formatted = formatLine(line);
-        if (!containsIgnoreCase(formatted, m_filter))
+        ImGui::TableSetupColumn("Time", ImGuiTableColumnFlags_WidthFixed,
+                                dp(84.0f));
+        ImGui::TableSetupColumn("Level", ImGuiTableColumnFlags_WidthFixed,
+                                dp(60.0f));
+        ImGui::TableSetupColumn("Location", ImGuiTableColumnFlags_WidthFixed,
+                                dp(220.0f));
+        ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+
+        const bool atBottom =
+            ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
+        const float badgeWidth = dp(52.0f);
+        const float badgeHeight = ImGui::GetFontSize() + dp(2.0f);
+
+        // 仅绘制当前可见范围内的行(ImGuiListClipper)，日志很多时避免逐帧遍历全部行。
+        const size_t totalRows = filtering
+            ? m_filteredIndices.size() : logs.size();
+        bool clearRequested = false;
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(totalRows));
+        while (clipper.Step())
         {
-            continue;
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
+            {
+                const size_t index = filtering
+                    ? m_filteredIndices[static_cast<size_t>(row)]
+                    : static_cast<size_t>(row);
+                const ELog::LogLine& line = logs[index];
+
+                ImGui::TableNextRow();
+                const ImVec4 background = levelRowBg(line.level);
+                if (background.w > 0.0f)
+                {
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0,
+                                           u32(background));
+                }
+
+                ImGui::TableSetColumnIndex(0);
+                const ImVec2 timeCellPos = ImGui::GetCursorScreenPos();
+                const float timeColumnWidth = ImGui::GetColumnWidth();
+                ImGui::PushID(static_cast<int>(index));
+                ImGui::Selectable("##row", false,
+                                  ImGuiSelectableFlags_SpanAllColumns);
+                const ImVec2 rowMax = ImGui::GetItemRectMax();
+
+                if (ImGui::BeginPopupContextItem("##LogRowContext"))
+                {
+                    if (UI::menuItem("Copy Line", UiIcon::Copy))
+                    {
+                        const std::string formatted = formatLine(line);
+                        ImGui::SetClipboardText(formatted.c_str());
+                    }
+                    if (UI::menuItem("Filter this Level", UiIcon::Filter))
+                    {
+                        std::snprintf(m_filter, sizeof(m_filter), "%s",
+                                      line.level.c_str());
+                    }
+                    ImGui::Separator();
+                    if (UI::menuItem("Clear", UiIcon::Delete))
+                    {
+                        clearRequested = true;
+                    }
+                    ImGui::EndPopup();
+                }
+
+                // Selectable 已占满整行高度，时间文字用 drawList 画在同一行内，
+                // 避免再调用 TextUnformatted 后被排到 Selectable 下方单独成行。
+                ImDrawList* rowDrawList = ImGui::GetWindowDrawList();
+                rowDrawList->PushClipRect(
+                    timeCellPos,
+                    ImVec2(timeCellPos.x + timeColumnWidth, rowMax.y), true);
+                rowDrawList->AddText(timeCellPos,
+                                     u32(tokens().textSecondary),
+                                     line.time.c_str());
+                rowDrawList->PopClipRect();
+
+                ImGui::TableSetColumnIndex(1);
+                const ImVec2 badgePos = ImGui::GetCursorScreenPos();
+                drawBadge(ImGui::GetWindowDrawList(), badgePos, line.level,
+                          badgeWidth, badgeHeight);
+                ImGui::Dummy(ImVec2(badgeWidth, badgeHeight));
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::PushStyleColor(ImGuiCol_Text, tokens().textSecondary);
+                ImGui::TextUnformatted(line.location.c_str());
+                ImGui::PopStyleColor();
+
+                ImGui::TableSetColumnIndex(3);
+                ImGui::PushStyleColor(ImGuiCol_Text, levelTextColor(line.level));
+                ImGui::TextUnformatted(line.message.c_str());
+                ImGui::PopStyleColor();
+
+                ImGui::PopID();
+                if (clearRequested)
+                {
+                    break;
+                }
+            }
+            if (clearRequested)
+            {
+                break;
+            }
         }
 
-        ImDrawList* drawList = ImGui::GetWindowDrawList();
-        const ImVec2 rowStart = ImGui::GetCursorScreenPos();
-        const float rowWidth = ImGui::GetContentRegionAvail().x;
-        const ImVec4 background = levelRowBg(line.level);
-        if (background.w > 0.0f)
-        {
-            drawList->AddRectFilled(
-                rowStart, ImVec2(rowStart.x + rowWidth, rowStart.y + rowHeight),
-                u32(background));
-        }
-
-        ImGui::PushID(static_cast<int>(index));
-        ImGui::Selectable("##row", false,
-                          ImGuiSelectableFlags_None,
-                          ImVec2(0.0f, rowHeight));
-
-        if (ImGui::BeginPopupContextItem("##LogRowContext"))
-        {
-            if (UI::menuItem("Copy Line", UiIcon::Copy))
-            {
-                ImGui::SetClipboardText(formatted.c_str());
-            }
-            if (UI::menuItem("Filter this Level", UiIcon::Filter))
-            {
-                std::snprintf(m_filter, sizeof(m_filter), "%s",
-                              line.level.c_str());
-            }
-            ImGui::Separator();
-            if (UI::menuItem("Clear", UiIcon::Delete))
-            {
-                clearRequested = true;
-            }
-            ImGui::EndPopup();
-        }
-
-        const ImVec2 textPos(
-            rowStart.x + dp(6.0f),
-            rowStart.y + (rowHeight - ImGui::GetFontSize()) * 0.5f);
-
-        char timeText[32] = {};
-        std::snprintf(timeText, sizeof(timeText), "[%s]", line.time.c_str());
-        drawList->AddText(textPos, u32(tokens().textSecondary), timeText);
-
-        const float badgeX = textPos.x + timeWidth;
-        drawBadge(drawList,
-                  ImVec2(badgeX,
-                         rowStart.y + (rowHeight - badgeHeight) * 0.5f),
-                  line.level, badgeWidth, badgeHeight);
-
-        const float locationX = badgeX + badgeWidth + columnGap;
-        drawList->AddText(ImVec2(locationX, textPos.y),
-                          u32(tokens().textSecondary),
-                          line.location.c_str());
-
-        const float messageX = locationX + locationWidth + columnGap;
-        drawList->AddText(ImVec2(messageX, textPos.y),
-                          u32(levelTextColor(line.level)),
-                          line.message.c_str());
-
-        ImGui::PopID();
+        // 步骤 7：处理遍历期间请求的清空操作。
         if (clearRequested)
         {
-            break;
+            ELog::instance()->clearLogs();
         }
-    }
-    // 步骤 7：处理遍历期间请求的清空操作。
-    if (clearRequested)
-    {
-        m_lines.clear();
-    }
 
-    // 步骤 8：自动滚动到底部，并恢复字体/关闭子区域与面板窗口。
-    if (m_autoScroll && atBottom)
-    {
-        ImGui::SetScrollHereY(1.0f);
+        // 步骤 8：自动滚动到底部。
+        if (m_autoScroll && atBottom)
+        {
+            ImGui::SetScrollHereY(1.0f);
+        }
+        ImGui::EndTable();
     }
+    ImGui::PopStyleVar();
 
-    ImGui::EndChild();
     if (mono != nullptr)
     {
         ImGui::PopFont();

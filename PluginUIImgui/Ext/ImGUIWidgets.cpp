@@ -361,11 +361,6 @@ void levelBadge(const char* level)
         textColor = tokens().error;
         bgColor = ImVec4(0.227f, 0.125f, 0.125f, 1.0f);
     }
-    else if (std::strcmp(level, "FATAL") == 0)
-    {
-        textColor = ImVec4(1.0f, 0.42f, 0.42f, 1.0f);
-        bgColor = ImVec4(0.353f, 0.102f, 0.102f, 1.0f);
-    }
 
     const float height = ImGui::GetFontSize() + dp(2.0f);
     const float width = dp(52.0f);

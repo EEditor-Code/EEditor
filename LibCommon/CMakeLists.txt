@@ -24,6 +24,11 @@ if(MSVC)
     target_compile_definitions(${TARGET_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
+if(WIN32)
+    # EFileDialog 使用系统 COM 文件对话框
+    target_link_libraries(${TARGET_NAME} PUBLIC ole32 uuid shell32)
+endif()
+
 set_target_properties(${TARGET_NAME} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"

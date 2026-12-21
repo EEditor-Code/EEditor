@@ -7,6 +7,7 @@
 #include <Timer/ETimer.h>
 
 #include "DefinePluginUIImgui.h"
+#include "Items/EUICentreImgui.h"
 #include "Items/EUIMainWindowImgui.h"
 #include "Items/EUIPropertyImgui.h"
 #include "Items/EUITreeImgui.h"
@@ -34,6 +35,7 @@ private:
     EUIMainWindowImguiPtr m_mainWindow;
     EUITreeImguiPtr m_tree;
     EUIPropertyImguiPtr m_property;
+    EUICentreImguiPtr m_centre;
     EUIVisitorTickPtr m_visitorTick;
     ETimer m_timer;
     int m_newDocumentRegId = -1;

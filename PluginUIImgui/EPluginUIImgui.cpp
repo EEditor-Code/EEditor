@@ -5,6 +5,7 @@
 
 #include <Document/EManager.h>
 #include <PluginUIImgui_autogen.hpp>
+#include "Items/EUICentreImgui.h"
 #include "Items/EUILogImgui.h"
 #include "Items/EUIMainWindowImgui.h"
 #include "Items/EUIMenuImgui.h"
@@ -84,6 +85,13 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
     if (document == nullptr)
     {
         return;
+    }
+
+    if (m_mainWindow != nullptr && m_centre == nullptr)
+    {
+        m_centre = new EUICentreImgui();
+        m_mainWindow->addChild(m_centre);
+        ELOG_INFO("EPluginUIImgui::onNewDocument add EUICentreImgui");
     }
 
     if (m_tree != nullptr)
