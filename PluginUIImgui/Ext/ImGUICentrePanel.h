@@ -13,7 +13,11 @@ class ImGUICentrePanel
 public:
     ImGUICentrePanel() = default;
 
-    void draw();
+    /**以指定窗口标题绘制中央区域窗口(标题含 ### 唯一 ID 以支持多 tab)。*/
+    void draw(const char* windowTitle);
+
+private:
+    bool m_focusPending = true;
 };
 
 } // namespace PluginUIImgui

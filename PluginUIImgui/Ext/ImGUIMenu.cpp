@@ -1,5 +1,6 @@
 #include "ImGUIMenu.h"
 
+#include <Document/EManager.h>
 #include <ECommonDefines.h>
 
 #include "imgui.h"
@@ -18,6 +19,19 @@ ImGUIMenu::~ImGUIMenu() = default;
 float ImGUIMenu::menuBarHeight()
 {
     return s_menuBarHeight;
+}
+
+void ImGUIMenu::onNew()
+{
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return;
+    }
+
+    EDocumentPtr document = manager->newDocument();
+    ELOG_INFO("ImGUIMenu: New document created (%p)",
+              static_cast<void*>(document.get()));
 }
 
 void ImGUIMenu::draw()
@@ -41,7 +55,7 @@ void ImGUIMenu::draw()
     {
         if (UI::menuItem("New", UiIcon::New, "Ctrl+N"))
         {
-            ELOG_INFO("ImGUIMenu: New");
+            onNew();
         }
         if (UI::menuItem("Open", UiIcon::Open, "Ctrl+O"))
         {

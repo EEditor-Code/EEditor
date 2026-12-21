@@ -23,8 +23,12 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    /**获取该中心控件对应的 ImGui 窗口标题(显示名###唯一ID)。*/
+    const EString& getWindowTitle() const;
+
 private:
     PluginUIImgui::ImGUICentrePanel m_panel;
+    EString m_windowTitle;
 };
 
 #endif // H_EUICentreImgui

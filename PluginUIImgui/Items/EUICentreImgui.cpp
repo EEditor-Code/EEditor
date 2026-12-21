@@ -5,9 +5,21 @@
 
 #include "imgui.h"
 
-EUICentreImgui::EUICentreImgui() = default;
+#include <string>
+
+EUICentreImgui::EUICentreImgui()
+{
+    // 每个 centre 使用唯一窗口 ID(### 后缀)，多个文档可同时作为中央区域 tab。
+    const std::string id = std::to_string(getId());
+    m_windowTitle = "Centre " + id + "###Centre_" + id;
+}
 
 EUICentreImgui::~EUICentreImgui() = default;
+
+const EString& EUICentreImgui::getWindowTitle() const
+{
+    return m_windowTitle;
+}
 
 void EUICentreImgui::tickBegin()
 {
@@ -20,7 +32,7 @@ void EUICentreImgui::tick()
     {
         return;
     }
-    m_panel.draw();
+    m_panel.draw(m_windowTitle.c_str());
 }
 
 void EUICentreImgui::tickEnd()

@@ -1,7 +1,10 @@
 #include "EUIMainWindowImgui.h"
 
 #include <Thread/EMainThreadPolling.h>
-#include <UI/EUICentre.h>
+#include "EUICentreImgui.h"
+
+#include <string>
+#include <vector>
 
 EUIMainWindowImgui::EUIMainWindowImgui() = default;
 
@@ -28,19 +31,18 @@ void EUIMainWindowImgui::tickBegin()
         }
     }
 
-    // 碰到 EUICentre(EUICentreImgui) 子对象时，通知主窗口在中心区域停靠 Centre 控件。
-    bool hasCentre = false;
+    // 收集所有 EUICentreImgui 子对象的窗口名，通知主窗口停靠到中心区域 tab。
+    std::vector<std::string> centreWindows;
     for (size_t i = 0; i < getChildCount(); ++i)
     {
         EItemPtr child = getChild(static_cast<int>(i));
-        if (child != nullptr
-            && dynamic_cast<EUICentre*>(child.get()) != nullptr)
+        EUICentreImgui* centre = dynamic_cast<EUICentreImgui*>(child.get());
+        if (centre != nullptr)
         {
-            hasCentre = true;
-            break;
+            centreWindows.push_back(centre->getWindowTitle());
         }
     }
-    m_imguiWindow.setHasCentre(hasCentre);
+    m_imguiWindow.setCentreWindows(centreWindows);
 
     if (!m_imguiWindow.beginFrame())
     {

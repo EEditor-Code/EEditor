@@ -8,12 +8,19 @@
 namespace PluginUIImgui
 {
 
-void ImGUICentrePanel::draw()
+void ImGUICentrePanel::draw(const char* windowTitle)
 {
-    // 步骤 1：创建 Centre 停靠窗口(中央区域空白控件)。
-    ImGui::Begin("Centre");
+    // 步骤 1：首次绘制时聚焦窗口，使新建文档对应的 tab 自动成为当前页。
+    if (m_focusPending)
+    {
+        ImGui::SetNextWindowFocus();
+        m_focusPending = false;
+    }
 
-    // 步骤 2：留白占位，后续在此承载文档/视图内容。
+    // 步骤 2：创建 Centre 停靠窗口(中央区域空白控件)。
+    ImGui::Begin(windowTitle);
+
+    // 步骤 3：留白占位，后续在此承载文档/视图内容。
     ImGui::End();
 }
 

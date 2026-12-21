@@ -21,8 +21,10 @@
 
 #include <ECommonDefines.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
@@ -104,9 +106,10 @@ struct ImGUIMainWindow::Impl
     int pendingHeight = 0;
 
     bool hasCentre = false;
-    bool centreDockApplied = false;
+    std::vector<std::string> centreWindowNames;
+    std::vector<std::string> pendingCentreWindows;
 
-    void setHasCentre(bool value);
+    void setCentreWindows(const std::vector<std::string>& windowNames);
     bool initialize();
     bool setupVulkan();
     bool setupVulkanWindow();
@@ -619,20 +622,26 @@ void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     ImGui::DockBuilderDockWindow("Tree", left);
     ImGui::DockBuilderDockWindow("Property", right);
     ImGui::DockBuilderDockWindow("Log", bottom);
-    if (hasCentre)
+    // 每个 centre 窗口都停靠到同一中心节点，形成可切换的文档 tab。
+    for (const std::string& name : pendingCentreWindows)
     {
-        // 存在中央区域对象时，把 Centre 空白控件停靠到中心节点。
-        ImGui::DockBuilderDockWindow("Centre", center);
+        ImGui::DockBuilderDockWindow(name.c_str(), center);
     }
     ImGui::DockBuilderFinish(dockId);
 }
 
-void ImGUIMainWindow::Impl::setHasCentre(bool value)
+void ImGUIMainWindow::Impl::setCentreWindows(
+    const std::vector<std::string>& windowNames)
 {
-    if (hasCentre != value)
+    hasCentre = !windowNames.empty();
+    for (const std::string& name : windowNames)
     {
-        hasCentre = value;
-        centreDockApplied = false;
+        if (std::find(centreWindowNames.begin(), centreWindowNames.end(), name)
+            == centreWindowNames.end())
+        {
+            centreWindowNames.push_back(name);
+            pendingCentreWindows.push_back(name);
+        }
     }
 }
 
@@ -685,18 +694,21 @@ void ImGUIMainWindow::Impl::drawDockSpace()
     {
         // DockBuilder 必须在节点提交(DockSpace)之前运行。
         buildDefaultDockLayout(dockId, avail);
-        centreDockApplied = hasCentre;
+        pendingCentreWindows.clear();
     }
-    else if (hasCentre && !centreDockApplied)
+    else if (!pendingCentreWindows.empty())
     {
-        // 已有保存布局时，把 Centre 窗口补停靠到中心节点。
+        // 已有保存布局或运行中新增 centre：补停靠到中心节点形成 tab。
         ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockId);
         if (centralNode != nullptr)
         {
-            ImGui::DockBuilderDockWindow("Centre", centralNode->ID);
+            for (const std::string& name : pendingCentreWindows)
+            {
+                ImGui::DockBuilderDockWindow(name.c_str(), centralNode->ID);
+            }
             ImGui::DockBuilderFinish(dockId);
         }
-        centreDockApplied = true;
+        pendingCentreWindows.clear();
     }
     const ImGuiDockNodeFlags dockFlags = hasCentre
         ? ImGuiDockNodeFlags_None
@@ -874,9 +886,10 @@ bool ImGUIMainWindow::initialize()
     return m_impl->initialize();
 }
 
-void ImGUIMainWindow::setHasCentre(bool hasCentre)
+void ImGUIMainWindow::setCentreWindows(
+    const std::vector<std::string>& windowNames)
 {
-    m_impl->setHasCentre(hasCentre);
+    m_impl->setCentreWindows(windowNames);
 }
 
 bool ImGUIMainWindow::beginFrame()

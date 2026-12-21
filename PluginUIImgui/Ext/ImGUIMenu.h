@@ -18,6 +18,9 @@ public:
     static float menuBarHeight();
 
 private:
+    /**File -> New 菜单项响应函数。*/
+    void onNew();
+
     static float s_menuBarHeight;
     bool m_showTree = true;
     bool m_showProperty = true;

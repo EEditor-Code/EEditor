@@ -87,10 +87,11 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
         return;
     }
 
-    if (m_mainWindow != nullptr && m_centre == nullptr)
+    if (m_mainWindow != nullptr)
     {
-        m_centre = new EUICentreImgui();
-        m_mainWindow->addChild(m_centre);
+        // 每次新建文档都创建一个新的中央区域对象并挂到主窗口下。
+        EUICentreImguiPtr centre(new EUICentreImgui());
+        m_mainWindow->addChild(centre);
         ELOG_INFO("EPluginUIImgui::onNewDocument add EUICentreImgui");
     }
 

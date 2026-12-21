@@ -2,6 +2,8 @@
 #define H_PLUGIN_UI_IMGUI_MAIN_WINDOW
 
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace PluginUIImgui
 {
@@ -19,8 +21,8 @@ public:
     /**创建窗口和图形资源。*/
     bool initialize();
 
-    /**设置是否存在中央区域对象(决定中心区域是否停靠 Centre 控件)。*/
-    void setHasCentre(bool hasCentre);
+    /**设置中央区域窗口列表(每个 centre 作为一个 tab 停靠到中心节点)。*/
+    void setCentreWindows(const std::vector<std::string>& windowNames);
 
     /**处理消息并开始一帧。*/
     bool beginFrame();
