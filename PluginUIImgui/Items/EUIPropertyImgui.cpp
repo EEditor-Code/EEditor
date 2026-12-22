@@ -17,11 +17,25 @@ void EUIPropertyImgui::tick()
     {
         return;
     }
+    if (!m_visible)
+    {
+        return;
+    }
     m_panel.draw();
 }
 
 void EUIPropertyImgui::tickEnd()
 {
+}
+
+void EUIPropertyImgui::setVisible(bool visible)
+{
+    m_visible = visible;
+}
+
+bool EUIPropertyImgui::isVisible() const
+{
+    return m_visible;
 }
 
 void EUIPropertyImgui::setModel(const EModelPtr& model)

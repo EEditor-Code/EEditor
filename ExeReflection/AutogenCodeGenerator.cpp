@@ -845,6 +845,7 @@ struct _AutogenAccessor {
 
     const char* strData0_tag = R"(
 struct _Tag_#EItemName#_#MemberVarName# { using type = #MemberVarRealType# #EItemName#::*; };
+#MemberVarRealType# #EItemName#::* _autogenGetMember(_Tag_#EItemName#_#MemberVarName#);
 template struct _AutogenAccessor<_Tag_#EItemName#_#MemberVarName#, &#EItemName#::#MemberVarName#>;
 )";
 

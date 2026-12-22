@@ -19,8 +19,14 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    /**设置面板是否可见(不可见时不提交 ImGui 窗口，对应 tab 消失)。*/
+    void setVisible(bool visible);
+    /**获取面板是否可见。*/
+    bool isVisible() const;
+
 private:
     PluginUIImgui::ImGUILogPanel m_panel;
+    bool m_visible = true;
 };
 
 #endif // H_EUILogImgui

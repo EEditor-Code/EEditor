@@ -11,7 +11,10 @@ option(EE_BUILD_TESTS "Build unit tests" ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 # 依赖库路径按平台拆分：cmake/EEDependencies<Platform>.cmake
-if(WIN32)
+# EMSCRIPTEN 由 Emscripten 工具链自动设置（见 cmake/EEToolchainEmscripten.cmake）
+if(EMSCRIPTEN)
+    include(EEDependenciesEmscripten)
+elseif(WIN32)
     include(EEDependenciesWindows)
 elseif(UNIX)
     include(EEDependenciesLinux)
@@ -21,6 +24,24 @@ endif()
 
 include(EEAddReflection)
 include(EEAddResource)
+
+# Dear ImGui docking 源码编译
+# Windows  : win32 + vulkan 后端；Emscripten : opengl3(WebGL2/GLES3) 后端
+if(WIN32 OR EMSCRIPTEN)
+    include(EEImGui)
+    ee_add_imgui_target(imgui_docking)
+endif()
+
+# WebAssembly(Emscripten) 构建：只构建 LibCommon + ImGui UI 库 + WebConfig + ExeWeb 浏览器程序
+if(EMSCRIPTEN)
+    set(EE_BUILD_SHARED OFF CACHE BOOL "Build LibCommon as a shared library" FORCE)
+    set(EE_BUILD_TESTS OFF CACHE BOOL "Build unit tests" FORCE)
+    add_subdirectory(LibCommon)
+    add_subdirectory(PluginUIImgui)
+    add_subdirectory(PluginWebConfig)
+    add_subdirectory(ExeWeb)
+    return()
+endif()
 
 add_subdirectory(LibCommon)
 add_subdirectory(ExeReflection)

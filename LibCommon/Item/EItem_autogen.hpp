@@ -25,12 +25,15 @@ struct _AutogenAccessor {
 };
 
 struct _Tag_EItem_m_id { using type = int EItem::*; };
+int EItem::* _autogenGetMember(_Tag_EItem_m_id);
 template struct _AutogenAccessor<_Tag_EItem_m_id, &EItem::m_id>;
 
 struct _Tag_EItem_m_name { using type = EString EItem::*; };
+EString EItem::* _autogenGetMember(_Tag_EItem_m_name);
 template struct _AutogenAccessor<_Tag_EItem_m_name, &EItem::m_name>;
 
 struct _Tag_EItem_m_type { using type = EString EItem::*; };
+EString EItem::* _autogenGetMember(_Tag_EItem_m_type);
 template struct _AutogenAccessor<_Tag_EItem_m_type, &EItem::m_type>;
 
 /**class set property functions*/

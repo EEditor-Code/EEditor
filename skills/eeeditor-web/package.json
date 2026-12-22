@@ -1,0 +1,13 @@
+{
+  "name": "eeeditor-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EEditor Web live-editing skill CLI (schema/config + WASM ImGui editor + live preview + strip)",
+  "bin": {
+    "eeeditor-web": "bin/eeeditor-web.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "LGPL-2.1-or-later"
+}

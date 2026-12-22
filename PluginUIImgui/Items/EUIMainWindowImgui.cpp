@@ -31,6 +31,17 @@ void EUIMainWindowImgui::tickBegin()
         }
     }
 
+    // 移除已点击关闭按钮的 centre 子项(在子项绘制遍历前处理，避免遍历中改子树)。
+    for (size_t i = getChildCount(); i > 0; --i)
+    {
+        EItemPtr child = getChild(static_cast<int>(i - 1));
+        EUICentreImgui* centre = dynamic_cast<EUICentreImgui*>(child.get());
+        if (centre != nullptr && centre->isClosed())
+        {
+            removeChild(static_cast<int>(i - 1));
+        }
+    }
+
     // 收集所有 EUICentreImgui 子对象的窗口名，通知主窗口停靠到中心区域 tab。
     std::vector<std::string> centreWindows;
     for (size_t i = 0; i < getChildCount(); ++i)
@@ -59,6 +70,11 @@ void EUIMainWindowImgui::tickBegin()
 void EUIMainWindowImgui::tick()
 {
     // 不再绘制布局，布局已由 ImGUIMainWindow::beginFrame 创建。
+}
+
+void EUIMainWindowImgui::resetLayout()
+{
+    m_imguiWindow.resetLayout();
 }
 
 void EUIMainWindowImgui::tickEnd()

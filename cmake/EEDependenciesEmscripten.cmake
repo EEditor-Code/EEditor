@@ -1,0 +1,28 @@
+# EEditor-open Emscripten (WebAssembly) dependency paths
+#
+# 由 cmake/EEToolchainEmscripten.cmake 选定工具链后，CMake 自动定义 EMSCRIPTEN，
+# 顶层 CMakeLists.txt 据此进入 wasm 分支并包含本文件。
+#
+# 约定：每个第三方库固定为 DIR / INCLUDE / LIB / BIN 变量。
+# 路径可通过 DEPEND_DIR 缓存变量整体覆盖。
+
+set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
+    CACHE PATH "Path of Depend hub")
+
+set(DEPEND_BUILD_TYPE "wasm")
+
+# ---- imgui (docking, 源码编译) ----
+# 由 cmake/EEImGui.cmake 的 ee_resolve_imgui_source() 定位
+# （Depend/imgui/imgui-1.93.1-docking 或 -DIMGUI_SOURCE_DIR=...）
+
+# ---- nlohmann/json (header-only) ----
+set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
+set(NLOHMANN_JSON_INCLUDE_DIR "${NLOHMANN_JSON_DIR}")
+set(NLOHMANN_JSON_LIB_DIR     "${NLOHMANN_JSON_DIR}/lib")
+set(NLOHMANN_JSON_BIN_DIR     "${NLOHMANN_JSON_DIR}/bin")
+
+if(NOT EXISTS "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
+    message(FATAL_ERROR
+        "nlohmann/json not found: "
+        "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
+endif()

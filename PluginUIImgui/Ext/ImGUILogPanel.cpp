@@ -4,6 +4,7 @@
 #include "ImGUILogPanel.h"
 
 #include "ImGUIFonts.h"
+#include "ImGUIPanelWindow.h"
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
@@ -201,7 +202,9 @@ void ImGUILogPanel::saveToFile() const
 
 void ImGUILogPanel::draw()
 {
-    // 步骤 1：创建 Log 面板窗口，并增量同步 ELog 新日志到本地缓存。
+    // 步骤 1：创建 Log 面板窗口(窗口类去掉 tab 左侧菜单箭头)，
+    // 并增量同步 ELog 新日志到本地缓存。
+    setPanelWindowClass();
     ImGui::Begin("Log");
     const uint64_t previousGeneration = m_logGeneration;
     ELog::instance()->syncLogs(m_logGeneration, m_logCount, m_logs);

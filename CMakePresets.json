@@ -1,0 +1,43 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "wasm",
+      "displayName": "WebAssembly (Emscripten) - ExeWeb",
+      "description": "使用 cmake/EEToolchainEmscripten.cmake 自动定位 emsdk，构建浏览器版 ImGui 界面",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build_wasm",
+      "toolchainFile": "${sourceDir}/cmake/EEToolchainEmscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "vs2022",
+      "displayName": "Windows VS 2022 x64 (Desktop)",
+      "description": "桌面版：LibCommon + 插件 + ExeUI/ExeCli",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "wasm",
+      "configurePreset": "wasm"
+    },
+    {
+      "name": "vs2022",
+      "configurePreset": "vs2022",
+      "configuration": "Release"
+    }
+  ]
+}

@@ -144,13 +144,13 @@ void testDocuments()
     CHECK(second->getTreeModel() != nullptr);
     CHECK(manager->getCurrentDocument() == second);
 
-    manager->setCurrentDocument(first);
+    manager->switchDocument(first);
     CHECK(manager->getCurrentDocument() == first);
 
-    manager->setCurrentDocument(EDocumentPtr());
+    manager->switchDocument(EDocumentPtr());
     CHECK(manager->getCurrentDocument() == nullptr);
 
-    manager->setCurrentDocument(previous);
+    manager->switchDocument(previous);
 }
 
 class NewDocumentListener
@@ -197,7 +197,95 @@ void testNewDocumentDelegate()
     manager->newDocument();
     CHECK(listenerB.count == 2);
 
-    manager->setCurrentDocument(previous);
+    manager->switchDocument(previous);
+}
+
+void testSwitchDocumentDelegate()
+{
+    EManager* manager = EManager::instance();
+    EDocumentPtr previous = manager->getCurrentDocument();
+
+    EDocumentPtr first = manager->newDocument();
+    EDocumentPtr second = manager->newDocument();
+    manager->switchDocument(previous);
+
+    NewDocumentListener listenerA;
+    NewDocumentListener listenerB;
+    const int idA = manager->registDelegateSwitchDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerA));
+    const int idB = manager->registDelegateSwitchDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerB));
+
+    manager->switchDocument(first);
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 1);
+    CHECK(listenerB.lastDocument == first);
+
+    // 设置相同文档不触发切换事件。
+    manager->switchDocument(first);
+    CHECK(listenerA.count == 1);
+    CHECK(listenerB.count == 1);
+
+    manager->unregistDelegateSwitchDocument(idA);
+
+    manager->switchDocument(second);
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 2);
+    CHECK(listenerB.lastDocument == second);
+
+    manager->unregistDelegateSwitchDocument(idB);
+    manager->switchDocument(previous);
+    CHECK(listenerB.count == 2);
+
+    manager->switchDocument(previous);
+}
+
+void testCloseDocumentDelegate()
+{
+    EManager* manager = EManager::instance();
+    EDocumentPtr previous = manager->getCurrentDocument();
+
+    EDocumentPtr first = manager->newDocument();
+    manager->switchDocument(previous);
+
+    NewDocumentListener listenerA;
+    NewDocumentListener listenerB;
+    const int idA = manager->registDelegateCloseDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerA));
+    const int idB = manager->registDelegateCloseDocument(
+        EBind<&NewDocumentListener::onNewDocument>(&listenerB));
+
+    manager->closeDocument(first);
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 1);
+    CHECK(listenerB.lastDocument == first);
+
+    manager->unregistDelegateCloseDocument(idA);
+
+    EDocumentPtr second = manager->newDocument();
+    CHECK(manager->getCurrentDocument() == second);
+    manager->closeDocument(second);
+    // 关闭当前文档后当前文档被清空。
+    CHECK(manager->getCurrentDocument() == nullptr);
+    CHECK(listenerA.count == 1);
+    CHECK(listenerA.lastDocument == first);
+    CHECK(listenerB.count == 2);
+    CHECK(listenerB.lastDocument == second);
+
+    // 空文档不触发关闭事件。
+    manager->closeDocument(EDocumentPtr());
+    CHECK(listenerB.count == 2);
+
+    manager->unregistDelegateCloseDocument(idB);
+
+    EDocumentPtr third = manager->newDocument();
+    manager->closeDocument(third);
+    CHECK(listenerB.count == 2);
+
+    manager->switchDocument(previous);
 }
 
 void testIsTypeOf()
@@ -226,5 +314,7 @@ void testEManager()
     testNewItemByName();
     testDocuments();
     testNewDocumentDelegate();
+    testSwitchDocumentDelegate();
+    testCloseDocumentDelegate();
     testIsTypeOf();
 }

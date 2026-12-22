@@ -119,9 +119,51 @@ EDocumentPtr EManager::getCurrentDocument() const
     return m_currentDocument;
 }
 
-void EManager::setCurrentDocument(const EDocumentPtr& document)
+void EManager::switchDocument(const EDocumentPtr& document)
 {
+    if (m_currentDocument == document)
+    {
+        return;
+    }
+
     m_currentDocument = document;
+
+    for (const EDelegateSwitchDocument& switchDocumentDelegate
+         : m_switchDocumentDelegates)
+    {
+        if (switchDocumentDelegate.has_target())
+        {
+            switchDocumentDelegate(document);
+        }
+    }
+}
+
+void EManager::closeDocument(const EDocumentPtr& document)
+{
+    if (document == nullptr)
+    {
+        return;
+    }
+
+    // 关闭的是当前文档(如最后一个 tab)时清空当前文档，
+    // 使关闭代理响应中 getCurrentDocument() 返回空。
+    if (m_currentDocument == document)
+    {
+        m_currentDocument = nullptr;
+    }
+
+    m_documents.erase(
+        std::remove(m_documents.begin(), m_documents.end(), document),
+        m_documents.end());
+
+    for (const EDelegateCloseDocument& closeDocumentDelegate
+         : m_closeDocumentDelegates)
+    {
+        if (closeDocumentDelegate.has_target())
+        {
+            closeDocumentDelegate(document);
+        }
+    }
 }
 
 int EManager::registDelegateNewDocument(const EDelegateNewDocument& delegate)
@@ -140,6 +182,44 @@ void EManager::unregistDelegateNewDocument(int id)
                            return delegate.getId() == id;
                        }),
         m_newDocumentDelegates.end());
+}
+
+int EManager::registDelegateSwitchDocument(
+    const EDelegateSwitchDocument& delegate)
+{
+    m_switchDocumentDelegates.push_back(delegate);
+    return delegate.getId();
+}
+
+void EManager::unregistDelegateSwitchDocument(int id)
+{
+    m_switchDocumentDelegates.erase(
+        std::remove_if(m_switchDocumentDelegates.begin(),
+                       m_switchDocumentDelegates.end(),
+                       [id](const EDelegateSwitchDocument& delegate)
+                       {
+                           return delegate.getId() == id;
+                       }),
+        m_switchDocumentDelegates.end());
+}
+
+int EManager::registDelegateCloseDocument(
+    const EDelegateCloseDocument& delegate)
+{
+    m_closeDocumentDelegates.push_back(delegate);
+    return delegate.getId();
+}
+
+void EManager::unregistDelegateCloseDocument(int id)
+{
+    m_closeDocumentDelegates.erase(
+        std::remove_if(m_closeDocumentDelegates.begin(),
+                       m_closeDocumentDelegates.end(),
+                       [id](const EDelegateCloseDocument& delegate)
+                       {
+                           return delegate.getId() == id;
+                       }),
+        m_closeDocumentDelegates.end());
 }
 
 EItemPtr EManager::newItem(const EString& itemTypeName)

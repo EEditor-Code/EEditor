@@ -19,6 +19,9 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    /**请求重置为默认停靠布局(下一帧生效)。*/
+    void resetLayout();
+
 private:
     PluginUIImgui::ImGUIMainWindow m_imguiWindow;
     bool m_imguiInitialized = false;

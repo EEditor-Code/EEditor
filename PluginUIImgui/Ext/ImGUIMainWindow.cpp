@@ -106,10 +106,13 @@ struct ImGUIMainWindow::Impl
     int pendingHeight = 0;
 
     bool hasCentre = false;
+    bool resetLayoutPending = false;
     std::vector<std::string> centreWindowNames;
     std::vector<std::string> pendingCentreWindows;
+    std::vector<std::string> currentCentreWindows;
 
     void setCentreWindows(const std::vector<std::string>& windowNames);
+    void resetLayout();
     bool initialize();
     bool setupVulkan();
     bool setupVulkanWindow();
@@ -623,7 +626,7 @@ void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     ImGui::DockBuilderDockWindow("Property", right);
     ImGui::DockBuilderDockWindow("Log", bottom);
     // 每个 centre 窗口都停靠到同一中心节点，形成可切换的文档 tab。
-    for (const std::string& name : pendingCentreWindows)
+    for (const std::string& name : currentCentreWindows)
     {
         ImGui::DockBuilderDockWindow(name.c_str(), center);
     }
@@ -634,6 +637,7 @@ void ImGUIMainWindow::Impl::setCentreWindows(
     const std::vector<std::string>& windowNames)
 {
     hasCentre = !windowNames.empty();
+    currentCentreWindows = windowNames;
     for (const std::string& name : windowNames)
     {
         if (std::find(centreWindowNames.begin(), centreWindowNames.end(), name)
@@ -643,6 +647,11 @@ void ImGUIMainWindow::Impl::setCentreWindows(
             pendingCentreWindows.push_back(name);
         }
     }
+}
+
+void ImGUIMainWindow::Impl::resetLayout()
+{
+    resetLayoutPending = true;
 }
 
 void ImGUIMainWindow::Impl::drawDockSpace()
@@ -689,6 +698,16 @@ void ImGUIMainWindow::Impl::drawDockSpace()
     // 步骤 4：首次运行时构建默认三面板停靠布局，并提交 DockSpace。
     const ImGuiID dockId = ImGui::GetID("EEditorDockSpace");
     const ImVec2 avail = ImGui::GetContentRegionAvail();
+    if (resetLayoutPending)
+    {
+        resetLayoutPending = false;
+        if (avail.x > 1.0f && avail.y > 1.0f)
+        {
+            // 重置布局：按当前窗口重建默认停靠布局(须在 DockSpace 提交前运行)。
+            buildDefaultDockLayout(dockId, avail);
+            pendingCentreWindows.clear();
+        }
+    }
     const bool hasSavedLayout = ImGui::DockBuilderGetNode(dockId) != nullptr;
     if (!hasSavedLayout && avail.x > 1.0f && avail.y > 1.0f)
     {
@@ -890,6 +909,11 @@ void ImGUIMainWindow::setCentreWindows(
     const std::vector<std::string>& windowNames)
 {
     m_impl->setCentreWindows(windowNames);
+}
+
+void ImGUIMainWindow::resetLayout()
+{
+    m_impl->resetLayout();
 }
 
 bool ImGUIMainWindow::beginFrame()

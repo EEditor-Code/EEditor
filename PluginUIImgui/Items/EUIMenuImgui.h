@@ -19,6 +19,16 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    /**设置 Windows 菜单面板显隐勾选变化回调。*/
+    void setOnVisibilityChanged(const EDelegate<void()>& delegate);
+    /**设置 Windows 菜单 Reset Layout 回调。*/
+    void setOnResetLayout(const EDelegate<void()>& delegate);
+
+    /**获取 Windows 菜单中各面板的勾选状态。*/
+    bool isShowTree() const;
+    bool isShowProperty() const;
+    bool isShowLog() const;
+
 private:
     PluginUIImgui::ImGUIMenu m_imGuiMenu;
 };

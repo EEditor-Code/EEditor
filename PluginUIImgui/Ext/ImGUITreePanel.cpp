@@ -4,6 +4,7 @@
 #include "ImGUITreePanel.h"
 
 #include "ImGUIFonts.h"
+#include "ImGUIPanelWindow.h"
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
@@ -974,7 +975,9 @@ void ImGUITreePanel::draw()
         cancelRename();
     }
 
-    // 步骤 1：创建 Tree 面板窗口(标题与 Windows 菜单名称保持一致)。
+    // 步骤 1：创建 Tree 面板窗口(标题与 Windows 菜单名称保持一致)；
+    // 窗口类去掉 tab 左侧菜单箭头。
+    setPanelWindowClass();
     ImGui::Begin("Tree");
 
     // 步骤 2：绘制顶部对象操作按钮；点击 Add 在其下方弹出可添加类型菜单，

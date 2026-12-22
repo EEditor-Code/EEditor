@@ -24,6 +24,9 @@ public:
     /**设置中央区域窗口列表(每个 centre 作为一个 tab 停靠到中心节点)。*/
     void setCentreWindows(const std::vector<std::string>& windowNames);
 
+    /**请求重置为默认停靠布局(下一帧生效)。*/
+    void resetLayout();
+
     /**处理消息并开始一帧。*/
     bool beginFrame();
 

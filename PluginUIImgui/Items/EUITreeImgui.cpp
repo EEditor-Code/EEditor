@@ -17,11 +17,25 @@ void EUITreeImgui::tick()
     {
         return;
     }
+    if (!m_visible)
+    {
+        return;
+    }
     m_panel.draw();
 }
 
 void EUITreeImgui::tickEnd()
 {
+}
+
+void EUITreeImgui::setVisible(bool visible)
+{
+    m_visible = visible;
+}
+
+bool EUITreeImgui::isVisible() const
+{
+    return m_visible;
 }
 
 void EUITreeImgui::setModel(const EModelPtr& model)

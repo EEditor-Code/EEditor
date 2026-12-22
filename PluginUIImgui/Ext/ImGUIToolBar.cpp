@@ -1,8 +1,10 @@
 #include "ImGUIToolBar.h"
 
+#include <Document/EManager.h>
 #include <ECommonDefines.h>
 
 #include "imgui.h"
+#include "ImGUIActionHooks.h"
 #include "ImGUIMenu.h"
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
@@ -75,7 +77,13 @@ void ImGUIToolBar::draw()
     if (UI::iconButton("##toolbarNew", UiIcon::New, "New",
                        false, true, iconFontSize))
     {
-        ELOG_INFO("ImGUIToolBar: New");
+        EManager* manager = EManager::instance();
+        if (manager != nullptr)
+        {
+            EDocumentPtr document = manager->newDocument();
+            ELOG_INFO("ImGUIToolBar: New document created (%p)",
+                      static_cast<void*>(document.get()));
+        }
     }
     ImGui::SameLine();
     if (UI::iconButton("##toolbarOpen", UiIcon::Open, "Open",
@@ -112,6 +120,60 @@ void ImGUIToolBar::draw()
     {
         s_activeTool = 2;
         ELOG_INFO("ImGUIToolBar: Rotate");
+    }
+
+    // 步骤 5.5：Web 编辑动作（仅在 ExeWeb 注册钩子后显示）。
+    const WebEditingHooks& hooks = webEditingHooks();
+    if (hooks.valid())
+    {
+        UI::verticalSeparator(separatorHeight);
+        const bool picking = hooks.isPicking && hooks.isPicking();
+        if (picking)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button,
+                                  ImVec4(0.22f, 0.58f, 1.0f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
+                                  ImVec4(0.30f, 0.64f, 1.0f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive,
+                                  ImVec4(0.22f, 0.58f, 1.0f, 1.0f));
+        }
+        if (ImGui::Button(picking ? "Stop Pick" : "Pick"))
+        {
+            if (hooks.togglePick)
+            {
+                hooks.togglePick();
+            }
+        }
+        if (picking)
+        {
+            ImGui::PopStyleColor(3);
+        }
+        ImGui::SetItemTooltip(
+            "Pick an element in the preview to locate its parameter");
+        ImGui::SameLine();
+        if (ImGui::Button("Apply"))
+        {
+            if (hooks.apply)
+            {
+                hooks.apply();
+            }
+        }
+        ImGui::SetItemTooltip("Write config, tokens.css and content/home.json");
+        ImGui::SameLine();
+        if (ImGui::Button("Reload"))
+        {
+            if (hooks.reload)
+            {
+                hooks.reload();
+            }
+        }
+        ImGui::SetItemTooltip("Reload schema/config from the daemon");
+        if (hooks.statusText)
+        {
+            ImGui::SameLine();
+            const std::string status = hooks.statusText();
+            ImGui::TextDisabled("%s", status.c_str());
+        }
     }
 
     // 步骤 6：结束工具栏窗口并恢复样式。

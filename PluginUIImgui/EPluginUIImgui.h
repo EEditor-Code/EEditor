@@ -7,7 +7,9 @@
 #include <Timer/ETimer.h>
 
 #include "DefinePluginUIImgui.h"
+#include "Items/EUILogImgui.h"
 #include "Items/EUIMainWindowImgui.h"
+#include "Items/EUIMenuImgui.h"
 #include "Items/EUIPropertyImgui.h"
 #include "Items/EUITreeImgui.h"
 #include "Items/EUIVisitorTick.h"
@@ -30,13 +32,21 @@ public:
 private:
     void onTimerTimeout();
     void onNewDocument(const EDocumentPtr& document);
+    void onSwitchDocument(const EDocumentPtr& document);
+    void onCloseDocument(const EDocumentPtr& document);
+    void onMenuVisibilityChanged();
+    void onMenuResetLayout();
 
     EUIMainWindowImguiPtr m_mainWindow;
     EUITreeImguiPtr m_tree;
     EUIPropertyImguiPtr m_property;
+    EUILogImguiPtr m_log;
+    EUIMenuImguiPtr m_menu;
     EUIVisitorTickPtr m_visitorTick;
     ETimer m_timer;
     int m_newDocumentRegId = -1;
+    int m_switchDocumentRegId = -1;
+    int m_closeDocumentRegId = -1;
 };
 
 /**Interface of PluginUIImgui*/

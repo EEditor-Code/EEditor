@@ -4,6 +4,7 @@
 #ifndef H_EUICentreImgui
 #define H_EUICentreImgui
 
+#include <Document/EDocument.h>
 #include <UI/EUICentre.h>
 
 #include "../Ext/ImGUICentrePanel.h"
@@ -26,9 +27,19 @@ public:
     /**获取该中心控件对应的 ImGui 窗口标题(显示名###唯一ID)。*/
     const EString& getWindowTitle() const;
 
+    /**设置该中心控件对应的文档。*/
+    void setDocument(const EDocumentPtr& document);
+
+    /**获取该中心控件对应的文档。*/
+    const EDocumentPtr& getDocument() const;
+
+    /**对应 tab 是否已被用户点击关闭按钮关闭。*/
+    bool isClosed() const;
+
 private:
     PluginUIImgui::ImGUICentrePanel m_panel;
     EString m_windowTitle;
+    EDocumentPtr m_document;
 };
 
 #endif // H_EUICentreImgui

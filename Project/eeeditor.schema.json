@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "project": "Nova Landing Page",
+  "entry": "index.html",
+  "description": "Editable parameters for the AI-generated single-page frontend in Project/.",
+  "params": [
+    {
+      "id": "color.primary",
+      "label": "Primary Color",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-primary"
+      },
+      "default": "#3B82F6",
+      "description": "Brand primary color used for CTA buttons, links and glow accents."
+    },
+    {
+      "id": "color.accent",
+      "label": "Accent Color",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-accent"
+      },
+      "default": "#22D3EE",
+      "description": "Secondary accent color used for badges, icons and gradients."
+    },
+    {
+      "id": "color.background",
+      "label": "Page Background",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-bg"
+      },
+      "default": "#0B1120",
+      "description": "Page background color."
+    },
+    {
+      "id": "color.surface",
+      "label": "Card Surface",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-surface"
+      },
+      "default": "#111827",
+      "description": "Surface color for navigation bar, cards and panels."
+    },
+    {
+      "id": "color.text",
+      "label": "Text Color",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-text"
+      },
+      "default": "#E5E7EB",
+      "description": "Primary text color."
+    },
+    {
+      "id": "color.muted",
+      "label": "Muted Text",
+      "group": "Colors",
+      "type": "color",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--color-muted"
+      },
+      "default": "#94A3B8",
+      "description": "Secondary / muted text color."
+    },
+    {
+      "id": "size.heroTitle",
+      "label": "Hero Title Size",
+      "group": "Typography",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--font-hero-size"
+      },
+      "unit": "px",
+      "min": 32,
+      "max": 96,
+      "default": 60,
+      "description": "Font size of the hero headline."
+    },
+    {
+      "id": "size.sectionTitle",
+      "label": "Section Title Size",
+      "group": "Typography",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--font-section-size"
+      },
+      "unit": "px",
+      "min": 20,
+      "max": 48,
+      "default": 34,
+      "description": "Font size of section headings."
+    },
+    {
+      "id": "radius.card",
+      "label": "Card Radius",
+      "group": "Shape & Layout",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--radius-card"
+      },
+      "unit": "px",
+      "min": 0,
+      "max": 48,
+      "default": 18,
+      "description": "Corner radius of feature cards."
+    },
+    {
+      "id": "radius.pill",
+      "label": "Pill Radius",
+      "group": "Shape & Layout",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--radius-pill"
+      },
+      "unit": "px",
+      "min": 0,
+      "max": 999,
+      "default": 999,
+      "description": "Corner radius of buttons and badges."
+    },
+    {
+      "id": "space.cardPadding",
+      "label": "Card Padding",
+      "group": "Shape & Layout",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--space-card-padding"
+      },
+      "unit": "px",
+      "min": 12,
+      "max": 64,
+      "default": 28,
+      "description": "Inner padding of feature cards."
+    },
+    {
+      "id": "layout.container",
+      "label": "Container Width",
+      "group": "Shape & Layout",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--container-width"
+      },
+      "unit": "px",
+      "min": 800,
+      "max": 1440,
+      "default": 1120,
+      "description": "Max width of the centered page container."
+    },
+    {
+      "id": "layout.sectionGap",
+      "label": "Section Gap",
+      "group": "Shape & Layout",
+      "type": "length",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--section-gap"
+      },
+      "unit": "px",
+      "min": 24,
+      "max": 160,
+      "default": 88,
+      "description": "Vertical rhythm between page sections."
+    },
+    {
+      "id": "features.columns",
+      "label": "Feature Columns",
+      "group": "Shape & Layout",
+      "type": "int",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--feature-columns"
+      },
+      "min": 1,
+      "max": 6,
+      "default": 3,
+      "description": "Number of columns in the features grid."
+    },
+    {
+      "id": "hero.align",
+      "label": "Hero Alignment",
+      "group": "Shape & Layout",
+      "type": "enum",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--hero-align"
+      },
+      "options": [
+        {
+          "label": "Left",
+          "value": "left"
+        },
+        {
+          "label": "Center",
+          "value": "center"
+        },
+        {
+          "label": "Right",
+          "value": "right"
+        }
+      ],
+      "default": "center",
+      "description": "Text alignment of the hero content."
+    },
+    {
+      "id": "hero.showStats",
+      "label": "Show Hero Stats",
+      "group": "Shape & Layout",
+      "type": "bool",
+      "binding": {
+        "kind": "token",
+        "cssVar": "--hero-stats-display"
+      },
+      "trueValue": "inline-flex",
+      "falseValue": "none",
+      "default": true,
+      "description": "Toggle visibility of the hero statistics row."
+    },
+    {
+      "id": "hero.badge",
+      "label": "Hero Badge",
+      "group": "Content · Hero",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "hero.badge",
+        "dataEeId": "hero-badge"
+      },
+      "default": "New · EEditor Web 2.0",
+      "description": "Small announcement pill above the hero headline."
+    },
+    {
+      "id": "hero.title",
+      "label": "Hero Title",
+      "group": "Content · Hero",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "hero.title",
+        "dataEeId": "hero-title"
+      },
+      "default": "Build professional software, faster than ever.",
+      "description": "Main headline displayed in the hero section."
+    },
+    {
+      "id": "hero.subtitle",
+      "label": "Hero Subtitle",
+      "group": "Content · Hero",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "hero.subtitle",
+        "dataEeId": "hero-subtitle"
+      },
+      "default": "A reflection-driven C++ platform that turns object models into trees, inspectors, metadata and WebAssembly UI — all from one source of truth.",
+      "description": "Supporting paragraph under the hero title."
+    },
+    {
+      "id": "hero.cta",
+      "label": "Primary Button Label",
+      "group": "Content · Hero",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "hero.cta",
+        "dataEeId": "hero-cta"
+      },
+      "default": "Get Started",
+      "description": "Label of the primary call-to-action button."
+    },
+    {
+      "id": "hero.ctaSecondary",
+      "label": "Secondary Button Label",
+      "group": "Content · Hero",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "hero.ctaSecondary",
+        "dataEeId": "hero-cta-secondary"
+      },
+      "default": "Read the Docs",
+      "description": "Label of the secondary call-to-action button."
+    },
+    {
+      "id": "features.title",
+      "label": "Features Heading",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "features.title",
+        "dataEeId": "features-title"
+      },
+      "default": "Why teams choose Nova",
+      "description": "Heading of the features section."
+    },
+    {
+      "id": "features.subtitle",
+      "label": "Features Subtitle",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "features.subtitle",
+        "dataEeId": "features-subtitle"
+      },
+      "default": "Three pillars that make professional software easy to grow.",
+      "description": "Intro text under the features heading."
+    },
+    {
+      "id": "feature1.title",
+      "label": "Feature 1 Title",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature1.title",
+        "dataEeId": "feature-1-title"
+      },
+      "default": "Reflection-Driven",
+      "description": "Title of the first feature card."
+    },
+    {
+      "id": "feature1.desc",
+      "label": "Feature 1 Description",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature1.desc",
+        "dataEeId": "feature-1-desc"
+      },
+      "default": "Define properties once and let trees, inspectors, serialization and undo read the same metadata.",
+      "description": "Description of the first feature card."
+    },
+    {
+      "id": "feature2.title",
+      "label": "Feature 2 Title",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature2.title",
+        "dataEeId": "feature-2-title"
+      },
+      "default": "WebAssembly Native",
+      "description": "Title of the second feature card."
+    },
+    {
+      "id": "feature2.desc",
+      "label": "Feature 2 Description",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature2.desc",
+        "dataEeId": "feature-2-desc"
+      },
+      "default": "Compile the same C++ editor core to WebAssembly and dock it into any browser tab.",
+      "description": "Description of the second feature card."
+    },
+    {
+      "id": "feature3.title",
+      "label": "Feature 3 Title",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature3.title",
+        "dataEeId": "feature-3-title"
+      },
+      "default": "Live Code Editing",
+      "description": "Title of the third feature card."
+    },
+    {
+      "id": "feature3.desc",
+      "label": "Feature 3 Description",
+      "group": "Content · Features",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "feature3.desc",
+        "dataEeId": "feature-3-desc"
+      },
+      "default": "Tune tokens and content visually, preview instantly, and write clean changes back to source.",
+      "description": "Description of the third feature card."
+    },
+    {
+      "id": "footer.tagline",
+      "label": "Footer Tagline",
+      "group": "Content · Footer",
+      "type": "text",
+      "binding": {
+        "kind": "content",
+        "contentKey": "footer.tagline",
+        "dataEeId": "footer-tagline"
+      },
+      "default": "© 2026 Nova Labs · Built with EEditor-open Web (Dear ImGui + WebAssembly).",
+      "description": "Small line of text in the footer."
+    }
+  ]
+}

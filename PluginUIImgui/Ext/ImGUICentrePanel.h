@@ -16,8 +16,17 @@ public:
     /**以指定窗口标题绘制中央区域窗口(标题含 ### 唯一 ID 以支持多 tab)。*/
     void draw(const char* windowTitle);
 
+    /**本帧是否刚从非激活变为激活(成为当前选中 tab)。*/
+    bool isActivated() const;
+
+    /**窗口是否仍处于打开状态(点击 tab 关闭按钮后为 false)。*/
+    bool isOpen() const;
+
 private:
     bool m_focusPending = true;
+    bool m_open = true;
+    bool m_wasActive = false;
+    bool m_activated = false;
 };
 
 } // namespace PluginUIImgui

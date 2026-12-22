@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova — Build professional software, faster</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-mark">N</span>
+        <span class="brand-name">Nova</span>
+      </a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#docs">Docs</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#start">Start free</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <span class="badge" data-ee-id="hero-badge" data-ee-key="hero.badge">New · EEditor Web 2.0</span>
+        <h1 class="hero-title" data-ee-id="hero-title" data-ee-key="hero.title">Build professional software, faster than ever.</h1>
+        <p class="hero-subtitle" data-ee-id="hero-subtitle" data-ee-key="hero.subtitle">A reflection-driven C++ platform that turns object models into trees, inspectors, metadata and WebAssembly UI — all from one source of truth.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#start" data-ee-id="hero-cta" data-ee-key="hero.cta">Get Started</a>
+          <a class="btn btn-ghost" href="#features" data-ee-id="hero-cta-secondary" data-ee-key="hero.ctaSecondary">Read the Docs</a>
+        </div>
+        <div class="hero-stats" data-ee-id="hero-stats">
+          <div class="stat"><strong>10x</strong><span>Faster iteration</span></div>
+          <div class="stat"><strong>1</strong><span>Source of truth</span></div>
+          <div class="stat"><strong>WASM</strong><span>Runs in the browser</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" data-ee-id="features-title" data-ee-key="features.title">Why teams choose Nova</h2>
+          <p class="section-subtitle" data-ee-id="features-subtitle" data-ee-key="features.subtitle">Three pillars that make professional software easy to grow.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card" data-ee-id="feature-card-1">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"></path>
+                <path d="M3 12.5 12 17l9-4.5"></path>
+                <path d="M3 17.5 12 22l9-4.5"></path>
+              </svg>
+            </div>
+            <h3 class="card-title" data-ee-id="feature-1-title" data-ee-key="feature1.title">Reflection-Driven</h3>
+            <p class="card-desc" data-ee-id="feature-1-desc" data-ee-key="feature1.desc">Define properties once and let trees, inspectors, serialization and undo read the same metadata.</p>
+          </article>
+
+          <article class="card" data-ee-id="feature-card-2">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+                <path d="M8 21h8"></path>
+                <path d="M12 18v3"></path>
+                <path d="m9 9-2 2 2 2"></path>
+                <path d="m15 9 2 2-2 2"></path>
+              </svg>
+            </div>
+            <h3 class="card-title" data-ee-id="feature-2-title" data-ee-key="feature2.title">WebAssembly Native</h3>
+            <p class="card-desc" data-ee-id="feature-2-desc" data-ee-key="feature2.desc">Compile the same C++ editor core to WebAssembly and dock it into any browser tab.</p>
+          </article>
+
+          <article class="card" data-ee-id="feature-card-3">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"></path>
+              </svg>
+            </div>
+            <h3 class="card-title" data-ee-id="feature-3-title" data-ee-key="feature3.title">Live Code Editing</h3>
+            <p class="card-desc" data-ee-id="feature-3-desc" data-ee-key="feature3.desc">Tune tokens and content visually, preview instantly, and write clean changes back to source.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" id="start">
+      <div class="container cta-inner">
+        <div>
+          <h2 class="cta-title">Ready to grow your next product?</h2>
+          <p class="cta-sub">Open the editor, tweak a token, and watch the page update live.</p>
+        </div>
+        <a class="btn btn-primary" href="#features">Open Editor</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span data-ee-id="footer-tagline" data-ee-key="footer.tagline">© 2026 Nova Labs · Built with EEditor-open Web (Dear ImGui + WebAssembly).</span>
+      <span class="footer-links">
+        <a href="#features">Features</a>
+        <a href="#start">Start</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+  <!-- dev-only preview bridge for the EEditor Web live editing / element picking demo -->
+  <script src="eeeditor-preview-bridge.js" defer></script>
+</body>
+</html>

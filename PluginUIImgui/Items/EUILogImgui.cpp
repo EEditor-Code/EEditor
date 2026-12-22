@@ -17,9 +17,23 @@ void EUILogImgui::tick()
     {
         return;
     }
+    if (!m_visible)
+    {
+        return;
+    }
     m_panel.draw();
 }
 
 void EUILogImgui::tickEnd()
 {
+}
+
+void EUILogImgui::setVisible(bool visible)
+{
+    m_visible = visible;
+}
+
+bool EUILogImgui::isVisible() const
+{
+    return m_visible;
 }

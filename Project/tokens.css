@@ -1,0 +1,19 @@
+/* Generated from eeeditor.config.json — do not edit by hand. */
+:root {
+  --color-primary: #3B82F6;
+  --color-accent: #318E9D;
+  --color-bg: #0B1120;
+  --color-surface: #111827;
+  --color-text: #35DC63;
+  --color-muted: #94A3B8;
+  --font-hero-size: 60px;
+  --font-section-size: 34px;
+  --radius-card: 43.1px;
+  --radius-pill: 999px;
+  --space-card-padding: 30.9px;
+  --container-width: 1120px;
+  --section-gap: 94.5px;
+  --feature-columns: 3;
+  --hero-align: center;
+  --hero-stats-display: inline-flex;
+}

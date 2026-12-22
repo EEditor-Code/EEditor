@@ -1,0 +1,16 @@
+{
+  "hero.badge": "The new world from EEditor",
+  "hero.title": " software, faster than ever.",
+  "hero.subtitle": "A reflection-driven C++ platform that turns object models into trees, inspectors, metadata and WebAssembly UI — all from one source of truth.",
+  "hero.cta": "Get Started",
+  "hero.ctaSecondary": "Read the Docs",
+  "features.title": "Why teams choose Nova",
+  "features.subtitle": "Three pillars that make professional software easy to grow.",
+  "feature1.title": "Reflection-Driven",
+  "feature1.desc": "Define properties once and let trees, inspectors, serialization and undo read the same metadata.",
+  "feature2.title": "WebAssembly Native",
+  "feature2.desc": "Compile the same C++ editor core to WebAssembly and dock it into any browser tab.",
+  "feature3.title": "Live Code Editing",
+  "feature3.desc": "Tune tokens and content visually, preview instantly, and write clean changes back to source.",
+  "footer.tagline": "© 2026 Nova Labs · Built with EEditor-open Web (Dear ImGui + WebAssembly)."
+}

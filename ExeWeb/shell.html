@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EEditor-open · WebAssembly (Dear ImGui + WebGL2)</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1a1a;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    /* 画布必须无边框/内边距，否则鼠标坐标会偏移 */
+    #canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      display: block;
+      background: #1a1a1a;
+      outline: none;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 40%, #24262b 0%, #1a1a1a 65%);
+      color: #e6e6e6;
+      user-select: none;
+    }
+    #loading .title {
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    #loading .subtitle {
+      font-size: 13px;
+      color: #9096a2;
+    }
+    #loading .spinner {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 4px solid #2d2d30;
+      border-top-color: #3794ff;
+      animation: spin 0.9s linear infinite;
+    }
+    #loading #status {
+      font-size: 12px;
+      color: #a6a6a6;
+      min-height: 16px;
+    }
+    #loading progress {
+      width: 240px;
+      height: 6px;
+      accent-color: #3794ff;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div class="title">EEditor-open</div>
+    <div class="subtitle">WebAssembly · Dear ImGui Docking + WebGL2 (Emscripten)</div>
+    <div id="status">Loading…</div>
+    <progress id="progress" max="100" value="0" hidden></progress>
+  </div>
+
+  <script>
+    var statusElement = document.getElementById('status');
+    var progressElement = document.getElementById('progress');
+    var loadingElement = document.getElementById('loading');
+
+    var Module = {
+      preRun: [],
+      postRun: [],
+      print: function(text) {
+        if (arguments.length > 1) {
+          text = Array.prototype.slice.call(arguments).join(' ');
+        }
+        console.log(text);
+      },
+      printErr: function(text) {
+        if (arguments.length > 1) {
+          text = Array.prototype.slice.call(arguments).join(' ');
+        }
+        console.error(text);
+      },
+      canvas: (function() {
+        var canvas = document.getElementById('canvas');
+        canvas.addEventListener('webglcontextlost', function(e) {
+          console.error('WebGL context lost. Reload the page.');
+          e.preventDefault();
+        }, false);
+        return canvas;
+      })(),
+      setStatus: function(text) {
+        if (!text) {
+          loadingElement.style.display = 'none';
+          return;
+        }
+        statusElement.textContent = text;
+      },
+      totalDependencies: 0,
+      monitorRunDependencies: function(left) {
+        this.totalDependencies = Math.max(this.totalDependencies, left);
+        if (left > 0) {
+          var done = this.totalDependencies - left;
+          Module.setStatus('Loading resources… (' + done + '/' + this.totalDependencies + ')');
+          progressElement.hidden = false;
+          progressElement.value = done * 100;
+          progressElement.max = this.totalDependencies * 100;
+        } else {
+          progressElement.hidden = true;
+          Module.setStatus('Initializing WebGL2…');
+        }
+      }
+    };
+
+    window.addEventListener('error', function(e) {
+      statusElement.textContent = 'Error: ' + (e.message || e.error);
+    });
+  </script>
+  {{{ SCRIPT }}}
+  <script src="web_bridge.js"></script>
+</body>
+</html>

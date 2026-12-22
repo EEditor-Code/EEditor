@@ -4,6 +4,7 @@
 #include "ImGUIPropertyPanel.h"
 
 #include "ImGUIFonts.h"
+#include "ImGUIPanelWindow.h"
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
@@ -634,7 +635,9 @@ void ImGUIPropertyPanel::draw()
         m_currentItem = selectedItem;
     }
 
-    // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)并绘制属性搜索框。
+    // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)并绘制属性搜索框；
+    // 窗口类去掉 tab 左侧菜单箭头。
+    setPanelWindowClass();
     ImGui::Begin("Property");
 
     UI::searchField("##PropertySearch", m_search,

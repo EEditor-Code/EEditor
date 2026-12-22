@@ -181,6 +181,58 @@ cmake --build build
 
 产物：`build/bin/LibCommon.dll`（或 `lib/libCommon.so` / `libCommon.dylib`）。
 
+WebAssembly（浏览器）：
+
+```bash
+# 方式一：CMakePresets（Windows / MinGW Makefiles）
+cmake --preset wasm
+cmake --build --preset wasm
+
+# 方式二：直接指定工具链
+# 工具链自动查找 emsdk：-DEMSDK_DIR=... > 环境变量 EMSDK > Depend/emsdk/emsdk-* > ../EEditor2/Depend/emsdk/emsdk-*
+cmake -S . -B build_wasm -G "MinGW Makefiles" \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/EEToolchainEmscripten.cmake \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build build_wasm --parallel
+
+# 启动本地静态服务器，浏览器打开 http://127.0.0.1:8000/
+python -m http.server 8000 --directory build_wasm/dist
+```
+
+CMake 通过 `EMSCRIPTEN` 条件自动切换：桌面（VS/Linux）构建原有目标；Emscripten 工具链下只构建 `LibCommon` + `PluginUIImgui`（静态版）+ `PluginWebConfig` + `ExeWeb`，
+产物为 `build_wasm/dist/index.html`、`index.js`、`index.wasm`（Dear ImGui Docking + WebGL2）。
+依赖：`Depend/imgui/imgui-1.93.1-docking`（可用 `-DIMGUI_SOURCE_DIR=...` 覆盖）；Windows 桌面构建不再链接预编译 ImGui 库，改为同源编译（Vulkan 自动探测 `Depend/vulkan/VulkanSDK-*` 或环境变量 `VULKAN_SDK`）。
+
+### Web 微调 Demo（Project/ 单页前端）
+
+- `Project/`：AI 生成的单页 Web 前端（Nova landing page），`eeeditor.schema.json` / `eeeditor.config.json` 描述可编辑参数，`eeeditor-preview-bridge.js` 负责预览与元素拾取
+- `WebDaemon/`：零依赖本地 Node daemon（仅监听 127.0.0.1、随机 token、REST + WebSocket Hub、写回 config/tokens.css/content）
+- `PluginWebConfig/`：在 EEditor Web（WASM）中把 schema/config 映射为 EItem 树与动态属性面板，属性修改实时推送预览，支持 Pick Element 联动选中与 Apply 写回
+
+```bash
+cmake --preset wasm
+cmake --build --preset wasm
+node WebDaemon/server.js --project ./Project --editor ./build_wasm/dist --port 4173
+# 浏览器打开 http://127.0.0.1:4173/（左 EEditor Web、右实时预览；也可分别打开 /editor/ 与 /preview/）
+```
+
+演示操作：在 Hierarchy 选择参数 → Inspector 修改（token 实时生效）→ Pick Element 后点击预览元素自动定位参数 → 修改文案 → Apply 写回 `eeeditor.config.json` / `tokens.css` / `content/home.json`。
+
+### Skill 封装（`skills/eeeditor-web/`）
+
+`skills/eeeditor-web/` 是面向 Agent 的自包含 Skill（`SKILL.md` + 零依赖 CLI + 预编译 EEditor Web WASM 资产），用于给任意 AI 生成的静态 HTML/CSS 单页添加可视化微调能力，并在发布前移除编辑功能：
+
+```bash
+# 将 skills/eeeditor-web 复制到 ~/.claude/skills/eeeditor-web（或项目 .claude/skills/）后，Agent 可自动调用
+node skills/eeeditor-web/bin/eeeditor-web.js doctor --project <项目>
+node skills/eeeditor-web/bin/eeeditor-web.js init   --project <项目>   # 生成 schema/config/tokens/content + 编辑锚点
+node skills/eeeditor-web/bin/eeeditor-web.js serve  --project <项目> --open
+node skills/eeeditor-web/bin/eeeditor-web.js strip --check --project <项目>   # 发布前检查（CI 门禁）
+node skills/eeeditor-web/bin/eeeditor-web.js strip --project <项目>           # 去除编辑功能
+```
+
+`strip` 会移除预览 bridge 脚本、`data-ee-id` 锚点、`eeeditor.schema.json` / `eeeditor.config.json` / `eeeditor-preview-bridge.js`，保留生产所需的 `tokens.css`、`content/home.json`、`content-loader.js` 与 `data-ee-key` 内容绑定；`strip --check` 返回 0 表示生产干净。
+
 ### 路线图
 
 - **里程碑 1（当前）**：LibCommon 最小可编译内核（EItem + 反射元数据 + 基础工具）。
@@ -378,6 +430,56 @@ cmake --build build
 ```
 
 Output: `build/bin/LibCommon.dll` (or `lib/libCommon.so` / `libCommon.dylib`).
+
+WebAssembly (browser):
+
+```bash
+# Option 1: CMakePresets (Windows / MinGW Makefiles)
+cmake --preset wasm
+cmake --build --preset wasm
+
+# Option 2: explicit toolchain
+# The toolchain locates emsdk automatically: -DEMSDK_DIR=... > EMSDK env > Depend/emsdk/emsdk-* > ../EEditor2/Depend/emsdk/emsdk-*
+cmake -S . -B build_wasm -G "MinGW Makefiles" \
+      -DCMAKE_TOOLCHAIN_FILE=cmake/EEToolchainEmscripten.cmake \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build build_wasm --parallel
+
+# Serve locally, then open http://127.0.0.1:8000/
+python -m http.server 8000 --directory build_wasm/dist
+```
+
+CMake switches automatically on `EMSCRIPTEN`: desktop (VS/Linux) keeps its original targets, while the Emscripten
+toolchain builds only `LibCommon` + `PluginUIImgui` (static) + `PluginWebConfig` + `ExeWeb` and emits `build_wasm/dist/index.html`,
+`index.js` and `index.wasm` (Dear ImGui Docking + WebGL2).
+Dependencies: `Depend/imgui/imgui-1.93.1-docking` (override with `-DIMGUI_SOURCE_DIR=...`); Windows desktop builds
+now compile Dear ImGui from source instead of linking a prebuilt lib (Vulkan is auto-detected from
+`Depend/vulkan/VulkanSDK-*` or the `VULKAN_SDK` environment variable).
+
+### Web live-editing demo (Project/ single-page frontend)
+
+- `Project/`: AI-generated single-page frontend (Nova landing page) with `eeeditor.schema.json` / `eeeditor.config.json` / `eeeditor-preview-bridge.js`
+- `WebDaemon/`: zero-dependency local Node daemon (127.0.0.1 only, session token, REST + WebSocket hub, writes back config/tokens.css/content)
+- `PluginWebConfig/`: maps schema/config to an EItem tree + dynamic property inspector inside EEditor Web (WASM); live preview, Pick Element, Apply
+
+```bash
+cmake --preset wasm
+cmake --build --preset wasm
+node WebDaemon/server.js --project ./Project --editor ./build_wasm/dist --port 4173
+# open http://127.0.0.1:4173/ (editor + live preview side by side; or /editor/ and /preview/ separately)
+```
+
+### Agent Skill (`skills/eeeditor-web/`)
+
+A self-contained Agent Skill (`SKILL.md` + zero-dependency CLI + bundled EEditor Web WASM assets) that adds visual editing to an AI-generated static HTML/CSS page and strips all editing features before publishing:
+
+```bash
+node skills/eeeditor-web/bin/eeeditor-web.js doctor --project <site>
+node skills/eeeditor-web/bin/eeeditor-web.js init   --project <site>
+node skills/eeeditor-web/bin/eeeditor-web.js serve  --project <site> --open
+node skills/eeeditor-web/bin/eeeditor-web.js strip --check --project <site>
+node skills/eeeditor-web/bin/eeeditor-web.js strip --project <site>
+```
 
 ### Roadmap
 

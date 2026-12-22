@@ -23,6 +23,16 @@ EPluginUIImgui::~EPluginUIImgui()
         manager->unregistDelegateNewDocument(m_newDocumentRegId);
         m_newDocumentRegId = -1;
     }
+    if (manager != nullptr && m_switchDocumentRegId >= 0)
+    {
+        manager->unregistDelegateSwitchDocument(m_switchDocumentRegId);
+        m_switchDocumentRegId = -1;
+    }
+    if (manager != nullptr && m_closeDocumentRegId >= 0)
+    {
+        manager->unregistDelegateCloseDocument(m_closeDocumentRegId);
+        m_closeDocumentRegId = -1;
+    }
 }
 
 EString EPluginUIImgui::getName()
@@ -56,11 +66,11 @@ void EPluginUIImgui::initThis()
     m_property = new EUIPropertyImgui();
     m_mainWindow->addChild(m_property);
 
-    EUILogImguiPtr log(new EUILogImgui());
-    m_mainWindow->addChild(log);
+    m_log = new EUILogImgui();
+    m_mainWindow->addChild(m_log);
 
-    EUIMenuImguiPtr menu(new EUIMenuImgui());
-    m_mainWindow->addChild(menu);
+    m_menu = new EUIMenuImgui();
+    m_mainWindow->addChild(m_menu);
 
     m_visitorTick = new EUIVisitorTick();
 
@@ -75,6 +85,19 @@ void EPluginUIImgui::initThis()
 
     m_newDocumentRegId = EManager::instance()->registDelegateNewDocument(
         EBind<&EPluginUIImgui::onNewDocument>(this));
+    m_switchDocumentRegId = EManager::instance()->registDelegateSwitchDocument(
+        EBind<&EPluginUIImgui::onSwitchDocument>(this));
+    m_closeDocumentRegId = EManager::instance()->registDelegateCloseDocument(
+        EBind<&EPluginUIImgui::onCloseDocument>(this));
+
+    // Windows 菜单勾选变化 → 控制面板显隐；Reset Layout → 重建默认停靠布局。
+    if (m_menu != nullptr)
+    {
+        m_menu->setOnVisibilityChanged(
+            EBind<&EPluginUIImgui::onMenuVisibilityChanged>(this));
+        m_menu->setOnResetLayout(
+            EBind<&EPluginUIImgui::onMenuResetLayout>(this));
+    }
 }
 
 void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
@@ -91,6 +114,7 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
     {
         // 每次新建文档都创建一个新的中央区域对象并挂到主窗口下。
         EUICentreImguiPtr centre(new EUICentreImgui());
+        centre->setDocument(document);
         m_mainWindow->addChild(centre);
         ELOG_INFO("EPluginUIImgui::onNewDocument add EUICentreImgui");
     }
@@ -102,6 +126,93 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
     if (m_property != nullptr)
     {
         m_property->setModel(document->getTreeModel());
+    }
+}
+
+void EPluginUIImgui::onSwitchDocument(const EDocumentPtr& document)
+{
+    ELOG_INFO("EPluginUIImgui::onSwitchDocument document=%p",
+              static_cast<void*>(document.get()));
+
+    if (document == nullptr)
+    {
+        return;
+    }
+
+    if (m_tree != nullptr)
+    {
+        m_tree->setModel(document->getTreeModel());
+    }
+    if (m_property != nullptr)
+    {
+        m_property->setModel(document->getTreeModel());
+    }
+}
+
+void EPluginUIImgui::onCloseDocument(const EDocumentPtr& document)
+{
+    ELOG_INFO("EPluginUIImgui::onCloseDocument document=%p",
+              static_cast<void*>(document.get()));
+
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return;
+    }
+
+    // 关闭后按 EManager 当前文档刷新树面板与属性面板；
+    // 没有剩余文档时直接传 nullptr 清空两个面板内容。
+    EDocumentPtr currentDocument = manager->getCurrentDocument();
+    if (currentDocument == nullptr)
+    {
+        if (m_tree != nullptr)
+        {
+            m_tree->setModel(nullptr);
+        }
+        if (m_property != nullptr)
+        {
+            m_property->setModel(nullptr);
+        }
+        return;
+    }
+
+    const EModelPtr currentModel = currentDocument->getTreeModel();
+    if (m_tree != nullptr)
+    {
+        m_tree->setModel(currentModel);
+    }
+    if (m_property != nullptr)
+    {
+        m_property->setModel(currentModel);
+    }
+}
+
+void EPluginUIImgui::onMenuVisibilityChanged()
+{
+    if (m_menu == nullptr)
+    {
+        return;
+    }
+
+    if (m_tree != nullptr)
+    {
+        m_tree->setVisible(m_menu->isShowTree());
+    }
+    if (m_property != nullptr)
+    {
+        m_property->setVisible(m_menu->isShowProperty());
+    }
+    if (m_log != nullptr)
+    {
+        m_log->setVisible(m_menu->isShowLog());
+    }
+}
+
+void EPluginUIImgui::onMenuResetLayout()
+{
+    if (m_mainWindow != nullptr)
+    {
+        m_mainWindow->resetLayout();
     }
 }
 
