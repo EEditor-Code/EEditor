@@ -12,8 +12,12 @@ set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
 set(DEPEND_BUILD_TYPE "wasm")
 
 # ---- imgui (docking, 源码编译) ----
-# 由 cmake/EEImGui.cmake 的 ee_resolve_imgui_source() 定位
-# （Depend/imgui/imgui-1.93.1-docking 或 -DIMGUI_SOURCE_DIR=...）
+# 顶层 CMakeLists.txt 的 EMSCRIPTEN 分支据此编译 imgui_docking 静态库
+# （INCLUDE_DIR 即源码根目录；lib/bin 不在源码目录取用，产物由 build 生成）。
+set(IMGUI_DIR         "${DEPEND_DIR}/imgui/imgui-1.93.1-docking")
+set(IMGUI_INCLUDE_DIR "${IMGUI_DIR}")
+set(IMGUI_LIB_DIR     "${IMGUI_DIR}/lib")
+set(IMGUI_BIN_DIR     "${IMGUI_DIR}/bin")
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
@@ -25,4 +29,8 @@ if(NOT EXISTS "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
     message(FATAL_ERROR
         "nlohmann/json not found: "
         "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
+endif()
+
+if(NOT EXISTS "${IMGUI_INCLUDE_DIR}/imgui.h")
+    message(FATAL_ERROR "imgui docking source not found: ${IMGUI_INCLUDE_DIR}")
 endif()

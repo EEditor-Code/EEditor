@@ -14,10 +14,17 @@ set(TREE_SITTER_INCLUDE_DIR "${TREE_SITTER_DIR}/include")
 set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
 set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")
 
-# ---- imgui (docking, 源码编译) ----
-# 仅 Web/Emscripten 分支使用(imgui_docking 静态库)，由 cmake/EEImGui.cmake 的
-# ee_resolve_imgui_source() 在 Depend/imgui/ 下定位（imgui-1.93.1-docking 等）。
-# Windows 桌面端 PluginUIImgui 改链预编译的 vsg + vsgImGui(内置 imgui 1.92.9-docking)。
+# ---- imgui (docking) ----
+# Windows 桌面端不单独定义：imgui 头文件/库来自预编译的 vsgImGui（见下方 VSGIMGUI_*，
+# 内置 imgui 1.92.9-docking）。
+
+# ---- imgui_md (Markdown 渲染器, 预编译静态库) ----
+# 独立工程见 Depend/imgui/imgui_md/CMakeLists.txt（imgui_md + md4c 编译为 imgui_md.lib；
+# include 目录同时提供 imgui_md.h 与 md4c.h）。
+set(IMGUI_MD_DIR         "${DEPEND_DIR}/imgui/imgui_md/${DEPEND_BUILD_TYPE}")
+set(IMGUI_MD_INCLUDE_DIR "${IMGUI_MD_DIR}/include")
+set(IMGUI_MD_LIB_DIR     "${IMGUI_MD_DIR}/lib")
+set(IMGUI_MD_BIN_DIR     "${IMGUI_MD_DIR}/bin")
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
@@ -64,4 +71,8 @@ endif()
 
 if(NOT EXISTS "${VSGIMGUI_INCLUDE_DIR}/vsgImGui/RenderImGui.h")
     message(FATAL_ERROR "vsgImGui not found: ${VSGIMGUI_INCLUDE_DIR}")
+endif()
+
+if(NOT EXISTS "${IMGUI_MD_INCLUDE_DIR}/imgui_md.h")
+    message(FATAL_ERROR "imgui_md not found: ${IMGUI_MD_INCLUDE_DIR}")
 endif()

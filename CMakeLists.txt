@@ -26,10 +26,22 @@ include(EEAddReflection)
 include(EEAddResource)
 
 # Dear ImGui docking 源码编译(仅 Web/Emscripten 分支: opengl3/WebGL2 后端)。
-# Windows 端 PluginUIImgui 改用预编译的 vsg + vsgImGui 共享库(见 Depend/vsg/readme.md)。
+# 依赖路径定义见 cmake/EEDependenciesEmscripten.cmake 的 IMGUI_*；
+# Windows 端 PluginUIImgui 使用预编译的 vsg + vsgImGui 共享库(内置 imgui)。
 if(EMSCRIPTEN)
-    include(EEImGui)
-    ee_add_imgui_target(imgui_docking)
+    add_library(imgui_docking STATIC
+        "${IMGUI_INCLUDE_DIR}/imgui.cpp"
+        "${IMGUI_INCLUDE_DIR}/imgui_draw.cpp"
+        "${IMGUI_INCLUDE_DIR}/imgui_tables.cpp"
+        "${IMGUI_INCLUDE_DIR}/imgui_widgets.cpp"
+        "${IMGUI_INCLUDE_DIR}/backends/imgui_impl_opengl3.cpp")
+    target_include_directories(imgui_docking PUBLIC
+        "${IMGUI_INCLUDE_DIR}"
+        "${IMGUI_INCLUDE_DIR}/backends")
+    # WebGL2 使用 GLES3 接口
+    target_compile_definitions(imgui_docking PRIVATE IMGUI_IMPL_OPENGL_ES3)
+    set_target_properties(imgui_docking PROPERTIES
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 endif()
 
 # WebAssembly(Emscripten) 构建：只构建 LibCommon + ImGui UI 库 + WebConfig + ExeWeb 浏览器程序
