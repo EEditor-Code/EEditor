@@ -276,11 +276,11 @@ void ImGUILogPanel::draw()
         ImGui::EndPopup();
     }
 
-    // 步骤 5：切换等宽字体。
+    // 步骤 5：切换等宽字体，字号保持当前基础字号与树节点名称一致。
     ImFont* mono = ImGUIFonts::monoFont();
     if (mono != nullptr)
     {
-        ImGui::PushFont(mono, 12.0f);
+        ImGui::PushFont(mono, 0.0f);
     }
 
     // 步骤 6：使用本地增量缓存 m_logs，以可缩放表格形式绘制日志

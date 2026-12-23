@@ -2,7 +2,7 @@
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
 // ImGUIMainWindow 的 Emscripten(WebAssembly + WebGL2) 实现。
-// 与 Windows(Win32 + Vulkan) 实现提供完全相同的接口：
+// 与 Windows(vsg + vsgImGui) 实现提供完全相同的接口：
 //   initialize() → beginFrame() → endFrame() → shutdown()
 // 渲染使用 Dear ImGui 的 OpenGL3 后端（GLES3 / WebGL2）；
 // 平台输入（鼠标/滚轮/键盘/文本）通过 Emscripten HTML5 回调送入 ImGuiIO。
@@ -243,6 +243,7 @@ struct ImGUIMainWindow::Impl
     bool backendsInitialized = false;
     bool quit = false;
     double lastTimeMs = 0.0;
+    std::function<void()> drawUiCallback;
 
     bool initialize();
     bool beginFrame();
@@ -646,6 +647,10 @@ bool ImGUIMainWindow::Impl::beginFrame()
 
     // DockSpace 必须在各面板窗口提交之前创建。
     drawDockSpace();
+    if (drawUiCallback)
+    {
+        drawUiCallback();
+    }
     return true;
 }
 
@@ -690,6 +695,23 @@ ImGUIMainWindow::~ImGUIMainWindow() = default;
 bool ImGUIMainWindow::initialize()
 {
     return m_impl->initialize();
+}
+
+void ImGUIMainWindow::setDrawCallback(std::function<void()> callback)
+{
+    m_impl->drawUiCallback = std::move(callback);
+}
+
+void ImGUIMainWindow::setCentreWindows(
+    const std::vector<std::string>& windowNames)
+{
+    // Web 构建没有文档中心 tab(仅 Hierarchy/Inspector 两面板)，保留接口与 Windows 同构。
+    (void)windowNames;
+}
+
+void ImGUIMainWindow::resetLayout()
+{
+    // Web 构建不持久化布局(imgui.ini 关闭)，默认布局每次启动重建，无需重置。
 }
 
 bool ImGUIMainWindow::beginFrame()

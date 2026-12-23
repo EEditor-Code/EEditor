@@ -15,14 +15,36 @@ set(TREE_SITTER_LIB_DIR     "${TREE_SITTER_DIR}/lib")
 set(TREE_SITTER_BIN_DIR     "${TREE_SITTER_DIR}/bin")
 
 # ---- imgui (docking, 源码编译) ----
-# 由 cmake/EEImGui.cmake 的 ee_resolve_imgui_source() 在 Depend/imgui/ 下定位
-# （imgui-1.93.1-docking 或 imgui-1.92.9-docking），不再依赖预编译 lib。
+# 仅 Web/Emscripten 分支使用(imgui_docking 静态库)，由 cmake/EEImGui.cmake 的
+# ee_resolve_imgui_source() 在 Depend/imgui/ 下定位（imgui-1.93.1-docking 等）。
+# Windows 桌面端 PluginUIImgui 改链预编译的 vsg + vsgImGui(内置 imgui 1.92.9-docking)。
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")
 set(NLOHMANN_JSON_INCLUDE_DIR "${NLOHMANN_JSON_DIR}")
 set(NLOHMANN_JSON_LIB_DIR     "${NLOHMANN_JSON_DIR}/lib")
 set(NLOHMANN_JSON_BIN_DIR     "${NLOHMANN_JSON_DIR}/bin")
+
+# ---- VulkanSceneGraph (VSG) 生态 ----
+# 编译好的库拷贝自 EEditor2/Depend/vsg，安装目录名为 install_vs2019_x64
+# (vsgImGui 实际来自 EEditor2 的 install_shared_vs2022_x64 共享库构建)。
+# 版本组合 / 编译来源 / 使用方必须定义的宏 见 Depend/vsg/readme.md。
+set(VSG_BUILD_TYPE "install_vs2019_x64")
+
+set(VSG_DIR         "${DEPEND_DIR}/vsg/VulkanSceneGraph-1.1.15/${VSG_BUILD_TYPE}")
+set(VSG_INCLUDE_DIR "${VSG_DIR}/include")
+set(VSG_LIB_DIR     "${VSG_DIR}/lib")
+set(VSG_BIN_DIR     "${VSG_DIR}/bin")
+
+set(VSGIMGUI_DIR         "${DEPEND_DIR}/vsg/vsgImGui-0.7.0-docking/${VSG_BUILD_TYPE}")
+set(VSGIMGUI_INCLUDE_DIR "${VSGIMGUI_DIR}/include")
+set(VSGIMGUI_LIB_DIR     "${VSGIMGUI_DIR}/lib")
+set(VSGIMGUI_BIN_DIR     "${VSGIMGUI_DIR}/bin")
+
+set(VSGXCHANGE_DIR         "${DEPEND_DIR}/vsg/vsgXchange-1.1.9/${VSG_BUILD_TYPE}")
+set(VSGXCHANGE_INCLUDE_DIR "${VSGXCHANGE_DIR}/include")
+set(VSGXCHANGE_LIB_DIR     "${VSGXCHANGE_DIR}/lib")
+set(VSGXCHANGE_BIN_DIR     "${VSGXCHANGE_DIR}/bin")
 
 if(NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter/api.h"
    OR NOT EXISTS "${TREE_SITTER_INCLUDE_DIR}/tree_sitter_cpp.h")
@@ -34,4 +56,12 @@ if(NOT EXISTS "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
     message(FATAL_ERROR
         "nlohmann/json not found: "
         "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
+endif()
+
+if(NOT EXISTS "${VSG_INCLUDE_DIR}/vsg/all.h")
+    message(FATAL_ERROR "VulkanSceneGraph not found: ${VSG_INCLUDE_DIR}")
+endif()
+
+if(NOT EXISTS "${VSGIMGUI_INCLUDE_DIR}/vsgImGui/RenderImGui.h")
+    message(FATAL_ERROR "vsgImGui not found: ${VSGIMGUI_INCLUDE_DIR}")
 endif()

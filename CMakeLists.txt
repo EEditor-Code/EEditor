@@ -25,9 +25,9 @@ endif()
 include(EEAddReflection)
 include(EEAddResource)
 
-# Dear ImGui docking 源码编译
-# Windows  : win32 + vulkan 后端；Emscripten : opengl3(WebGL2/GLES3) 后端
-if(WIN32 OR EMSCRIPTEN)
+# Dear ImGui docking 源码编译(仅 Web/Emscripten 分支: opengl3/WebGL2 后端)。
+# Windows 端 PluginUIImgui 改用预编译的 vsg + vsgImGui 共享库(见 Depend/vsg/readme.md)。
+if(EMSCRIPTEN)
     include(EEImGui)
     ee_add_imgui_target(imgui_docking)
 endif()

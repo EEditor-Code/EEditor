@@ -17,7 +17,7 @@
 class EPluginUIImgui;
 typedef ESmartPtr<EPluginUIImgui> EPluginUIImguiPtr;
 
-/** ImGui UI 插件：在插件内部创建窗口、D3D11 设备和 ImGui 主循环。 */
+/** ImGui UI 插件：Windows 端用 vsg + vsgImGui 宿主窗口，Web 端用 WebGL2 + OpenGL3 宿主。 */
 class DLL_PluginUIImgui EPluginUIImgui : public EPlugin
 {
 public:

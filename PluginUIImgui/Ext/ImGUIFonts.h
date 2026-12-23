@@ -12,7 +12,8 @@ namespace PluginUIImgui
 namespace ImGUIFonts
 {
 
-/**加载内嵌字体(Roboto Regular 13 + Lucide 14 合并 + JetBrains Mono 12)。
+/**加载内嵌字体(Roboto Regular 13 + Lucide 14 合并 + JetBrains Mono 12)，
+ *  Windows 端另并入系统中文回退字体(见 ImGUIFonts.cpp)。
  *  须在 ImGui context 创建后、首帧之前调用。*/
 bool load();
 

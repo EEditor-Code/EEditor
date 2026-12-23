@@ -2,7 +2,7 @@ set(TARGET_NAME PluginUIImgui)
 
 if(EMSCRIPTEN)
     # Web(WebAssembly) 构建：编译为静态库，供 ExeWeb 链接。
-    # 不含 Win32/Vulkan 宿主(ImGUIMainWindow.cpp)与动态库插件入口(EPluginUIImgui.cpp)；
+    # 不含 Windows 端 vsg+vsgImGui 宿主(ImGUIMainWindow.cpp)与动态库插件入口(EPluginUIImgui.cpp)；
     # ImGui 宿主由 Ext/ImGUIMainWindowWeb.cpp 提供(WebGL2/OpenGL3 + Emscripten 输入)。
     file(GLOB_RECURSE PLUGIN_UIIMGUI_SRC CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
@@ -47,16 +47,33 @@ add_library(${TARGET_NAME} SHARED
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
     EXPORT_PluginUIImgui
-    VK_USE_PLATFORM_WIN32_KHR=1)
+    VK_USE_PLATFORM_WIN32_KHR=1
+    VSG_SHARED_LIBRARY
+    VSGIMGUI_SHARED_LIBRARY
+    "IMGUI_USER_CONFIG=<vsgImGui/Export.h>")
 target_link_libraries(${TARGET_NAME} PRIVATE
     LibCommon
-    imgui_docking
-    Vulkan::Vulkan
-    dwmapi)
+    debug "${VSG_LIB_DIR}/vsgd.lib" optimized "${VSG_LIB_DIR}/vsg.lib"
+    debug "${VSGIMGUI_LIB_DIR}/vsgImGuid.lib" optimized "${VSGIMGUI_LIB_DIR}/vsgImGui.lib"
+    Vulkan::Vulkan)
 
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items")
+    "${CMAKE_CURRENT_SOURCE_DIR}/Items"
+    "${VSG_INCLUDE_DIR}"
+    "${VSGIMGUI_INCLUDE_DIR}"
+    "${VSGIMGUI_INCLUDE_DIR}/vsgImGui")
+
+# 运行时 vsg / vsgImGui DLL 复制到插件输出目录(ExeUI 加载插件前会把该目录加入 PATH)。
+# 按配置只拷对应的一套：Debug 用带 d 后缀的 vsg-17d.dll / vsgImGuid.dll。
+set(_vsg_runtime_dll "$<IF:$<CONFIG:Debug>,${VSG_BIN_DIR}/vsg-17d.dll,${VSG_BIN_DIR}/vsg-17.dll>")
+set(_vsgimgui_runtime_dll "$<IF:$<CONFIG:Debug>,${VSGIMGUI_BIN_DIR}/vsgImGuid.dll,${VSGIMGUI_BIN_DIR}/vsgImGui.dll>")
+add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${_vsg_runtime_dll}" "$<TARGET_FILE_DIR:${TARGET_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${_vsgimgui_runtime_dll}" "$<TARGET_FILE_DIR:${TARGET_NAME}>"
+    COMMENT "Copy VSG / vsgImGui runtime DLLs")
 
 if(MSVC)
     target_compile_options(${TARGET_NAME} PRIVATE /utf-8 /W3)
@@ -97,3 +114,9 @@ install(TARGETS ${TARGET_NAME}
     RUNTIME DESTINATION bin/${TARGET_NAME}
     ARCHIVE DESTINATION lib
     LIBRARY DESTINATION bin/${TARGET_NAME})
+
+# vsg / vsgImGui 运行时 DLL 与插件同目录安装(与 POST_BUILD 同口径按配置选择)。
+install(FILES
+    "${_vsg_runtime_dll}"
+    "${_vsgimgui_runtime_dll}"
+    DESTINATION bin/${TARGET_NAME})

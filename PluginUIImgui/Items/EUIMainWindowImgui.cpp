@@ -72,6 +72,11 @@ void EUIMainWindowImgui::tick()
     // 不再绘制布局，布局已由 ImGUIMainWindow::beginFrame 创建。
 }
 
+void EUIMainWindowImgui::setDrawCallback(std::function<void()> callback)
+{
+    m_imguiWindow.setDrawCallback(std::move(callback));
+}
+
 void EUIMainWindowImgui::resetLayout()
 {
     m_imguiWindow.resetLayout();

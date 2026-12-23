@@ -99,8 +99,9 @@ void endGroupTable()
         }
         for (float y : g_extraRowBorders)
         {
+            // vsgImGui 内置 ImGui 1.92.9 的 AddLineH 无 flags 参数。
             drawList->AddLineH(left, right, y, u32(tokens().border),
-                               dp(1.0f), ImDrawFlags_StrokeCenterBiased);
+                               dp(1.0f));
         }
         g_hiddenRowBorders.clear();
         g_extraRowBorders.clear();

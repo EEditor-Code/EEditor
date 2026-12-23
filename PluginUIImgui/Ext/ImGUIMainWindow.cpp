@@ -1,34 +1,26 @@
 #include "ImGUIMainWindow.h"
 
 #include <windows.h>
-#include <dwmapi.h>
+#include <imm.h> // GCS_RESULTSTR: WM_IME_COMPOSITION 判断用(仅常量, 不调 imm32 API)
 
-#include <vulkan/vulkan.h>
+#include <ECommonDefines.h>
+#include <log/log.h>
 
-#include "imgui.h"
-#include "imgui_internal.h" // DockBuilder: 内部 API, 仅在本文件使用
-#include "imgui_impl_win32.h"
-#include "imgui_impl_vulkan.h"
+#include <vsg/all.h>
+#include <vsgImGui/RenderImGui.h>
+#include <vsgImGui/SendEventsToImGui.h>
+#include <vsgImGui/imgui.h>
+#include <vsgImGui/imgui_internal.h> // DockBuilder: 内部 API, 仅在本文件使用
 
 #include "ImGUIFonts.h"
 #include "ImGUIMenu.h"
 #include "ImGUIToolBar.h"
 #include "ImGUITheme.h"
 
-#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
-#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
-#endif
-
-#include <ECommonDefines.h>
-
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
+#include <any>
 #include <string>
 #include <vector>
-
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
-    HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 namespace PluginUIImgui
 {
@@ -38,72 +30,234 @@ namespace
 
 constexpr int kClientWidth = 1280;
 constexpr int kClientHeight = 720;
-constexpr wchar_t kWindowClassName[] = L"EEditorPluginUIImguiWindow";
-constexpr wchar_t kWindowTitle[] = L"PluginUIImgui - Dear ImGui Docking (Vulkan)";
-constexpr uint32_t kMinImageCount = 2;
 
-void checkVkResult(VkResult result)
+/**vsg 日志重定向到应用 ELOG。*/
+class ImGUIVsgLogger : public vsg::Inherit<vsg::Logger, ImGUIVsgLogger>
 {
-    if (result == VK_SUCCESS)
+public:
+    ImGUIVsgLogger() = default;
+
+    void flush() override {}
+
+protected:
+    void debug_implementation(const std::string_view& message) override
+    {
+        ELOG_DEBUG("VSG: %.*s", static_cast<int>(message.size()), message.data());
+    }
+    void info_implementation(const std::string_view& message) override
+    {
+        ELOG_INFO("VSG: %.*s", static_cast<int>(message.size()), message.data());
+    }
+    void warn_implementation(const std::string_view& message) override
+    {
+        ELOG_ERROR("VSG(WARN): %.*s", static_cast<int>(message.size()), message.data());
+    }
+    void error_implementation(const std::string_view& message) override
+    {
+        ELOG_ERROR("VSG: %.*s", static_cast<int>(message.size()), message.data());
+    }
+    void fatal_implementation(const std::string_view& message) override
+    {
+        ELOG_ERROR("VSG(FATAL): %.*s", static_cast<int>(message.size()), message.data());
+    }
+};
+
+/**把 ImGui 期望的光标形状落到 Win32 系统光标。
+ *  vsgImGui 只有渲染集成、没有平台光标实现；vsg 的 Win32 窗口类光标恒为箭头
+ *  (Win32_Window.cpp 注册窗口类时 wc.hCursor=IDC_ARROW，WndProc 不处理 WM_SETCURSOR)。
+ *  停靠分割线/文本输入/拖值行等 ImGui::SetMouseCursor 请求需要宿主每帧自己 SetCursor：
+ *  beginFrame() 里先 DispatchMessage 处理 WM_SETCURSOR(DefWindowProc 会复位成类光标)，
+ *  同帧的 recordAndSubmit → RenderImGui 回调末尾再覆盖回 ImGui 期望的形状。
+ *  仅当系统光标位于客户区时才设置，避免盖掉非客户区(标题栏/边框)的系统光标。*/
+void applyImGuiMouseCursor(HWND hwnd)
+{
+    if (hwnd == nullptr)
     {
         return;
     }
 
-    std::fprintf(stderr, "[PluginUIImgui] Vulkan error: %d\n", result);
-    if (result < 0)
+    const ImGuiIO& io = ImGui::GetIO();
+    if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)
     {
-        std::abort();
+        return;
+    }
+
+    POINT cursorPos = {};
+    RECT clientRect = {};
+    if (!::GetCursorPos(&cursorPos)
+        || !::ScreenToClient(hwnd, &cursorPos)
+        || !::GetClientRect(hwnd, &clientRect)
+        || cursorPos.x < clientRect.left || cursorPos.x >= clientRect.right
+        || cursorPos.y < clientRect.top || cursorPos.y >= clientRect.bottom)
+    {
+        return;
+    }
+
+    const ImGuiMouseCursor cursor = ImGui::GetMouseCursor();
+    if (cursor == ImGuiMouseCursor_None || io.MouseDrawCursor)
+    {
+        ::SetCursor(nullptr);
+        return;
+    }
+
+    // 映射表与 imgui_impl_win32 的 ImGui_ImplWin32_UpdateMouseCursor 一致。
+    LPCTSTR cursorId = IDC_ARROW;
+    switch (cursor)
+    {
+    case ImGuiMouseCursor_Arrow:      cursorId = IDC_ARROW; break;
+    case ImGuiMouseCursor_TextInput:  cursorId = IDC_IBEAM; break;
+    case ImGuiMouseCursor_ResizeAll:  cursorId = IDC_SIZEALL; break;
+    case ImGuiMouseCursor_ResizeEW:   cursorId = IDC_SIZEWE; break;
+    case ImGuiMouseCursor_ResizeNS:   cursorId = IDC_SIZENS; break;
+    case ImGuiMouseCursor_ResizeNESW: cursorId = IDC_SIZENESW; break;
+    case ImGuiMouseCursor_ResizeNWSE: cursorId = IDC_SIZENWSE; break;
+    case ImGuiMouseCursor_Hand:       cursorId = IDC_HAND; break;
+    case ImGuiMouseCursor_Wait:       cursorId = IDC_WAIT; break;
+    case ImGuiMouseCursor_Progress:   cursorId = IDC_APPSTARTING; break;
+    case ImGuiMouseCursor_NotAllowed: cursorId = IDC_NO; break;
+    default: break;
+    }
+    ::SetCursor(::LoadCursor(nullptr, cursorId));
+}
+
+/**IME / 文本输入桥（子类化 vsg 窗口 WndProc）。
+ *  vsg 的 Win32 窗口只把 WM_KEYDOWN/UP 转成按键事件，完全不处理 WM_CHAR 与 WM_IME_*；
+ *  vsgImGui(docking fork) 也去掉了从按键猜字符的注入。因此 InputText 拿不到文本输入，
+ *  中文 IME 上屏结果更无从进入 ImGuiIO。这里照 imgui_impl_win32 的做法：
+ *   - WM_CHAR            → AddInputCharacterUTF16(直接键入、IME 上屏文本都走这里)
+ *   - WM_IME_COMPOSITION → 走默认过程并按 GCS_RESULTSTR 返回(与 imgui_impl_win32 相同)
+ *   - WM_IME_CHAR        → 非 Unicode 窗口的 MBCS 兼容分支(Unicode 窗口交回默认过程转 WM_CHAR)
+ *   - VK_PROCESSKEY 的键盘消息 → 吞掉不转给 vsg：IME 组合期间 Space/Enter/Backspace/方向键
+ *     已被 IME 消费，若再生成 vsg 按键事件会同时触发 ImGui 的对应行为(提前提交/删字/挪光标)。
+ *  其余消息原样转交 vsg 的 WndProc。*/
+
+WNDPROC g_prevImGUIWndProc = nullptr;
+UINT g_imeCodePage = CP_ACP;
+
+void updateImeCodePage()
+{
+    // 与 imgui_impl_win32 一致：非 Unicode 窗口的 WM_CHAR/WM_IME_CHAR 按键盘布局码页转换。
+    HKL layout = ::GetKeyboardLayout(0);
+    LCID lcid = MAKELCID(HIWORD(layout), SORT_DEFAULT);
+    DWORD codePage = CP_ACP;
+    if (::GetLocaleInfoA(lcid, LOCALE_RETURN_NUMBER | LOCALE_IDEFAULTANSICODEPAGE,
+                         reinterpret_cast<LPSTR>(&codePage), sizeof(codePage)) != 0)
+    {
+        g_imeCodePage = codePage;
+    }
+    else
+    {
+        g_imeCodePage = CP_ACP;
     }
 }
 
-int ImGui_ImplWin32_CreateVkSurface(
-    ImGuiViewport* viewport,
-    ImU64 vkInstance,
-    const void* vkAllocator,
-    ImU64* outVkSurface)
+LRESULT CALLBACK imeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    VkWin32SurfaceCreateInfoKHR createInfo = {};
-    createInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-    createInfo.hwnd = static_cast<HWND>(viewport->PlatformHandleRaw);
-    createInfo.hinstance = GetModuleHandleW(nullptr);
+    switch (msg)
+    {
+    case WM_CHAR:
+        if (ImGui::GetCurrentContext() != nullptr)
+        {
+            ImGuiIO& io = ImGui::GetIO();
+            if (::IsWindowUnicode(hwnd))
+            {
+                if (wParam > 0 && wParam < 0x10000)
+                {
+                    io.AddInputCharacterUTF16(static_cast<ImWchar16>(wParam));
+                }
+            }
+            else
+            {
+                wchar_t wch = 0;
+                if (::MultiByteToWideChar(g_imeCodePage, MB_PRECOMPOSED,
+                                          reinterpret_cast<const char*>(&wParam), 2, &wch, 1) > 0)
+                {
+                    io.AddInputCharacter(static_cast<unsigned int>(wch));
+                }
+            }
+        }
+        return 0;
+    case WM_IME_CHAR:
+        if (!::IsWindowUnicode(hwnd))
+        {
+            if (::IsDBCSLeadByte(HIBYTE(wParam)))
+            {
+                wParam = static_cast<WPARAM>(MAKEWORD(HIBYTE(wParam), LOBYTE(wParam)));
+            }
+            wchar_t wch = 0;
+            if (::MultiByteToWideChar(g_imeCodePage, MB_PRECOMPOSED,
+                                      reinterpret_cast<const char*>(&wParam), 2, &wch, 1) > 0
+                && ImGui::GetCurrentContext() != nullptr)
+            {
+                ImGui::GetIO().AddInputCharacterUTF16(static_cast<ImWchar16>(wch));
+            }
+            return 1;
+        }
+        break; // Unicode 窗口：交给 DefWindowProc/TranslateMessage 转成 WM_CHAR
+    case WM_IME_COMPOSITION:
+    {
+        LRESULT result = ::DefWindowProcW(hwnd, msg, wParam, lParam);
+        return (lParam & GCS_RESULTSTR) ? 1 : result;
+    }
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        if (wParam == VK_PROCESSKEY)
+        {
+            return 0; // IME 组合期间的按键已被 IME 消费，不生成 vsg 按键事件
+        }
+        break;
+    case WM_INPUTLANGCHANGE:
+        updateImeCodePage();
+        break;
+    default:
+        break;
+    }
 
-    return static_cast<int>(vkCreateWin32SurfaceKHR(
-        reinterpret_cast<VkInstance>(vkInstance),
-        &createInfo,
-        reinterpret_cast<const VkAllocationCallbacks*>(vkAllocator),
-        reinterpret_cast<VkSurfaceKHR*>(outVkSurface)));
+    if (g_prevImGUIWndProc != nullptr)
+    {
+        return ::CallWindowProcW(g_prevImGUIWndProc, hwnd, msg, wParam, lParam);
+    }
+    return ::DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void installImeBridge(HWND hwnd)
+{
+    if (hwnd == nullptr || g_prevImGUIWndProc != nullptr)
+    {
+        return;
+    }
+    updateImeCodePage();
+    g_prevImGUIWndProc = reinterpret_cast<WNDPROC>(::GetWindowLongPtrW(hwnd, GWLP_WNDPROC));
+    ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&imeWndProc));
+}
+
+void uninstallImeBridge(HWND hwnd)
+{
+    if (hwnd == nullptr || g_prevImGUIWndProc == nullptr)
+    {
+        return;
+    }
+    ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_prevImGUIWndProc));
+    g_prevImGUIWndProc = nullptr;
 }
 
 } // namespace
 
 struct ImGUIMainWindow::Impl
 {
-    HINSTANCE hInstance = nullptr;
-    HWND hwnd = nullptr;
-    bool classRegistered = false;
-    bool quit = false;
+    vsg::ref_ptr<vsg::Viewer> viewer;
+    vsg::ref_ptr<vsg::Window> window;
+    vsg::ref_ptr<vsg::CommandGraph> commandGraph;
+    vsg::ref_ptr<vsg::RenderGraph> renderGraph;
+    vsg::ref_ptr<vsgImGui::RenderImGui> renderImGui;
 
-    VkAllocationCallbacks* allocator = nullptr;
-    VkInstance instance = VK_NULL_HANDLE;
-    VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
-    VkDevice device = VK_NULL_HANDLE;
-    uint32_t queueFamily = static_cast<uint32_t>(-1);
-    VkQueue queue = VK_NULL_HANDLE;
-    VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
-    VkSurfaceKHR surface = VK_NULL_HANDLE;
-    ImGui_ImplVulkanH_Window mainWindowData = {};
-    bool swapChainRebuild = false;
-
+    HWND hwnd = nullptr; // vsg 窗口的原生句柄(用于判断光标是否在客户区)
+    std::function<void()> drawUiCallback;
     float dpiScale = 1.0f;
-    int clientWidth = kClientWidth;
-    int clientHeight = kClientHeight;
 
-    bool imguiContextCreated = false;
-    bool backendsInitialized = false;
-
-    bool resizePending = false;
-    int pendingWidth = 0;
-    int pendingHeight = 0;
+    bool initialized = false;
 
     bool hasCentre = false;
     bool resetLayoutPending = false;
@@ -114,498 +268,11 @@ struct ImGUIMainWindow::Impl
     void setCentreWindows(const std::vector<std::string>& windowNames);
     void resetLayout();
     bool initialize();
-    bool setupVulkan();
-    bool setupVulkanWindow();
-    void handleResize();
-    void renderFrame(ImDrawData* drawData);
-    void presentFrame();
-    bool processMessages();
-    void drawDockSpace();
     void buildDefaultDockLayout(ImGuiID dockId, const ImVec2& size);
+    void drawDockSpace();
     bool beginFrame();
-    void endFrame();
     void shutdown();
-
-    LRESULT handleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-    static LRESULT CALLBACK wndProc(HWND hWnd, UINT msg,
-                                    WPARAM wParam, LPARAM lParam);
 };
-
-bool ImGUIMainWindow::Impl::setupVulkan()
-{
-    VkApplicationInfo appInfo = {};
-    appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName = "PluginUIImgui";
-    appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.pEngineName = "EEditor";
-    appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.apiVersion = VK_API_VERSION_1_2;
-
-    std::vector<const char*> instanceExtensions = {
-        VK_KHR_SURFACE_EXTENSION_NAME,
-        VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
-    };
-
-    VkInstanceCreateInfo createInfo = {};
-    createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo = &appInfo;
-    createInfo.enabledExtensionCount =
-        static_cast<uint32_t>(instanceExtensions.size());
-    createInfo.ppEnabledExtensionNames = instanceExtensions.data();
-
-    checkVkResult(vkCreateInstance(&createInfo, allocator, &instance));
-
-    physicalDevice = ImGui_ImplVulkanH_SelectPhysicalDevice(instance);
-    if (physicalDevice == VK_NULL_HANDLE)
-    {
-        return false;
-    }
-
-    queueFamily = ImGui_ImplVulkanH_SelectQueueFamilyIndex(physicalDevice);
-    if (queueFamily == static_cast<uint32_t>(-1))
-    {
-        return false;
-    }
-
-    const float queuePriority[] = {1.0f};
-    VkDeviceQueueCreateInfo queueInfo = {};
-    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queueInfo.queueFamilyIndex = queueFamily;
-    queueInfo.queueCount = 1;
-    queueInfo.pQueuePriorities = queuePriority;
-
-    const char* deviceExtensions[] = {
-        VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-    };
-
-    VkDeviceCreateInfo deviceInfo = {};
-    deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    deviceInfo.queueCreateInfoCount = 1;
-    deviceInfo.pQueueCreateInfos = &queueInfo;
-    deviceInfo.enabledExtensionCount =
-        static_cast<uint32_t>(sizeof(deviceExtensions) / sizeof(deviceExtensions[0]));
-    deviceInfo.ppEnabledExtensionNames = deviceExtensions;
-
-    checkVkResult(vkCreateDevice(
-        physicalDevice, &deviceInfo, allocator, &device));
-    vkGetDeviceQueue(device, queueFamily, 0, &queue);
-
-    // 字体图集(重建瞬时可能 2 个) + 6 个工具栏图标占 sampled-image 描述符；
-    // 原最小值 8 没有余量，分配失败会在后端里直接 abort。
-    VkDescriptorPoolSize poolSizes[] = {
-        {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
-         IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 16},
-        {VK_DESCRIPTOR_TYPE_SAMPLER,
-         IMGUI_IMPL_VULKAN_MINIMUM_SAMPLER_POOL_SIZE},
-    };
-
-    VkDescriptorPoolCreateInfo poolInfo = {};
-    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-    for (const VkDescriptorPoolSize& poolSize : poolSizes)
-    {
-        poolInfo.maxSets += poolSize.descriptorCount;
-    }
-    poolInfo.poolSizeCount =
-        static_cast<uint32_t>(sizeof(poolSizes) / sizeof(poolSizes[0]));
-    poolInfo.pPoolSizes = poolSizes;
-
-    checkVkResult(vkCreateDescriptorPool(
-        device, &poolInfo, allocator, &descriptorPool));
-    return true;
-}
-
-bool ImGUIMainWindow::Impl::setupVulkanWindow()
-{
-    VkBool32 surfaceSupported = VK_FALSE;
-    checkVkResult(vkGetPhysicalDeviceSurfaceSupportKHR(
-        physicalDevice, queueFamily, surface, &surfaceSupported));
-    if (surfaceSupported != VK_TRUE)
-    {
-        return false;
-    }
-
-    const VkFormat requestFormats[] = {
-        VK_FORMAT_B8G8R8A8_UNORM,
-        VK_FORMAT_R8G8B8A8_UNORM,
-        VK_FORMAT_B8G8R8_UNORM,
-        VK_FORMAT_R8G8B8_UNORM,
-    };
-    mainWindowData.Surface = surface;
-    mainWindowData.SurfaceFormat = ImGui_ImplVulkanH_SelectSurfaceFormat(
-        physicalDevice,
-        surface,
-        requestFormats,
-        static_cast<size_t>(
-            sizeof(requestFormats) / sizeof(requestFormats[0])),
-        VK_COLORSPACE_SRGB_NONLINEAR_KHR);
-
-    const VkPresentModeKHR presentModes[] = {VK_PRESENT_MODE_FIFO_KHR};
-    mainWindowData.PresentMode = ImGui_ImplVulkanH_SelectPresentMode(
-        physicalDevice,
-        surface,
-        presentModes,
-        static_cast<size_t>(
-            sizeof(presentModes) / sizeof(presentModes[0])));
-
-    ImGui_ImplVulkanH_CreateOrResizeWindow(
-        instance,
-        physicalDevice,
-        device,
-        &mainWindowData,
-        queueFamily,
-        allocator,
-        clientWidth,
-        clientHeight,
-        kMinImageCount,
-        0);
-    return true;
-}
-
-bool ImGUIMainWindow::Impl::initialize()
-{
-    if (backendsInitialized)
-    {
-        return true;
-    }
-
-    ImGui_ImplWin32_EnableDpiAwareness();
-
-    const POINT primaryPoint = {0, 0};
-    const HMONITOR primaryMonitor = MonitorFromPoint(
-        primaryPoint, MONITOR_DEFAULTTOPRIMARY);
-    dpiScale = ImGui_ImplWin32_GetDpiScaleForMonitor(primaryMonitor);
-    if (dpiScale < 1.0f)
-    {
-        dpiScale = 1.0f;
-    }
-
-    clientWidth = static_cast<int>(kClientWidth * dpiScale);
-    clientHeight = static_cast<int>(kClientHeight * dpiScale);
-
-    hInstance = GetModuleHandleW(nullptr);
-
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_OWNDC;
-    wc.lpfnWndProc = &Impl::wndProc;
-    wc.hInstance = hInstance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kWindowClassName;
-
-    if (!RegisterClassExW(&wc))
-    {
-        return false;
-    }
-    classRegistered = true;
-
-    const DWORD windowStyle = WS_OVERLAPPEDWINDOW;
-    RECT windowRect = {0, 0, clientWidth, clientHeight};
-    AdjustWindowRect(&windowRect, windowStyle, FALSE);
-
-    hwnd = CreateWindowExW(
-        0,
-        kWindowClassName,
-        kWindowTitle,
-        windowStyle,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        windowRect.right - windowRect.left,
-        windowRect.bottom - windowRect.top,
-        nullptr,
-        nullptr,
-        hInstance,
-        this);
-
-    if (hwnd == nullptr)
-    {
-        shutdown();
-        return false;
-    }
-
-    // Win10/11 深色标题栏；属性 20 失败时回退到旧属性 19。
-    {
-        BOOL darkMode = TRUE;
-        if (FAILED(DwmSetWindowAttribute(
-                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                &darkMode, sizeof(darkMode))))
-        {
-            DwmSetWindowAttribute(
-                hwnd, 19, &darkMode, sizeof(darkMode));
-        }
-    }
-
-    // 以窗口实际所在监视器的 DPI 为准，重新计算客户区物理尺寸。
-    const UINT windowDpi = GetDpiForWindow(hwnd);
-    if (windowDpi != 0)
-    {
-        dpiScale = static_cast<float>(windowDpi) / 96.0f;
-        if (dpiScale < 1.0f)
-        {
-            dpiScale = 1.0f;
-        }
-
-        clientWidth = static_cast<int>(kClientWidth * dpiScale);
-        clientHeight = static_cast<int>(kClientHeight * dpiScale);
-
-        RECT clientRect = {0, 0, clientWidth, clientHeight};
-        AdjustWindowRect(&clientRect, windowStyle, FALSE);
-        SetWindowPos(
-            hwnd,
-            nullptr,
-            0,
-            0,
-            clientRect.right - clientRect.left,
-            clientRect.bottom - clientRect.top,
-            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-
-    RECT actualClientRect = {};
-    GetClientRect(hwnd, &actualClientRect);
-    ELOG_INFO("ImGUIMainWindow DPI scale=%.2f, client=%dx%d",
-              dpiScale,
-              actualClientRect.right - actualClientRect.left,
-              actualClientRect.bottom - actualClientRect.top);
-
-    if (!setupVulkan())
-    {
-        shutdown();
-        return false;
-    }
-
-    VkWin32SurfaceCreateInfoKHR surfaceInfo = {};
-    surfaceInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-    surfaceInfo.hwnd = hwnd;
-    surfaceInfo.hinstance = hInstance;
-    checkVkResult(vkCreateWin32SurfaceKHR(
-        instance, &surfaceInfo, allocator, &surface));
-
-    if (!setupVulkanWindow())
-    {
-        shutdown();
-        return false;
-    }
-
-    ShowWindow(hwnd, SW_SHOWDEFAULT);
-    UpdateWindow(hwnd);
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    imguiContextCreated = true;
-
-    ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-
-    ImGUITheme::apply(dpiScale);
-    if (!ImGUIFonts::load())
-    {
-        ELOG_WARN("ImGUIFonts: fallback to ImGui default font");
-    }
-
-    if (!ImGui_ImplWin32_Init(hwnd))
-    {
-        shutdown();
-        return false;
-    }
-    ImGui::GetPlatformIO().Platform_CreateVkSurface =
-        ImGui_ImplWin32_CreateVkSurface;
-
-    ImGui_ImplVulkan_InitInfo initInfo = {};
-    initInfo.ApiVersion = VK_API_VERSION_1_2;
-    initInfo.Instance = instance;
-    initInfo.PhysicalDevice = physicalDevice;
-    initInfo.Device = device;
-    initInfo.QueueFamily = queueFamily;
-    initInfo.Queue = queue;
-    initInfo.DescriptorPool = descriptorPool;
-    initInfo.MinImageCount = kMinImageCount;
-    initInfo.ImageCount = mainWindowData.ImageCount;
-    initInfo.PipelineInfoMain.RenderPass = mainWindowData.RenderPass;
-    initInfo.PipelineInfoMain.Subpass = 0;
-    initInfo.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
-    initInfo.Allocator = allocator;
-    initInfo.CheckVkResultFn = checkVkResult;
-
-    if (!ImGui_ImplVulkan_Init(&initInfo))
-    {
-        ImGui_ImplWin32_Shutdown();
-        shutdown();
-        return false;
-    }
-    backendsInitialized = true;
-    return true;
-}
-
-void ImGUIMainWindow::Impl::renderFrame(ImDrawData* drawData)
-{
-    ImGui_ImplVulkanH_Window* wd = &mainWindowData;
-    VkSemaphore imageAcquired =
-        wd->FrameSemaphores[wd->SemaphoreIndex].ImageAcquiredSemaphore;
-    VkSemaphore renderComplete =
-        wd->FrameSemaphores[wd->SemaphoreIndex].RenderCompleteSemaphore;
-
-    VkResult err = vkAcquireNextImageKHR(
-        device,
-        wd->Swapchain,
-        UINT64_MAX,
-        imageAcquired,
-        VK_NULL_HANDLE,
-        &wd->FrameIndex);
-    if (err == VK_ERROR_OUT_OF_DATE_KHR || err == VK_SUBOPTIMAL_KHR)
-    {
-        swapChainRebuild = true;
-    }
-    if (err == VK_ERROR_OUT_OF_DATE_KHR)
-    {
-        return;
-    }
-    if (err != VK_SUBOPTIMAL_KHR)
-    {
-        checkVkResult(err);
-    }
-
-    ImGui_ImplVulkanH_Frame* frame = &wd->Frames[wd->FrameIndex];
-    checkVkResult(vkWaitForFences(
-        device, 1, &frame->Fence, VK_TRUE, UINT64_MAX));
-    checkVkResult(vkResetFences(device, 1, &frame->Fence));
-    checkVkResult(vkResetCommandPool(device, frame->CommandPool, 0));
-
-    VkCommandBufferBeginInfo beginInfo = {};
-    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    checkVkResult(vkBeginCommandBuffer(frame->CommandBuffer, &beginInfo));
-
-    const ImVec4 canvas = ImGUITheme::tokens().canvas;
-    wd->ClearValue.color.float32[0] = canvas.x;
-    wd->ClearValue.color.float32[1] = canvas.y;
-    wd->ClearValue.color.float32[2] = canvas.z;
-    wd->ClearValue.color.float32[3] = 1.0f;
-
-    VkRenderPassBeginInfo renderPassInfo = {};
-    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderPassInfo.renderPass = wd->RenderPass;
-    renderPassInfo.framebuffer = frame->Framebuffer;
-    renderPassInfo.renderArea.extent.width = wd->Width;
-    renderPassInfo.renderArea.extent.height = wd->Height;
-    renderPassInfo.clearValueCount = 1;
-    renderPassInfo.pClearValues = &wd->ClearValue;
-    vkCmdBeginRenderPass(
-        frame->CommandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-
-    ImGui_ImplVulkan_RenderDrawData(drawData, frame->CommandBuffer);
-
-    vkCmdEndRenderPass(frame->CommandBuffer);
-
-    VkPipelineStageFlags waitStage =
-        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    VkSubmitInfo submitInfo = {};
-    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.waitSemaphoreCount = 1;
-    submitInfo.pWaitSemaphores = &imageAcquired;
-    submitInfo.pWaitDstStageMask = &waitStage;
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &frame->CommandBuffer;
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores = &renderComplete;
-
-    checkVkResult(vkEndCommandBuffer(frame->CommandBuffer));
-    checkVkResult(vkQueueSubmit(queue, 1, &submitInfo, frame->Fence));
-}
-
-void ImGUIMainWindow::Impl::presentFrame()
-{
-    if (swapChainRebuild)
-    {
-        return;
-    }
-
-    ImGui_ImplVulkanH_Window* wd = &mainWindowData;
-    VkSemaphore renderComplete =
-        wd->FrameSemaphores[wd->SemaphoreIndex].RenderCompleteSemaphore;
-
-    VkPresentInfoKHR presentInfo = {};
-    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-    presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores = &renderComplete;
-    presentInfo.swapchainCount = 1;
-    presentInfo.pSwapchains = &wd->Swapchain;
-    presentInfo.pImageIndices = &wd->FrameIndex;
-
-    const VkResult err = vkQueuePresentKHR(queue, &presentInfo);
-    if (err == VK_ERROR_OUT_OF_DATE_KHR || err == VK_SUBOPTIMAL_KHR)
-    {
-        swapChainRebuild = true;
-    }
-    if (err == VK_ERROR_OUT_OF_DATE_KHR)
-    {
-        return;
-    }
-    if (err != VK_SUBOPTIMAL_KHR)
-    {
-        checkVkResult(err);
-    }
-
-    wd->SemaphoreIndex =
-        (wd->SemaphoreIndex + 1) % wd->SemaphoreCount;
-}
-
-bool ImGUIMainWindow::Impl::processMessages()
-{
-    MSG msg = {};
-    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
-    {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-        if (msg.message == WM_QUIT)
-        {
-            quit = true;
-            break;
-        }
-    }
-
-    return !quit;
-}
-
-void ImGUIMainWindow::Impl::handleResize()
-{
-    if (!resizePending || !backendsInitialized
-        || device == VK_NULL_HANDLE || instance == VK_NULL_HANDLE)
-    {
-        return;
-    }
-
-    resizePending = false;
-
-    if (pendingWidth <= 0 || pendingHeight <= 0)
-    {
-        return;
-    }
-
-    if (pendingWidth == mainWindowData.Width
-        && pendingHeight == mainWindowData.Height)
-    {
-        return;
-    }
-
-    vkDeviceWaitIdle(device);
-
-    ImGui_ImplVulkan_SetMinImageCount(kMinImageCount);
-    ImGui_ImplVulkanH_CreateOrResizeWindow(
-        instance,
-        physicalDevice,
-        device,
-        &mainWindowData,
-        queueFamily,
-        allocator,
-        pendingWidth,
-        pendingHeight,
-        kMinImageCount,
-        0);
-
-    mainWindowData.FrameIndex = 0;
-    swapChainRebuild = false;
-}
 
 void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     ImGuiID dockId, const ImVec2& size)
@@ -736,161 +403,175 @@ void ImGUIMainWindow::Impl::drawDockSpace()
     ImGui::End();
 }
 
-bool ImGUIMainWindow::Impl::beginFrame()
+bool ImGUIMainWindow::Impl::initialize()
 {
-    if (!backendsInitialized || quit)
-    {
-        return false;
-    }
-
-    if (!processMessages())
-    {
-        return false;
-    }
-
-    if (swapChainRebuild && hwnd != nullptr)
-    {
-        RECT clientRect = {};
-        if (GetClientRect(hwnd, &clientRect))
-        {
-            pendingWidth = clientRect.right - clientRect.left;
-            pendingHeight = clientRect.bottom - clientRect.top;
-            resizePending = true;
-        }
-    }
-
-    handleResize();
-
-    ImGui_ImplVulkan_NewFrame();
-    ImGui_ImplWin32_NewFrame();
-    ImGui::NewFrame();
-
-    // DockSpace 必须在各面板窗口提交之前创建。
-    drawDockSpace();
-    return true;
-}
-
-void ImGUIMainWindow::Impl::endFrame()
-{
-    ImGui::Render();
-    ImDrawData* drawData = ImGui::GetDrawData();
-
-    if (drawData->DisplaySize.x > 0.0f && drawData->DisplaySize.y > 0.0f)
-    {
-        renderFrame(drawData);
-        presentFrame();
-    }
-}
-
-LRESULT ImGUIMainWindow::Impl::handleMessage(
-    HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    if (msg == WM_SIZE && wParam != SIZE_MINIMIZED)
-    {
-        pendingWidth = LOWORD(lParam);
-        pendingHeight = HIWORD(lParam);
-        resizePending = pendingWidth > 0 && pendingHeight > 0;
-        return 0;
-    }
-
-    if (ImGui::GetCurrentContext() != nullptr
-        && ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
+    if (initialized)
     {
         return true;
     }
 
-    if (msg == WM_DESTROY)
+    // 系统 DPI 缩放(与旧 Win32 后端保持同样的尺寸口径)。
+    SetProcessDPIAware();
+    const UINT systemDpi = GetDpiForSystem();
+    dpiScale = systemDpi > 0 ? static_cast<float>(systemDpi) / 96.0f : 1.0f;
+    if (dpiScale < 1.0f)
     {
-        quit = true;
-        return 0;
+        dpiScale = 1.0f;
     }
 
-    return DefWindowProcW(hWnd, msg, wParam, lParam);
+    vsg::Logger::instance() = ImGUIVsgLogger::create();
+
+    auto traits = vsg::WindowTraits::create();
+    traits->windowTitle = "PluginUIImgui - Dear ImGui Docking (VSG)";
+    traits->width = static_cast<uint32_t>(kClientWidth * dpiScale);
+    traits->height = static_cast<uint32_t>(kClientHeight * dpiScale);
+    traits->debugLayer = false;
+    traits->debugUtils = false;
+
+    viewer = vsg::Viewer::create();
+    window = vsg::Window::create(traits);
+    if (!window)
+    {
+        ELOG_ERROR("ImGUIMainWindow: failed to create vsg window");
+        viewer.reset();
+        return false;
+    }
+    viewer->addWindow(window);
+    // vsg 的 Win32 窗口创建后会把 HWND 写回 traits->nativeWindow(见 Win32_Window.cpp)。
+    if (HWND* nativeHwnd = std::any_cast<HWND>(&traits->nativeWindow))
+    {
+        hwnd = *nativeHwnd;
+    }
+
+    // 本插件只有 ImGui 叠加层，没有 3D 场景：RenderGraph 直接挂 RenderImGui。
+    commandGraph = vsg::CommandGraph::create(window);
+    renderGraph = vsg::RenderGraph::create(window);
+    commandGraph->addChild(renderGraph);
+
+    // ImGui 上下文须在 vsgImGui::RenderImGui 创建前准备好：
+    //  RenderImGui 初始化时若尚无上下文会自行 CreateContext，且会按 renderpass 是否
+    //  为 sRGB 一次性把「当时」的样式色转线性 —— 所以 IO flags、主题、字体都要先设；
+    //  上下文的销毁由 RenderImGui 析构负责(见 shutdown)。
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // 宿主自己实现光标形状(见 applyImGuiMouseCursor)。
+    io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
+
+    // 主视口绑定 HWND：imgui 核心内置的 Win32 默认 Platform_SetImeDataFn 用它把
+    // IME 组合窗/候选窗定位到 InputText 光标处(imgui.cpp Platform_SetImeDataFn_DefaultImpl)。
+    if (ImGuiViewport* mainViewport = ImGui::GetMainViewport())
+    {
+        mainViewport->PlatformHandleRaw = hwnd;
+        mainViewport->PlatformHandle = hwnd;
+    }
+    // 子类化 vsg 窗口 WndProc，接管 WM_CHAR / WM_IME_* 文本输入。
+    installImeBridge(hwnd);
+
+    ImGUITheme::apply(dpiScale);
+    if (!ImGUIFonts::load())
+    {
+        ELOG_WARN("ImGUIFonts: fallback to ImGui default font");
+    }
+
+    renderImGui = vsgImGui::RenderImGui::create(window);
+    if (!renderImGui)
+    {
+        ELOG_ERROR("ImGUIMainWindow: failed to create vsgImGui::RenderImGui");
+        ImGui::DestroyContext();
+        renderGraph.reset();
+        commandGraph.reset();
+        viewer.reset();
+        window.reset();
+        return false;
+    }
+    renderImGui->add(vsgImGui::RenderImGui::LegacyFunction(
+        [this]() -> bool
+        {
+            // vsgImGui 已在此回调前执行 ImGui::NewFrame：
+            // 先创建 DockSpace，再驱动各 EUI 面板绘制。
+            drawDockSpace();
+            if (drawUiCallback)
+            {
+                drawUiCallback();
+            }
+            // 必须在所有面板提交完之后取期望光标(属性面板拖值行的 SetMouseCursor 发生在
+            // drawUiCallback 的 tick 里)。
+            applyImGuiMouseCursor(hwnd);
+            return true;
+        }));
+    renderGraph->addChild(renderImGui);
+
+    // 事件处理器顺序：SendEventsToImGui 先消费输入(ImGui 需要的按键会标记 handled)；
+    // CloseHandler 只响应窗口关闭/终止事件 —— 它的默认 closeKey 是 Esc，必须禁用，
+    // 否则在面板弹层里按 Esc 会把整个主窗口关掉。
+    viewer->addEventHandler(vsgImGui::SendEventsToImGui::create());
+    auto closeHandler = vsg::CloseHandler::create(viewer);
+    closeHandler->closeKey = vsg::KEY_Undefined;
+    viewer->addEventHandler(closeHandler);
+
+    viewer->assignRecordAndSubmitTaskAndPresentation({commandGraph});
+    viewer->compile();
+
+    initialized = true;
+    ELOG_INFO("ImGUIMainWindow DPI scale=%.2f, vsg window=%ux%u",
+              dpiScale, window->extent2D().width, window->extent2D().height);
+    return true;
 }
 
-LRESULT CALLBACK ImGUIMainWindow::Impl::wndProc(
-    HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+bool ImGUIMainWindow::Impl::beginFrame()
 {
-    if (msg == WM_NCCREATE)
+    if (!initialized || !viewer)
     {
-        auto* createStruct = reinterpret_cast<CREATESTRUCTW*>(lParam);
-        SetWindowLongPtrW(
-            hWnd,
-            GWLP_USERDATA,
-            reinterpret_cast<LONG_PTR>(createStruct->lpCreateParams));
+        return false;
     }
 
-    auto* self = reinterpret_cast<Impl*>(
-        GetWindowLongPtrW(hWnd, GWLP_USERDATA));
-    if (self != nullptr)
+    if (!viewer->advanceToNextFrame())
     {
-        return self->handleMessage(hWnd, msg, wParam, lParam);
+        return false;
     }
 
-    return DefWindowProcW(hWnd, msg, wParam, lParam);
+    // vsg::Viewer 默认不启用多线程任务(_threading=false)：下面三步都在调用线程
+    // (主线程)同步执行，RenderImGui 的 UI 回调里对 EItem / 模型的访问因此仍是主线程。
+    viewer->handleEvents();
+    viewer->update();
+    viewer->recordAndSubmit(); // 内部由 RenderImGui 执行 NewFrame/回调/EndFrame/Render
+    viewer->present();
+    return true;
 }
 
 void ImGUIMainWindow::Impl::shutdown()
 {
-    if (device != VK_NULL_HANDLE)
+    if (!initialized && !viewer && !window)
     {
-        vkDeviceWaitIdle(device);
+        return;
     }
 
-    if (backendsInitialized)
+    // 先把 WndProc 还原给 vsg，再销毁窗口（避免销毁期间的窗口消息进到我们的桥）。
+    uninstallImeBridge(hwnd);
+
+    if (viewer)
     {
-        ImGui_ImplVulkan_Shutdown();
-        ImGui_ImplWin32_Shutdown();
-        backendsInitialized = false;
+        viewer->deviceWaitIdle();
     }
 
-    if (imguiContextCreated)
+    // 先释放 RenderImGui(其析构负责 ImGui_ImplVulkan_Shutdown + 销毁 ImPlot/ImGui
+    // 上下文)，且必须发生在 device/window 销毁之前。
+    if (renderGraph)
     {
-        ImGui::DestroyContext();
-        imguiContextCreated = false;
+        renderGraph->children.clear();
     }
+    renderImGui.reset();
+    renderGraph.reset();
+    commandGraph.reset();
+    viewer.reset();
+    window.reset();
+    hwnd = nullptr;
 
-    if (instance != VK_NULL_HANDLE && device != VK_NULL_HANDLE)
-    {
-        ImGui_ImplVulkanH_DestroyWindow(
-            instance, device, &mainWindowData, allocator);
-    }
-
-    if (surface != VK_NULL_HANDLE)
-    {
-        vkDestroySurfaceKHR(instance, surface, allocator);
-        surface = VK_NULL_HANDLE;
-    }
-
-    if (descriptorPool != VK_NULL_HANDLE)
-    {
-        vkDestroyDescriptorPool(device, descriptorPool, allocator);
-        descriptorPool = VK_NULL_HANDLE;
-    }
-
-    if (device != VK_NULL_HANDLE)
-    {
-        vkDestroyDevice(device, allocator);
-        device = VK_NULL_HANDLE;
-    }
-
-    if (instance != VK_NULL_HANDLE)
-    {
-        vkDestroyInstance(instance, allocator);
-        instance = VK_NULL_HANDLE;
-    }
-
-    if (hwnd != nullptr)
-    {
-        DestroyWindow(hwnd);
-        hwnd = nullptr;
-    }
-
-    if (classRegistered)
-    {
-        UnregisterClassW(kWindowClassName, hInstance);
-        classRegistered = false;
-    }
+    initialized = false;
 }
 
 ImGUIMainWindow::ImGUIMainWindow()
@@ -903,6 +584,11 @@ ImGUIMainWindow::~ImGUIMainWindow() = default;
 bool ImGUIMainWindow::initialize()
 {
     return m_impl->initialize();
+}
+
+void ImGUIMainWindow::setDrawCallback(std::function<void()> callback)
+{
+    m_impl->drawUiCallback = std::move(callback);
 }
 
 void ImGUIMainWindow::setCentreWindows(
@@ -923,7 +609,7 @@ bool ImGUIMainWindow::beginFrame()
 
 void ImGUIMainWindow::endFrame()
 {
-    m_impl->endFrame();
+    // 帧提交已由 beginFrame() 内的 vsg 渲染循环完成。
 }
 
 void ImGUIMainWindow::shutdown()

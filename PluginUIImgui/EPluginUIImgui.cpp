@@ -42,7 +42,7 @@ EString EPluginUIImgui::getName()
 
 EString EPluginUIImgui::getDescription()
 {
-    return EString("ImGui docking UI plugin with its own Win32/Vulkan window.");
+    return EString("ImGui docking UI plugin hosted in a VSG + vsgImGui window.");
 }
 
 void EPluginUIImgui::registThis()
@@ -73,6 +73,24 @@ void EPluginUIImgui::initThis()
     m_mainWindow->addChild(m_menu);
 
     m_visitorTick = new EUIVisitorTick();
+
+    // vsgImGui 在 RenderImGui 回调中已开启 ImGui 帧；在此回调中通过 visitor
+    // 遍历主窗口子节点，触发各面板的 tick/tickEnd 绘制。
+    m_mainWindow->setDrawCallback([this]()
+    {
+        if (m_mainWindow == nullptr || m_visitorTick == nullptr)
+        {
+            return;
+        }
+        for (size_t i = 0; i < m_mainWindow->getChildCount(); ++i)
+        {
+            EItemPtr child = m_mainWindow->getChild(static_cast<int>(i));
+            if (child != nullptr)
+            {
+                m_visitorTick->travelEItem(child);
+            }
+        }
+    });
 
     EItemPtr uiRoot = EManager::instance()->getUIRoot();
     if (uiRoot != nullptr)
@@ -218,12 +236,15 @@ void EPluginUIImgui::onMenuResetLayout()
 
 void EPluginUIImgui::onTimerTimeout()
 {
-    if (m_mainWindow == nullptr || m_visitorTick == nullptr)
+    if (m_mainWindow == nullptr)
     {
         return;
     }
 
-    m_visitorTick->travelEItem(m_mainWindow);
+    // 推进一帧 vsg：beginFrame 内部通过 vsgImGui 回调绘制 DockSpace 及子面板。
+    m_mainWindow->tickBegin();
+    m_mainWindow->tick();
+    m_mainWindow->tickEnd();
 }
 
 EPluginPtr EPluginExportFunction()
