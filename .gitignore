@@ -9,5 +9,6 @@ dist/
 CMakeUserPresets.json
 compile_commands.json
 .cache/
-Depend/
+Depend/*
+!Depend/*.zip
 install/
