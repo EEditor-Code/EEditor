@@ -3,6 +3,8 @@
 
 #include "ImGUITheme.h"
 
+#include <cmath>
+
 namespace PluginUIImgui
 {
 
@@ -10,6 +12,7 @@ namespace
 {
 
 float s_dpiScale = 1.0f;
+bool s_linearColorSpace = false;
 
 ImVec4 rgb(unsigned int value)
 {
@@ -60,6 +63,59 @@ ThemeColors makeColors()
 ThemeColors& colorsRef()
 {
     static ThemeColors colors = makeColors();
+    return colors;
+}
+
+/**sRGB 分量 → 线性(与 vsg::sRGB_to_linear / ImGuiStyle_sRGB_to_linear 的公式一致)。*/
+float srgbChannelToLinear(float value)
+{
+    if (value <= 0.04045f)
+    {
+        return value / 12.92f;
+    }
+    return std::pow((value + 0.055f) / 1.055f, 2.4f);
+}
+
+ImVec4 srgbToLinear(const ImVec4& color)
+{
+    return ImVec4(srgbChannelToLinear(color.x),
+                  srgbChannelToLinear(color.y),
+                  srgbChannelToLinear(color.z),
+                  color.w);
+}
+
+/**tokens() 在线性色彩空间模式下的颜色: 设计色(sRGB)逐通道线性化。*/
+ThemeColors& linearColorsRef()
+{
+    static ThemeColors colors = []() {
+        const ThemeColors& src = colorsRef();
+        ThemeColors c;
+        c.canvas = srgbToLinear(src.canvas);
+        c.panel = srgbToLinear(src.panel);
+        c.panelAlt = srgbToLinear(src.panelAlt);
+        c.chrome = srgbToLinear(src.chrome);
+        c.elevated = srgbToLinear(src.elevated);
+        c.input = srgbToLinear(src.input);
+        c.inputHover = srgbToLinear(src.inputHover);
+        c.inputActive = srgbToLinear(src.inputActive);
+        c.border = srgbToLinear(src.border);
+        c.borderStrong = srgbToLinear(src.borderStrong);
+        c.text = srgbToLinear(src.text);
+        c.textSecondary = srgbToLinear(src.textSecondary);
+        c.textDisabled = srgbToLinear(src.textDisabled);
+        c.accent = srgbToLinear(src.accent);
+        c.accentHover = srgbToLinear(src.accentHover);
+        c.selection = srgbToLinear(src.selection);
+        c.selectionHover = srgbToLinear(src.selectionHover);
+        c.rowHover = srgbToLinear(src.rowHover);
+        c.button = srgbToLinear(src.button);
+        c.buttonHover = srgbToLinear(src.buttonHover);
+        c.warning = srgbToLinear(src.warning);
+        c.error = srgbToLinear(src.error);
+        c.success = srgbToLinear(src.success);
+        c.treeLine = srgbToLinear(src.treeLine);
+        return c;
+    }();
     return colors;
 }
 
@@ -188,7 +244,17 @@ float dpiScale()
 
 const ThemeColors& tokens()
 {
-    return colorsRef();
+    return s_linearColorSpace ? linearColorsRef() : colorsRef();
+}
+
+void setLinearColorSpace(bool enabled)
+{
+    s_linearColorSpace = enabled;
+}
+
+bool isLinearColorSpace()
+{
+    return s_linearColorSpace;
 }
 
 ImU32 u32(const ImVec4& color)

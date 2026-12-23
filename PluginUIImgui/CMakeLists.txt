@@ -47,22 +47,17 @@ add_library(${TARGET_NAME} SHARED
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
     EXPORT_PluginUIImgui
-    VK_USE_PLATFORM_WIN32_KHR=1
-    VSG_SHARED_LIBRARY
-    VSGIMGUI_SHARED_LIBRARY
-    "IMGUI_USER_CONFIG=<vsgImGui/Export.h>")
+    VK_USE_PLATFORM_WIN32_KHR=1)
+# vsg 对象统一由 LibVsg 持有(VsgSceneUtil 单例); vsg/vsgImGui 的 include 目录、
+# VSG_SHARED_LIBRARY/VSGIMGUI_SHARED_LIBRARY/IMGUI_USER_CONFIG 宏以及 vsg/vsgImGui/Vulkan
+# 链接均由 LibVsg 以 PUBLIC 契约传递。
 target_link_libraries(${TARGET_NAME} PRIVATE
     LibCommon
-    debug "${VSG_LIB_DIR}/vsgd.lib" optimized "${VSG_LIB_DIR}/vsg.lib"
-    debug "${VSGIMGUI_LIB_DIR}/vsgImGuid.lib" optimized "${VSGIMGUI_LIB_DIR}/vsgImGui.lib"
-    Vulkan::Vulkan)
+    LibVsg)
 
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items"
-    "${VSG_INCLUDE_DIR}"
-    "${VSGIMGUI_INCLUDE_DIR}"
-    "${VSGIMGUI_INCLUDE_DIR}/vsgImGui")
+    "${CMAKE_CURRENT_SOURCE_DIR}/Items")
 
 # 运行时 vsg / vsgImGui DLL 复制到插件输出目录(ExeUI 加载插件前会把该目录加入 PATH)。
 # 按配置只拷对应的一套：Debug 用带 d 后缀的 vsg-17d.dll / vsgImGuid.dll。

@@ -50,8 +50,19 @@ float dp(float value);
 /**当前 UI 缩放。*/
 float dpiScale();
 
-/**颜色 token。*/
+/**颜色 token。
+ *  默认返回设计色(sRGB 数值)。线性色彩空间模式(见 setLinearColorSpace)下返回逐通道
+ *  线性化后的颜色, 供 sRGB 渲染目标下 PushStyleColor/drawlist 与 style.Colors 同空间使用。*/
 const ThemeColors& tokens();
+
+/**设置 tokens() 的色彩空间(默认 false = sRGB 原始设计值)。
+ *  Windows 端宿主经 vsg 渲染, 渲染目标为 sRGB: vsgImGui::RenderImGui 初始化时会把
+ *  style.Colors 整体做一次 sRGB→线性转换; 若手动 PushStyleColor / drawlist 仍用 sRGB
+ *  原始 token 值, 会被渲染管线当作线性值再编码一次 → 明显发灰变亮(菜单项悬停、对话框
+ *  子窗口底色、图标着色等全中招)。置 true 后 tokens() 返回线性色, 与 style.Colors 同空间,
+ *  渲染结果恢复设计配色。Windows 宿主在 initialize() 里调用; Web(OpenGL3)端保持默认。*/
+void setLinearColorSpace(bool enabled);
+bool isLinearColorSpace();
 
 /**ImVec4 -> ImU32。*/
 ImU32 u32(const ImVec4& color);

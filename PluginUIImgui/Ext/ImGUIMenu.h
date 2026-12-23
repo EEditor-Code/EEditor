@@ -3,6 +3,8 @@
 
 #include <Delegate/delegate.h>
 
+#include "ImGUIPluginDialog.h"
+
 namespace PluginUIImgui
 {
 
@@ -43,6 +45,9 @@ private:
     bool m_showLog = true;
     EDelegateVisibility m_onVisibilityChanged;
     EDelegateVisibility m_onResetLayout;
+
+    /**Setting → Plugins 弹出的插件列表对话框(独立类, 见 ImGUIPluginDialog)。*/
+    ImGUIPluginDialog m_pluginDialog;
 };
 
 } // namespace PluginUIImgui

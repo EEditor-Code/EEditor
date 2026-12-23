@@ -12,6 +12,8 @@
 #include <vsgImGui/imgui.h>
 #include <vsgImGui/imgui_internal.h> // DockBuilder: 内部 API, 仅在本文件使用
 
+#include <VsgSceneUtil.h> // LibVsg: vsg 上下文单例(viewer/window/commandGraph/renderGraph/renderImGui)
+
 #include "ImGUIFonts.h"
 #include "ImGUIMenu.h"
 #include "ImGUIToolBar.h"
@@ -30,37 +32,6 @@ namespace
 
 constexpr int kClientWidth = 1280;
 constexpr int kClientHeight = 720;
-
-/**vsg 日志重定向到应用 ELOG。*/
-class ImGUIVsgLogger : public vsg::Inherit<vsg::Logger, ImGUIVsgLogger>
-{
-public:
-    ImGUIVsgLogger() = default;
-
-    void flush() override {}
-
-protected:
-    void debug_implementation(const std::string_view& message) override
-    {
-        ELOG_DEBUG("VSG: %.*s", static_cast<int>(message.size()), message.data());
-    }
-    void info_implementation(const std::string_view& message) override
-    {
-        ELOG_INFO("VSG: %.*s", static_cast<int>(message.size()), message.data());
-    }
-    void warn_implementation(const std::string_view& message) override
-    {
-        ELOG_ERROR("VSG(WARN): %.*s", static_cast<int>(message.size()), message.data());
-    }
-    void error_implementation(const std::string_view& message) override
-    {
-        ELOG_ERROR("VSG: %.*s", static_cast<int>(message.size()), message.data());
-    }
-    void fatal_implementation(const std::string_view& message) override
-    {
-        ELOG_ERROR("VSG(FATAL): %.*s", static_cast<int>(message.size()), message.data());
-    }
-};
 
 /**把 ImGui 期望的光标形状落到 Win32 系统光标。
  *  vsgImGui 只有渲染集成、没有平台光标实现；vsg 的 Win32 窗口类光标恒为箭头
@@ -247,13 +218,9 @@ void uninstallImeBridge(HWND hwnd)
 
 struct ImGUIMainWindow::Impl
 {
-    vsg::ref_ptr<vsg::Viewer> viewer;
-    vsg::ref_ptr<vsg::Window> window;
-    vsg::ref_ptr<vsg::CommandGraph> commandGraph;
-    vsg::ref_ptr<vsg::RenderGraph> renderGraph;
-    vsg::ref_ptr<vsgImGui::RenderImGui> renderImGui;
-
-    HWND hwnd = nullptr; // vsg 窗口的原生句柄(用于判断光标是否在客户区)
+    // vsg 对象(viewer/window/commandGraph/renderGraph/renderImGui)不保存在本类,
+    // 统一交给 LibVsg 的 VsgSceneUtil 单例持有(见 initialize/shutdown 的 setContext/clearContext)。
+    HWND hwnd = nullptr; // vsg 窗口的原生句柄(用于光标判断与 IME 桥)
     std::function<void()> drawUiCallback;
     float dpiScale = 1.0f;
 
@@ -419,7 +386,7 @@ bool ImGUIMainWindow::Impl::initialize()
         dpiScale = 1.0f;
     }
 
-    vsg::Logger::instance() = ImGUIVsgLogger::create();
+    VsgSceneUtil::installELogLogger();
 
     auto traits = vsg::WindowTraits::create();
     traits->windowTitle = "PluginUIImgui - Dear ImGui Docking (VSG)";
@@ -428,12 +395,12 @@ bool ImGUIMainWindow::Impl::initialize()
     traits->debugLayer = false;
     traits->debugUtils = false;
 
-    viewer = vsg::Viewer::create();
-    window = vsg::Window::create(traits);
+    // vsg 对象建好后交给 LibVsg 的 VsgSceneUtil 单例统一持有(本类不再保存 vsg 成员)。
+    auto viewer = vsg::Viewer::create();
+    auto window = vsg::Window::create(traits);
     if (!window)
     {
         ELOG_ERROR("ImGUIMainWindow: failed to create vsg window");
-        viewer.reset();
         return false;
     }
     viewer->addWindow(window);
@@ -444,8 +411,8 @@ bool ImGUIMainWindow::Impl::initialize()
     }
 
     // 本插件只有 ImGui 叠加层，没有 3D 场景：RenderGraph 直接挂 RenderImGui。
-    commandGraph = vsg::CommandGraph::create(window);
-    renderGraph = vsg::RenderGraph::create(window);
+    auto commandGraph = vsg::CommandGraph::create(window);
+    auto renderGraph = vsg::RenderGraph::create(window);
     commandGraph->addChild(renderGraph);
 
     // ImGui 上下文须在 vsgImGui::RenderImGui 创建前准备好：
@@ -471,22 +438,23 @@ bool ImGUIMainWindow::Impl::initialize()
     // 子类化 vsg 窗口 WndProc，接管 WM_CHAR / WM_IME_* 文本输入。
     installImeBridge(hwnd);
 
+    // vsg 渲染目标为 sRGB: vsgImGui::RenderImGui 创建时会把 style.Colors 做一次 sRGB→线性转换,
+    // 令 tokens() 同样输出线性色, 手动 PushStyleColor/drawlist 的用色才与 style 同空间(见 ImGUITheme.h)。
+    ImGUITheme::setLinearColorSpace(true);
     ImGUITheme::apply(dpiScale);
     if (!ImGUIFonts::load())
     {
         ELOG_WARN("ImGUIFonts: fallback to ImGui default font");
     }
 
-    renderImGui = vsgImGui::RenderImGui::create(window);
+    auto renderImGui = vsgImGui::RenderImGui::create(window);
     if (!renderImGui)
     {
         ELOG_ERROR("ImGUIMainWindow: failed to create vsgImGui::RenderImGui");
+        uninstallImeBridge(hwnd);
+        hwnd = nullptr;
         ImGui::DestroyContext();
-        renderGraph.reset();
-        commandGraph.reset();
-        viewer.reset();
-        window.reset();
-        return false;
+        return false; // 局部 ref_ptr 析构: renderGraph/commandGraph/viewer/window
     }
     renderImGui->add(vsgImGui::RenderImGui::LegacyFunction(
         [this]() -> bool
@@ -516,6 +484,9 @@ bool ImGUIMainWindow::Impl::initialize()
     viewer->assignRecordAndSubmitTaskAndPresentation({commandGraph});
     viewer->compile();
 
+    // 全部 vsg 对象移交 LibVsg 单例统一持有(未来 Plugin3DVsg 等插件经 VsgSceneUtil 取用)。
+    VsgSceneUtil::instance().setContext(viewer, window, commandGraph, renderGraph, renderImGui);
+
     initialized = true;
     ELOG_INFO("ImGUIMainWindow DPI scale=%.2f, vsg window=%ux%u",
               dpiScale, window->extent2D().width, window->extent2D().height);
@@ -524,6 +495,7 @@ bool ImGUIMainWindow::Impl::initialize()
 
 bool ImGUIMainWindow::Impl::beginFrame()
 {
+    vsg::ref_ptr<vsg::Viewer> viewer = VsgSceneUtil::instance().viewer();
     if (!initialized || !viewer)
     {
         return false;
@@ -545,7 +517,8 @@ bool ImGUIMainWindow::Impl::beginFrame()
 
 void ImGUIMainWindow::Impl::shutdown()
 {
-    if (!initialized && !viewer && !window)
+    VsgSceneUtil& vsgContext = VsgSceneUtil::instance();
+    if (!initialized && !vsgContext.viewer() && !vsgContext.window())
     {
         return;
     }
@@ -553,22 +526,18 @@ void ImGUIMainWindow::Impl::shutdown()
     // 先把 WndProc 还原给 vsg，再销毁窗口（避免销毁期间的窗口消息进到我们的桥）。
     uninstallImeBridge(hwnd);
 
-    if (viewer)
+    if (vsg::ref_ptr<vsg::Viewer> viewer = vsgContext.viewer())
     {
         viewer->deviceWaitIdle();
     }
 
-    // 先释放 RenderImGui(其析构负责 ImGui_ImplVulkan_Shutdown + 销毁 ImPlot/ImGui
-    // 上下文)，且必须发生在 device/window 销毁之前。
-    if (renderGraph)
+    // 先摘掉 RenderGraph 对 RenderImGui 的引用: RenderImGui 析构负责 ImGui_ImplVulkan_Shutdown
+    // + 销毁 ImPlot/ImGui 上下文, 必须发生在 device/window 销毁之前(clearContext 内部顺序保证)。
+    if (vsg::ref_ptr<vsg::RenderGraph> renderGraph = vsgContext.renderGraph())
     {
         renderGraph->children.clear();
     }
-    renderImGui.reset();
-    renderGraph.reset();
-    commandGraph.reset();
-    viewer.reset();
-    window.reset();
+    vsgContext.clearContext();
     hwnd = nullptr;
 
     initialized = false;
