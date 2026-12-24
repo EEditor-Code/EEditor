@@ -97,6 +97,19 @@ void ImGUIToolBar::draw()
     {
         ELOG_INFO("ImGUIToolBar: Save");
     }
+    // 保存按钮右侧：Undo / Redo(open 版 LibCommon 暂无命令栈，先按占位日志处理)。
+    ImGui::SameLine();
+    if (UI::iconButton("##toolbarUndo", UiIcon::Undo, "Undo",
+                       false, true, iconFontSize))
+    {
+        ELOG_INFO("ImGUIToolBar: Undo");
+    }
+    ImGui::SameLine();
+    if (UI::iconButton("##toolbarRedo", UiIcon::Redo, "Redo",
+                       false, true, iconFontSize))
+    {
+        ELOG_INFO("ImGUIToolBar: Redo");
+    }
 
     // 步骤 5：绘制分隔线以及 Select/Move/Rotate 工具模式按钮。
     UI::verticalSeparator(separatorHeight);

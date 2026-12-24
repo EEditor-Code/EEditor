@@ -869,10 +869,6 @@ private:
 # pragma clang diagnostic ignored "-Wdocumentation"
 #endif
 
-  /// \brief Throws an exception by default
-  [[noreturn]]
-  static auto null_stub(const EDelegate*, Args...) -> R;
-
   /// \brief A stub function for statically-specific functions (or other
   ///        callables)
   ///
@@ -1057,7 +1053,7 @@ inline constexpr
 EDelegate<R(Args...)>::EDelegate()
   noexcept
   : m_empty{},
-    m_stub{&null_stub}
+    m_stub{nullptr}
 {
 
 }
@@ -1262,7 +1258,7 @@ inline constexpr DELEGATE_INLINE_VISIBILITY
 auto EDelegate<R(Args...)>::reset()
   noexcept -> void
 {
-  m_stub = &null_stub;
+  m_stub = nullptr;
 }
 
 //------------------------------------------------------------------------------
@@ -1283,6 +1279,9 @@ inline constexpr DELEGATE_INLINE_VISIBILITY
 auto EDelegate<R(Args...)>::operator()(UArgs&&...args)
   const -> R
 {
+  if (m_stub == nullptr) {
+    throw bad_delegate_call{};
+  }
   return std::invoke(m_stub, this, std::forward<UArgs>(args)...);
 }
 
@@ -1293,7 +1292,9 @@ inline constexpr DELEGATE_INLINE_VISIBILITY
 auto EDelegate<R(Args...)>::has_target()
   const noexcept -> bool
 {
-  return m_stub != &null_stub;
+  // 空委托用 nullptr 表示: 不能用模板静态函数(&null_stub)比较,
+  // 该地址在 exe 与各 DLL 中不同, 跨模块判空会误判。
+  return m_stub != nullptr;
 }
 
 template <typename R, typename...Args>
@@ -1419,15 +1420,6 @@ auto EDelegate<R(Args...)>::has_target(R2(*fn)(Args2...))
 //------------------------------------------------------------------------------
 // Stub Functions
 //------------------------------------------------------------------------------
-
-template <typename R, typename...Args>
-inline
-auto EDelegate<R(Args...)>::null_stub(const EDelegate*, Args...)
-  -> R
-{
-  // Default stub throws unconditionally
-  throw bad_delegate_call{};
-}
 
 template <typename R, typename... Args>
 template <auto Function>

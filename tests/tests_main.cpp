@@ -15,6 +15,7 @@
 #include "test_string_util.h"
 #include "test_default_init.h"
 #include "test_i18n.h"
+#include "test_ecommand_manager.h"
 
 #include <cstdio>
 #include <type_traits>
@@ -52,6 +53,7 @@ int main()
     testStringUtil();
     testDefaultInit();
     testI18n();
+    testECommandManager();
 
     if (g_failures == 0)
     {

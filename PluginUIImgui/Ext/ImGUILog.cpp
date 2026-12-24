@@ -210,9 +210,10 @@ void ImGUILog::draw()
     ELog::instance()->syncLogs(m_logGeneration, m_logCount, m_logs);
     if (m_logGeneration != previousGeneration)
     {
-        // 日志被清空过：过滤缓存整体失效。
+        // 日志被清空过：过滤缓存整体失效, 选中行也随旧索引失效。
         m_filteredIndices.clear();
         m_filterScannedCount = 0;
+        m_selectedLogIndex = -1;
     }
     if (m_lastFilter != m_filter)
     {
@@ -338,8 +339,31 @@ void ImGUILog::draw()
                 const ImVec2 timeCellPos = ImGui::GetCursorScreenPos();
                 const float timeColumnWidth = ImGui::GetColumnWidth();
                 ImGui::PushID(static_cast<int>(index));
-                ImGui::Selectable("##row", false,
-                                  ImGuiSelectableFlags_SpanAllColumns);
+                // 持久选中态: 左键点击选中该行(selected=true 由 ImGuiCol_Header 持续高亮,
+                // 不会像悬停高亮那样在右键弹出菜单、鼠标离开行后消失)。
+                const bool rowSelected =
+                    (m_selectedLogIndex == static_cast<int>(index));
+                // 选中行悬停时保持蓝色系高亮(主题的 HeaderHovered 是灰色, 直接盖掉选中色
+                // 会让悬停看起来像"选中态消失"; 与属性面板 itemSelected 的做法一致)。
+                if (rowSelected)
+                {
+                    ImGui::PushStyleColor(ImGuiCol_HeaderHovered,
+                                          tokens().selectionHover);
+                }
+                if (ImGui::Selectable("##row", rowSelected,
+                                      ImGuiSelectableFlags_SpanAllColumns))
+                {
+                    m_selectedLogIndex = static_cast<int>(index);
+                }
+                if (rowSelected)
+                {
+                    ImGui::PopStyleColor();
+                }
+                if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+                {
+                    // 右键菜单作用在该行上: 同时把选中切到该行, 弹层打开期间保持选中高亮。
+                    m_selectedLogIndex = static_cast<int>(index);
+                }
                 const ImVec2 rowMax = ImGui::GetItemRectMax();
 
                 if (ImGui::BeginPopupContextItem("##LogRowContext"))

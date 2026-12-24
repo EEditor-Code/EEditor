@@ -73,7 +73,22 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 4：绘制 Windows 菜单(控制主面板显示/隐藏，并提供恢复默认布局入口)。
+    // 步骤 4：绘制 Edit 菜单(位于 File 右侧)：Undo / Redo。
+    if (ImGui::BeginMenu("Edit"))
+    {
+        // open 版 LibCommon 暂无命令栈(ECommandManager)，先按占位日志处理，接入后改调 undo/redo。
+        if (UI::menuItem("Undo", UiIcon::Undo, "Ctrl+Z"))
+        {
+            ELOG_INFO("ImGUIMenu: Undo");
+        }
+        if (UI::menuItem("Redo", UiIcon::Redo, "Ctrl+Y"))
+        {
+            ELOG_INFO("ImGUIMenu: Redo");
+        }
+        ImGui::EndMenu();
+    }
+
+    // 步骤 5：绘制 Windows 菜单(控制主面板显示/隐藏，并提供恢复默认布局入口)。
     if (ImGui::BeginMenu("Windows"))
     {
         if (UI::menuItem("Tree", UiIcon::MenuTree, nullptr, m_showTree))
@@ -108,7 +123,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 5：绘制 Setting 菜单(位于 Windows 右侧)；Plugins 打开插件列表对话框。
+    // 步骤 6：绘制 Setting 菜单(位于 Windows 右侧)；Plugins 打开插件列表对话框。
     if (ImGui::BeginMenu("Setting"))
     {
         if (UI::menuItem("Plugins", UiIcon::Settings))
@@ -118,7 +133,7 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 6：绘制 Help 菜单。
+    // 步骤 7：绘制 Help 菜单。
     if (ImGui::BeginMenu("Help"))
     {
         if (UI::menuItem("About", UiIcon::Info))
@@ -128,11 +143,11 @@ void ImGUIMenu::draw()
         ImGui::EndMenu();
     }
 
-    // 步骤 7：绘制插件对话框。必须在主菜单栏窗口的 ID 作用域内调用(与 OpenPopup 的 ID 作用域
+    // 步骤 8：绘制插件对话框。必须在主菜单栏窗口的 ID 作用域内调用(与 OpenPopup 的 ID 作用域
     // 一致)，且不能放进 BeginMenu 块里——菜单点击后立即收起, 后续帧就画不到对话框了。
     m_pluginDialog.draw();
 
-    // 步骤 8：记录菜单栏实际高度，结束主菜单栏并恢复样式。
+    // 步骤 9：记录菜单栏实际高度，结束主菜单栏并恢复样式。
     s_menuBarHeight = ImGui::GetWindowSize().y;
     ImGui::EndMainMenuBar();
     ImGui::PopStyleVar();

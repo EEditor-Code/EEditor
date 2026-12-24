@@ -34,6 +34,7 @@ private:
     size_t m_logCount = 0;
     char m_filter[128] = {};
     bool m_autoScroll = true;
+    int m_selectedLogIndex = -1; ///< 选中行的日志下标(m_logs 内索引); -1 表示无选中
 };
 
 } // namespace PluginUIImgui
