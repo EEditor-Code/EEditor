@@ -51,13 +51,16 @@ target_compile_definitions(${TARGET_NAME} PRIVATE
 # vsg 对象统一由 LibVsg 持有(VsgSceneUtil 单例); vsg/vsgImGui 的 include 目录、
 # VSG_SHARED_LIBRARY/VSGIMGUI_SHARED_LIBRARY/IMGUI_USER_CONFIG 宏以及 vsg/vsgImGui/Vulkan
 # 链接均由 LibVsg 以 PUBLIC 契约传递。
+# imgui_md(Markdown 渲染器, 静态库, 依赖 md4c): 路径/校验见 cmake/EEDependenciesWindows.cmake。
 target_link_libraries(${TARGET_NAME} PRIVATE
     LibCommon
-    LibVsg)
+    LibVsg
+    debug "${IMGUI_MD_LIB_DIR}/imgui_mdd.lib" optimized "${IMGUI_MD_LIB_DIR}/imgui_md.lib")
 
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items")
+    "${CMAKE_CURRENT_SOURCE_DIR}/Items"
+    "${IMGUI_MD_INCLUDE_DIR}")
 
 # 运行时 vsg / vsgImGui DLL 复制到插件输出目录(ExeUI 加载插件前会把该目录加入 PATH)。
 # 按配置只拷对应的一套：Debug 用带 d 后缀的 vsg-17d.dll / vsgImGuid.dll。

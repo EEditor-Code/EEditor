@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "ImGUIPluginDialog.h"
+#include "ImGUIDialogPlugin.h"
 
 #include <Plugin/EPluginLoader.h>
 #include <ECommonDefines.h>
 
 #include "imgui.h"
+#include "imgui_md.h" // 插件详情 Markdown 渲染(imgui_md + md4c)
 #include "ImGUITheme.h"
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -24,17 +26,35 @@ const char* kDialogTitle = "Plugins###EEditorPluginDialog";
 
 } // namespace
 
-void ImGUIPluginDialog::open()
+/**插件详情 Markdown 渲染器: imgui_md 默认沿用当前字体与主题文本色, 这里仅屏蔽内嵌图片
+ *  (imgui_md 的默认 get_image 会把字体图集纹理当作 100x50 的图片画出来)。*/
+class PluginMarkdownRenderer : public imgui_md
+{
+public:
+    bool get_image(image_info&) const override
+    {
+        return false; // 插件文档暂不支持内嵌图片, 直接忽略
+    }
+};
+
+ImGUIDialogPlugin::ImGUIDialogPlugin()
+    : m_markdown(std::make_unique<PluginMarkdownRenderer>())
+{
+}
+
+ImGUIDialogPlugin::~ImGUIDialogPlugin() = default;
+
+void ImGUIDialogPlugin::open()
 {
     m_openRequested = true;
 }
 
-bool ImGUIPluginDialog::isOpen() const
+bool ImGUIDialogPlugin::isOpen() const
 {
     return m_openRequested || m_visible;
 }
 
-void ImGUIPluginDialog::draw()
+void ImGUIDialogPlugin::draw()
 {
     if (m_openRequested)
     {
@@ -51,7 +71,7 @@ void ImGUIPluginDialog::draw()
     // 模态对话框: 打开时居中、固定尺寸; 打开后允许拖动标题栏自由移动(位置只在 Appearing
     // 那帧强制居中, 之后不再每帧 SetNextWindowPos——否则拖动会被每帧拉回居中)。
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const ImVec2 dialogSize(ImGUITheme::dp(600.0f), ImGUITheme::dp(380.0f));
+    const ImVec2 dialogSize(ImGUITheme::dp(760.0f), ImGUITheme::dp(460.0f));
     ImGui::SetNextWindowSize(dialogSize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(
         ImVec2(viewport->Pos.x + (viewport->Size.x - dialogSize.x) * 0.5f,
@@ -125,19 +145,29 @@ void ImGUIPluginDialog::draw()
         {
             EString name = plugin->getName();
             EString description = plugin->getDescription();
+            EString markdown = plugin->getMarkdownDocument();
 
             ImGui::SeparatorText(name.c_str());
 
-            ImGui::PushTextWrapPos(0.0f);
-            if (!description.empty())
+            // 插件详情: 优先用 imgui_md 渲染插件提供的 Markdown 文档(Resource/README.md);
+            // 没有文档时退回纯文本描述。imgui_md 内部按 GetContentRegionAvail() 自动换行。
+            if (!markdown.empty())
             {
-                ImGui::TextUnformatted(description.c_str());
+                m_markdown->print(markdown.c_str(), markdown.c_str() + markdown.size());
             }
             else
             {
-                ImGui::TextDisabled("(no description)");
+                ImGui::PushTextWrapPos(0.0f);
+                if (!description.empty())
+                {
+                    ImGui::TextUnformatted(description.c_str());
+                }
+                else
+                {
+                    ImGui::TextDisabled("(no description)");
+                }
+                ImGui::PopTextWrapPos();
             }
-            ImGui::PopTextWrapPos();
 
             ImGui::Spacing();
             ImGui::TextDisabled("Dependencies");

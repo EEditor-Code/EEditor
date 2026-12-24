@@ -7,7 +7,7 @@
 #include <Document/EDocument.h>
 #include <UI/EUICentre.h>
 
-#include "../Ext/ImGUICentrePanel.h"
+#include "../Ext/ImGUICentre.h"
 
 class EUICentreImgui;
 typedef ESmartPtr<EUICentreImgui> EUICentreImguiPtr;
@@ -37,7 +37,7 @@ public:
     bool isClosed() const;
 
 private:
-    PluginUIImgui::ImGUICentrePanel m_panel;
+    PluginUIImgui::ImGUICentre m_panel;
     EString m_windowTitle;
     EDocumentPtr m_document;
 };

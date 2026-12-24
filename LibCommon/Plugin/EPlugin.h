@@ -36,6 +36,8 @@ public:
     virtual EString getName() = 0;
     /**插件说明(供 UI/日志显示)。*/
     virtual EString getDescription() = 0;
+    /**获取插件文档(Markdown 原文, 可空; 供插件详情对话框等用 imgui_md 渲染)。*/
+    virtual EString getMarkdownDocument();
 
     /**由 EPluginLoader 设置 DLL/SO 句柄。*/
     void setDllHandle(HandleDll dllHandle)

@@ -7,6 +7,11 @@ EPlugin::EPlugin() = default;
 
 EPlugin::~EPlugin() = default;
 
+EString EPlugin::getMarkdownDocument()
+{
+    return EString();
+}
+
 void EPlugin::addDependencyPluginName(const EString& name)
 {
     m_dependencies.push_back(name);

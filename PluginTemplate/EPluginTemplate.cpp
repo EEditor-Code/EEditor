@@ -21,6 +21,17 @@ EString EPluginTemplate::getDescription()
     return EString("A default plugin that shows the simplest plugin code structure.");
 }
 
+EString EPluginTemplate::getMarkdownDocument()
+{
+    EResource document = PluginTemplate_getResource("README.md");
+    if (!document.isValid() || document.data.empty())
+    {
+        return EString();
+    }
+    return EString(reinterpret_cast<const char*>(document.data.data()),
+                   document.data.size());
+}
+
 void EPluginTemplate::registThis()
 {
     PluginTemplate_registItem_autogen();

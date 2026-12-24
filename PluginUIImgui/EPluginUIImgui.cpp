@@ -5,6 +5,7 @@
 
 #include <Document/EManager.h>
 #include <PluginUIImgui_autogen.hpp>
+#include <PluginUIImguiResource_autogen.h>
 #include "Items/EUICentreImgui.h"
 #include "Items/EUILogImgui.h"
 #include "Items/EUIMainWindowImgui.h"
@@ -43,6 +44,17 @@ EString EPluginUIImgui::getName()
 EString EPluginUIImgui::getDescription()
 {
     return EString("ImGui docking UI plugin hosted in a VSG + vsgImGui window.");
+}
+
+EString EPluginUIImgui::getMarkdownDocument()
+{
+    EResource document = PluginUIImgui_getResource("README.md");
+    if (!document.isValid() || document.data.empty())
+    {
+        return EString();
+    }
+    return EString(reinterpret_cast<const char*>(document.data.data()),
+                   document.data.size());
 }
 
 void EPluginUIImgui::registThis()

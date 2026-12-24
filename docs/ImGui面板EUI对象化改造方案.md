@@ -6,9 +6,9 @@
 
 ```text
 ImGUIEditorLayout
-├─ ImGUITreePanel
-├─ ImGUIPropertyPanel
-└─ ImGUILogPanel
+├─ ImGUITree
+├─ ImGUIProperty
+└─ ImGUILog
 ```
 
 `ImGUIEditorLayout::draw()` 同时负责：
@@ -51,9 +51,9 @@ EUIMainWindowImgui
 
 EUIMainWindowImgui 子节点
 ├─ EUIToolBarImgui          → ImGUIToolBar
-├─ EUITreeImgui             → ImGUITreePanel
-├─ EUIPropertyImgui         → ImGUIPropertyPanel
-├─ EUILogImgui              → ImGUILogPanel
+├─ EUITreeImgui             → ImGUITree
+├─ EUIPropertyImgui         → ImGUIProperty
+├─ EUILogImgui              → ImGUILog
 └─ EUIMenuImgui             → ImGUIMenu
 ```
 
@@ -159,7 +159,7 @@ public:
     virtual void tickEnd();
 
 private:
-    PluginUIImgui::ImGUITreePanel m_panel;
+    PluginUIImgui::ImGUITree m_panel;
 };
 ```
 
@@ -191,7 +191,7 @@ public:
     virtual void tickEnd();
 
 private:
-    PluginUIImgui::ImGUIPropertyPanel m_panel;
+    PluginUIImgui::ImGUIProperty m_panel;
 };
 ```
 
@@ -218,7 +218,7 @@ public:
     virtual void tickEnd();
 
 private:
-    PluginUIImgui::ImGUILogPanel m_panel;
+    PluginUIImgui::ImGUILog m_panel;
 };
 ```
 
@@ -418,13 +418,13 @@ ETimer
      → ImGUIToolBar::draw
 
    EUITreeImgui::tick
-     → ImGUITreePanel::draw
+     → ImGUITree::draw
 
    EUIPropertyImgui::tick
-     → ImGUIPropertyPanel::draw
+     → ImGUIProperty::draw
 
    EUILogImgui::tick
-     → ImGUILogPanel::draw
+     → ImGUILog::draw
 
    EUIMenuImgui::tick
      → ImGUIMenu::draw

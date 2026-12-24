@@ -21,6 +21,7 @@ public:
 
     virtual EString getName();
     virtual EString getDescription();
+    virtual EString getMarkdownDocument();
     virtual void registThis();
 };
 

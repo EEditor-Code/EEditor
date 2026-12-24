@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "ImGUICentrePanel.h"
+#include "ImGUICentre.h"
 
 #include "ImGUIPanelWindow.h"
 #include "imgui.h"
@@ -10,17 +10,17 @@
 namespace PluginUIImgui
 {
 
-bool ImGUICentrePanel::isActivated() const
+bool ImGUICentre::isActivated() const
 {
     return m_activated;
 }
 
-bool ImGUICentrePanel::isOpen() const
+bool ImGUICentre::isOpen() const
 {
     return m_open;
 }
 
-void ImGUICentrePanel::draw(const char* windowTitle)
+void ImGUICentre::draw(const char* windowTitle)
 {
     // 步骤 1：首次绘制时聚焦窗口，使新建文档对应的 tab 自动成为当前页。
     if (m_focusPending)

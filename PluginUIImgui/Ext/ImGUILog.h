@@ -14,10 +14,10 @@ namespace PluginUIImgui
 {
 
 /**日志面板：展示 ELog 单例收集的日志信息。*/
-class ImGUILogPanel
+class ImGUILog
 {
 public:
-    ImGUILogPanel();
+    ImGUILog();
 
     void draw();
 

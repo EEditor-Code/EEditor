@@ -3,7 +3,7 @@
 
 #include <UI/EUILog.h>
 
-#include "../Ext/ImGUILogPanel.h"
+#include "../Ext/ImGUILog.h"
 
 class EUILogImgui;
 typedef ESmartPtr<EUILogImgui> EUILogImguiPtr;
@@ -25,7 +25,7 @@ public:
     bool isVisible() const;
 
 private:
-    PluginUIImgui::ImGUILogPanel m_panel;
+    PluginUIImgui::ImGUILog m_panel;
     bool m_visible = true;
 };
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "ImGUIPropertyPanel.h"
+#include "ImGUIProperty.h"
 
 #include "ImGUIFonts.h"
 #include "ImGUIPanelWindow.h"
@@ -618,12 +618,12 @@ bool finishListDragReorder(const void* owner, int count,
 
 } // namespace
 
-void ImGUIPropertyPanel::setModel(const EModelPtr& model)
+void ImGUIProperty::setModel(const EModelPtr& model)
 {
     m_model = model;
 }
 
-void ImGUIPropertyPanel::draw()
+void ImGUIProperty::draw()
 {
     // 步骤 0：从模型获取最后选中的对象，与本地当前项不同时更新。
     EItemPtr selectedItem;
@@ -897,7 +897,7 @@ void ImGUIPropertyPanel::draw()
     ImGui::End();
 }
 
-void ImGUIPropertyPanel::drawPropertyRow(const EItemMetaPropertyPtr& prop)
+void ImGUIProperty::drawPropertyRow(const EItemMetaPropertyPtr& prop)
 {
     if (prop == nullptr)
     {
@@ -992,7 +992,7 @@ void ImGUIPropertyPanel::drawPropertyRow(const EItemMetaPropertyPtr& prop)
     ImGui::PopID();
 }
 
-void ImGUIPropertyPanel::drawFunctionRow(const EItemMetaFunctionPtr& fun)
+void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
 {
     if (fun == nullptr)
     {
@@ -1121,7 +1121,7 @@ void ImGUIPropertyPanel::drawFunctionRow(const EItemMetaFunctionPtr& fun)
     ImGui::PopID();
 }
 
-void ImGUIPropertyPanel::drawPropertyValue(const EItemMetaPropertyPtr& prop)
+void ImGUIProperty::drawPropertyValue(const EItemMetaPropertyPtr& prop)
 {
     if (prop == nullptr)
     {
@@ -1216,7 +1216,7 @@ void ImGUIPropertyPanel::drawPropertyValue(const EItemMetaPropertyPtr& prop)
     }
 }
 
-bool ImGUIPropertyPanel::drawIntProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntProperty(const EItemMetaPropertyPtr& prop)
 {
     int value = prop->value.m_type == EVariant::INT ? prop->value.to_int() : 0;
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -1228,7 +1228,7 @@ bool ImGUIPropertyPanel::drawIntProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawEnumProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawEnumProperty(const EItemMetaPropertyPtr& prop)
 {
     const int current = prop->value.m_type == EVariant::INT
         ? prop->value.to_int() : 0;
@@ -1286,7 +1286,7 @@ bool ImGUIPropertyPanel::drawEnumProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawLongProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawLongProperty(const EItemMetaPropertyPtr& prop)
 {
     long value = prop->value.m_type == EVariant::LONG
         ? prop->value.to_long() : 0;
@@ -1300,7 +1300,7 @@ bool ImGUIPropertyPanel::drawLongProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
 {
     double value = prop->value.m_type == EVariant::DOUBLE
         ? prop->value.to_double() : 0.0;
@@ -1314,7 +1314,7 @@ bool ImGUIPropertyPanel::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawBoolProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawBoolProperty(const EItemMetaPropertyPtr& prop)
 {
     bool value = prop->value.m_type == EVariant::BOOL
         && prop->value.to_bool();
@@ -1326,7 +1326,7 @@ bool ImGUIPropertyPanel::drawBoolProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawVec2Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec2Property(const EItemMetaPropertyPtr& prop)
 {
     EVec2 value = prop->value.m_type == EVariant::VEC2
         ? prop->value.to_EVec2() : EVec2();
@@ -1341,7 +1341,7 @@ bool ImGUIPropertyPanel::drawVec2Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawVec3Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec3Property(const EItemMetaPropertyPtr& prop)
 {
     EVec3 value = prop->value.m_type == EVariant::VEC3
         ? prop->value.to_EVec3() : EVec3();
@@ -1357,7 +1357,7 @@ bool ImGUIPropertyPanel::drawVec3Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawVec4Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec4Property(const EItemMetaPropertyPtr& prop)
 {
     EVec4 value = prop->value.m_type == EVariant::VEC4
         ? prop->value.to_EVec4() : EVec4();
@@ -1374,7 +1374,7 @@ bool ImGUIPropertyPanel::drawVec4Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawColorProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawColorProperty(const EItemMetaPropertyPtr& prop)
 {
     EColor value = prop->value.m_type == EVariant::COLOR
         ? prop->value.to_EColor() : EColor();
@@ -1405,7 +1405,7 @@ bool ImGUIPropertyPanel::drawColorProperty(const EItemMetaPropertyPtr& prop)
     return changed;
 }
 
-bool ImGUIPropertyPanel::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
 {
     const double kPi = 3.14159265358979323846;
     EMatrix4x4 value = prop->value.m_type == EVariant::MATRIX_4X4
@@ -1626,7 +1626,7 @@ bool ImGUIPropertyPanel::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawStringProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawStringProperty(const EItemMetaPropertyPtr& prop)
 {
     const EString text = prop->value.m_type == EVariant::STRING
         ? prop->value.to_EString() : EString();
@@ -1641,7 +1641,7 @@ bool ImGUIPropertyPanel::drawStringProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawIntptrProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntptrProperty(const EItemMetaPropertyPtr& prop)
 {
     if (prop->ifItemRef)
     {
@@ -1653,7 +1653,7 @@ bool ImGUIPropertyPanel::drawIntptrProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
 {
     std::vector<EItemPtr> items;
     if (m_model != nullptr)
@@ -1726,7 +1726,7 @@ bool ImGUIPropertyPanel::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawVariantProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVariantProperty(const EItemMetaPropertyPtr& prop)
 {
     EVariant value = prop->value;
 
@@ -1819,7 +1819,7 @@ bool ImGUIPropertyPanel::drawVariantProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawIntListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntListProperty(const EItemMetaPropertyPtr& prop)
 {
     EIntList list = prop->value.m_type == EVariant::INT_LIST
         ? prop->value.to_EIntList() : EIntList();
@@ -1881,7 +1881,7 @@ bool ImGUIPropertyPanel::drawIntListProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIPropertyPanel::drawDoubleListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawDoubleListProperty(const EItemMetaPropertyPtr& prop)
 {
     EDoubleList list = prop->value.m_type == EVariant::DOUBLE_LIST
         ? prop->value.to_EDoubleList() : EDoubleList();
@@ -1943,7 +1943,7 @@ bool ImGUIPropertyPanel::drawDoubleListProperty(const EItemMetaPropertyPtr& prop
     return false;
 }
 
-bool ImGUIPropertyPanel::drawStringListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawStringListProperty(const EItemMetaPropertyPtr& prop)
 {
     EStringList list = prop->value.m_type == EVariant::STRING_LIST
         ? prop->value.to_EStringList() : EStringList();
@@ -2006,7 +2006,7 @@ bool ImGUIPropertyPanel::drawStringListProperty(const EItemMetaPropertyPtr& prop
     return false;
 }
 
-bool ImGUIPropertyPanel::drawBoolListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawBoolListProperty(const EItemMetaPropertyPtr& prop)
 {
     EBoolList list = prop->value.m_type == EVariant::BOOL_LIST
         ? prop->value.to_EBoolList() : EBoolList();

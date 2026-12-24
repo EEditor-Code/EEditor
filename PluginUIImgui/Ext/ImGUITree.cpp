@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "ImGUITreePanel.h"
+#include "ImGUITree.h"
 
 #include "ImGUIFonts.h"
 #include "ImGUIPanelWindow.h"
@@ -230,7 +230,7 @@ void drawAddGroupHeader(const char* title, float width)
 
 } // namespace
 
-bool ImGUITreePanel::drawAddPopup()
+bool ImGUITree::drawAddPopup()
 {
     // 步骤 1：从 EManager 类型树收集按插件分组的类型条目(按搜索词过滤)。
     std::vector<AddMenuGroup> groups;
@@ -313,7 +313,7 @@ bool ImGUITreePanel::drawAddPopup()
     return chosen;
 }
 
-void ImGUITreePanel::scheduleAddPopup(int parentId, const ImVec2& pos)
+void ImGUITree::scheduleAddPopup(int parentId, const ImVec2& pos)
 {
     m_addParentId = parentId;
     m_addPopupPos = pos;
@@ -321,7 +321,7 @@ void ImGUITreePanel::scheduleAddPopup(int parentId, const ImVec2& pos)
     m_pendingAddPopupOpen = true;
 }
 
-EItemPtr ImGUITreePanel::resolveAddParent() const
+EItemPtr ImGUITree::resolveAddParent() const
 {
     if (m_model == nullptr)
     {
@@ -340,7 +340,7 @@ EItemPtr ImGUITreePanel::resolveAddParent() const
     return m_model->getRoot();
 }
 
-void ImGUITreePanel::createAddItem(const EString& typeName)
+void ImGUITree::createAddItem(const EString& typeName)
 {
     EManager* manager = EManager::instance();
     if (manager == nullptr)
@@ -357,7 +357,7 @@ void ImGUITreePanel::createAddItem(const EString& typeName)
     EItemPtr newItem = manager->newItem(typeName);
     if (newItem == nullptr)
     {
-        ELOG_WARN("ImGUITreePanel: create type '%s' failed", typeName.c_str());
+        ELOG_WARN("ImGUITree: create type '%s' failed", typeName.c_str());
         return;
     }
 
@@ -369,17 +369,17 @@ void ImGUITreePanel::createAddItem(const EString& typeName)
     selectOnly(newItem->getId());
     m_forceOpenId = parent->getId();
 
-    ELOG_INFO("ImGUITreePanel: add '%s' under '%s'",
+    ELOG_INFO("ImGUITree: add '%s' under '%s'",
               newItem->getName().c_str(), parent->getName().c_str());
 }
 
-bool ImGUITreePanel::isItemSelected(int itemId) const
+bool ImGUITree::isItemSelected(int itemId) const
 {
     return std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId)
         != m_selectedIds.end();
 }
 
-void ImGUITreePanel::selectOnly(int itemId)
+void ImGUITree::selectOnly(int itemId)
 {
     m_selectedIds.clear();
     if (itemId != 0)
@@ -389,7 +389,7 @@ void ImGUITreePanel::selectOnly(int itemId)
     notifySelectionChanged();
 }
 
-void ImGUITreePanel::toggleItemSelection(int itemId)
+void ImGUITree::toggleItemSelection(int itemId)
 {
     auto it = std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId);
     if (it != m_selectedIds.end())
@@ -403,12 +403,12 @@ void ImGUITreePanel::toggleItemSelection(int itemId)
     notifySelectionChanged();
 }
 
-int ImGUITreePanel::lastSelectedId() const
+int ImGUITree::lastSelectedId() const
 {
     return m_selectedIds.empty() ? 0 : m_selectedIds.back();
 }
 
-void ImGUITreePanel::notifySelectionChanged()
+void ImGUITree::notifySelectionChanged()
 {
     if (m_model == nullptr)
     {
@@ -428,7 +428,7 @@ void ImGUITreePanel::notifySelectionChanged()
     m_model->OnSelectionChanged(selectedItems);
 }
 
-void ImGUITreePanel::pruneSelectionAfterDelete()
+void ImGUITree::pruneSelectionAfterDelete()
 {
     if (m_model == nullptr)
     {
@@ -448,7 +448,7 @@ void ImGUITreePanel::pruneSelectionAfterDelete()
     notifySelectionChanged();
 }
 
-void ImGUITreePanel::setModel(const EModelPtr& model)
+void ImGUITree::setModel(const EModelPtr& model)
 {
     // 步骤 1：保存模型引用，保证绘制期间模型存活。
     m_model = model;
@@ -459,7 +459,7 @@ void ImGUITreePanel::setModel(const EModelPtr& model)
     notifySelectionChanged();
 }
 
-bool ImGUITreePanel::isItemNameReadOnly(EItem* item) const
+bool ImGUITree::isItemNameReadOnly(EItem* item) const
 {
     if (item == nullptr)
     {
@@ -474,7 +474,7 @@ bool ImGUITreePanel::isItemNameReadOnly(EItem* item) const
     return nameProp != nullptr && nameProp->ifReadOnly;
 }
 
-void ImGUITreePanel::commitRename(EItem* item)
+void ImGUITree::commitRename(EItem* item)
 {
     const int renameId = m_renamingItemId;
     m_renamingItemId = 0;
@@ -527,18 +527,18 @@ void ImGUITreePanel::commitRename(EItem* item)
     {
         item->setName(newName);
     }
-    ELOG_INFO("ImGUITreePanel: rename item %d '%s' -> '%s'",
+    ELOG_INFO("ImGUITree: rename item %d '%s' -> '%s'",
               renameId, oldName.c_str(), newName.c_str());
 }
 
-void ImGUITreePanel::cancelRename()
+void ImGUITree::cancelRename()
 {
     m_renamingItemId = 0;
     m_renameFocusPending = false;
     m_renameBuffer[0] = '\0';
 }
 
-bool ImGUITreePanel::isVisible(EItem* item, const char* filter) const
+bool ImGUITree::isVisible(EItem* item, const char* filter) const
 {
     if (item == nullptr)
     {
@@ -563,7 +563,7 @@ bool ImGUITreePanel::isVisible(EItem* item, const char* filter) const
     return false;
 }
 
-void ImGUITreePanel::drawNode(EItem* item, const char* filter)
+void ImGUITree::drawNode(EItem* item, const char* filter)
 {
     if (item == nullptr)
     {
@@ -965,7 +965,7 @@ void ImGUITreePanel::drawNode(EItem* item, const char* filter)
     ImGui::PopID();
 }
 
-void ImGUITreePanel::draw()
+void ImGUITree::draw()
 {
     // 重命名目标被外部删除时清理编辑状态。
     if (m_renamingItemId != 0

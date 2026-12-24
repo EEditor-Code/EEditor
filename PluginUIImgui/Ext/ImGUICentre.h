@@ -8,10 +8,10 @@ namespace PluginUIImgui
 {
 
 /**中央区域面板：主窗口中心区域的空白占位控件。*/
-class ImGUICentrePanel
+class ImGUICentre
 {
 public:
-    ImGUICentrePanel() = default;
+    ImGUICentre() = default;
 
     /**以指定窗口标题绘制中央区域窗口(标题含 ### 唯一 ID 以支持多 tab)。*/
     void draw(const char* windowTitle);

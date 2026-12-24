@@ -13,10 +13,10 @@ namespace PluginUIImgui
 {
 
 /**层级树面板：遍历绑定的 EModel 对象树绘制层级结构。*/
-class ImGUITreePanel
+class ImGUITree
 {
 public:
-    ImGUITreePanel() = default;
+    ImGUITree() = default;
 
     /**绑定要显示的模型。*/
     void setModel(const EModelPtr& model);

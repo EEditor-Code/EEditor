@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
-#include "ImGUILogPanel.h"
+#include "ImGUILog.h"
 
 #include "ImGUIFonts.h"
 #include "ImGUIPanelWindow.h"
@@ -125,9 +125,9 @@ void drawBadge(ImDrawList* drawList, const ImVec2& pos,
 
 } // namespace
 
-ImGUILogPanel::ImGUILogPanel() = default;
+ImGUILog::ImGUILog() = default;
 
-std::string ImGUILogPanel::formatLine(const ELog::LogLine& line)
+std::string ImGUILog::formatLine(const ELog::LogLine& line)
 {
     char buffer[512] = {};
     std::snprintf(buffer, sizeof(buffer), "[%s][%s][%s]: %s",
@@ -136,7 +136,7 @@ std::string ImGUILogPanel::formatLine(const ELog::LogLine& line)
     return std::string(buffer);
 }
 
-void ImGUILogPanel::copyVisible() const
+void ImGUILog::copyVisible() const
 {
     std::string text;
     for (const ELog::LogLine& line : m_logs)
@@ -151,7 +151,7 @@ void ImGUILogPanel::copyVisible() const
     ImGui::SetClipboardText(text.c_str());
 }
 
-void ImGUILogPanel::saveToFile() const
+void ImGUILog::saveToFile() const
 {
     namespace fs = std::filesystem;
 
@@ -178,7 +178,7 @@ void ImGUILogPanel::saveToFile() const
     std::ofstream file(filePath, std::ios::out | std::ios::trunc);
     if (!file.is_open())
     {
-        ELOG_ERROR("ImGUILogPanel: open log file failed: %s",
+        ELOG_ERROR("ImGUILog: open log file failed: %s",
                    filePath.u8string().c_str());
         return;
     }
@@ -196,11 +196,11 @@ void ImGUILogPanel::saveToFile() const
     }
     file.close();
 
-    ELOG_INFO("ImGUILogPanel: saved %zu logs to %s",
+    ELOG_INFO("ImGUILog: saved %zu logs to %s",
               savedCount, filePath.u8string().c_str());
 }
 
-void ImGUILogPanel::draw()
+void ImGUILog::draw()
 {
     // 步骤 1：创建 Log 面板窗口(窗口类去掉 tab 左侧菜单箭头)，
     // 并增量同步 ELog 新日志到本地缓存。

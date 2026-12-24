@@ -3,7 +3,7 @@
 
 #include <UI/EUIProperty.h>
 
-#include "../Ext/ImGUIPropertyPanel.h"
+#include "../Ext/ImGUIProperty.h"
 
 class EUIPropertyImgui;
 typedef ESmartPtr<EUIPropertyImgui> EUIPropertyImguiPtr;
@@ -27,7 +27,7 @@ public:
     bool isVisible() const;
 
 private:
-    PluginUIImgui::ImGUIPropertyPanel m_panel;
+    PluginUIImgui::ImGUIProperty m_panel;
     bool m_visible = true;
 };
 

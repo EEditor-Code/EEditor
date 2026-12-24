@@ -3,7 +3,7 @@
 
 #include <UI/EUITree.h>
 
-#include "../Ext/ImGUITreePanel.h"
+#include "../Ext/ImGUITree.h"
 
 class EUITreeImgui;
 typedef ESmartPtr<EUITreeImgui> EUITreeImguiPtr;
@@ -27,7 +27,7 @@ public:
     bool isVisible() const;
 
 private:
-    PluginUIImgui::ImGUITreePanel m_panel;
+    PluginUIImgui::ImGUITree m_panel;
     bool m_visible = true;
 };
 

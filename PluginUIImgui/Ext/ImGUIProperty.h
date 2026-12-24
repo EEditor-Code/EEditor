@@ -14,10 +14,10 @@ namespace PluginUIImgui
 {
 
 /**属性面板：根据选中 EItem 的 meta 动态显示属性与函数。*/
-class ImGUIPropertyPanel
+class ImGUIProperty
 {
 public:
-    ImGUIPropertyPanel() = default;
+    ImGUIProperty() = default;
 
     /**绑定要显示的模型。*/
     void setModel(const EModelPtr& model);

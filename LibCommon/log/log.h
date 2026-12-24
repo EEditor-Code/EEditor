@@ -57,7 +57,7 @@ COMMON_DLL void log_log(int level, const char *file, int line, const char *funNa
 class COMMON_DLL ELog
 {
 public:
-    /**字段与 ImGUILogPanel::LogLine 对应。*/
+    /**字段与 ImGUILog::LogLine 对应。*/
     struct LogLine
     {
         std::string time;
