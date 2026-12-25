@@ -407,6 +407,12 @@ void EItem::setFunCreateMeta(Fun_createMeta fun)
     m_fun_createMeta = fun;
 }
 
+void EItem::setId(int id)
+{
+    m_id = id;
+    EID::ensureNextIdAbove(id);
+}
+
 EString EItem::getStrForDebug()
 {
     EString str = "EItem information:\n";

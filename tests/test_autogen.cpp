@@ -38,13 +38,25 @@ void testAutogen()
         CHECK(enumProp->enumNames.size() == static_cast<size_t>(3));
     }
 
+    // EItemRef 属性: 反射按 EVariant 的 ITEM_REF 类型通道生成(typeName = "EItemRef"),
+    // 目标类型由 EItemRef 自身的 typeName(构造中设置)表示。
     EItemMetaPropertyPtr refProp = meta->getProperty("ui_testRefItem");
     CHECK(refProp != nullptr);
     if (refProp)
     {
-        CHECK(refProp->ifItemRef);
-        CHECK(refProp->refClassName == "EItem");
+        CHECK(refProp->typeName == "EItemRef");
     }
+
+    EItemMetaPropertyPtr demoRefProp = meta->getProperty("ui_testDemoPtr");
+    CHECK(demoRefProp != nullptr);
+    if (demoRefProp)
+    {
+        CHECK(demoRefProp->typeName == "EItemRef");
+    }
+
+    // EItemDemo 构造函数中设置的 EItemRef 目标类型字符串
+    CHECK(demo.ui_testRefItem.getTypeName() == "EItem");
+    CHECK(demo.ui_testDemoPtr.getTypeName() == "EItemDemo");
 
     EItemMetaPropertyPtr variantProp = meta->getProperty("ui_testVariant");
     CHECK(variantProp != nullptr);

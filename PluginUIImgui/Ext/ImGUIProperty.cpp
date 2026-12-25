@@ -8,6 +8,8 @@
 #include "ImGUITheme.h"
 #include "ImGUIWidgets.h"
 
+#include <Document/EManager.h>
+
 #include "imgui.h"
 
 #include <algorithm>
@@ -225,7 +227,7 @@ bool propertyTypeIcon(const EItemMetaPropertyPtr& prop, UiIcon& icon)
         icon = UiIcon::TypeBoolList;
         return true;
     }
-    if (typeName == "intptr_t" && prop->ifItemRef)
+    if (typeName == "EItemRef")
     {
         icon = UiIcon::TypeRef;
         return true;
@@ -299,6 +301,10 @@ void ensureFunctionParamDefault(const EItemMetaPropertyPtr& prop)
     else if (typeName == "EBoolList")
     {
         prop->value = EVariant(EBoolList());
+    }
+    else if (typeName == "EItemRef")
+    {
+        prop->value = EVariant(EItemRef());
     }
 #ifdef _WIN32
     else if (typeName == "intptr_t")
@@ -1201,6 +1207,10 @@ void ImGUIProperty::drawPropertyValue(const EItemMetaPropertyPtr& prop)
     {
         drawBoolListProperty(prop);
     }
+    else if (typeName == "EItemRef")
+    {
+        drawItemRefProperty(prop);
+    }
     else if (typeName == "intptr_t")
     {
         drawIntptrProperty(prop);
@@ -1643,11 +1653,7 @@ bool ImGUIProperty::drawStringProperty(const EItemMetaPropertyPtr& prop)
 
 bool ImGUIProperty::drawIntptrProperty(const EItemMetaPropertyPtr& prop)
 {
-    if (prop->ifItemRef)
-    {
-        return drawItemRefProperty(prop);
-    }
-    const intptr_t raw = prop->value.m_type == EVariant::INTPTR_T
+    const intptr_t raw = prop->value.m_type == EVariant::ITEM_PTR
         ? prop->value.to_intptr_t() : 0;
     ImGui::TextDisabled("%p", reinterpret_cast<void*>(raw));
     return false;
@@ -1661,16 +1667,41 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
         collectModelItems(m_model->getRoot(), items);
     }
 
-    const intptr_t current = prop->value.m_type == EVariant::INTPTR_T
-        ? prop->value.to_intptr_t() : 0;
+    // 当前引用值: EItemRef 记录目标 id + 类型名 + 指针(未解析也可按 id 匹配)。
+    EItemRef currentRef;
+    if (prop->value.m_type == EVariant::ITEM_REF)
+    {
+        currentRef = prop->value.to_EItemRef();
+    }
+    const int currentId = currentRef.getId();
+    const EString currentTypeName = currentRef.getTypeName();
+
+    // 只显示符合 EItemRef 目标类型的 item: 按 EManager::isTypeOf 考虑父类/子类(is-a)关系;
+    // 类型名为空表示不限定类型, 显示全部。
+    if (!currentTypeName.empty())
+    {
+        EManager* manager = EManager::instance();
+        if (manager != nullptr)
+        {
+            items.erase(
+                std::remove_if(items.begin(), items.end(),
+                    [manager, &currentTypeName](const EItemPtr& item)
+                    {
+                        const EString itemTypeName =
+                            item->getOrCreatMeta()->getClassName();
+                        return !manager->isTypeOf(itemTypeName, currentTypeName);
+                    }),
+                items.end());
+        }
+    }
 
     std::vector<EString> labels;
     labels.push_back("None");
-    int currentIndex = current == 0 ? 0 : -1;
+    int currentIndex = currentId <= 0 ? 0 : -1;
     for (const EItemPtr& item : items)
     {
         labels.push_back(item->getName());
-        if (reinterpret_cast<intptr_t>(item.get()) == current)
+        if (currentId > 0 && item->getId() == currentId)
         {
             currentIndex = static_cast<int>(labels.size() - 1);
         }
@@ -1717,10 +1748,18 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
     }
     if (selected >= 0 && selected != currentIndex)
     {
-        EItem* chosen = selected == 0
-            ? nullptr : items[static_cast<size_t>(selected - 1)].get();
-        prop->setPropertyValueAndNotify(
-            EVariant(reinterpret_cast<intptr_t>(chosen)));
+        EItemRef newRef;
+        if (selected == 0)
+        {
+            // 选择 None: 保持原目标类型名, 只清掉 id/指针
+            newRef.setTypeName(currentTypeName);
+        }
+        else
+        {
+            EItem* chosen = items[static_cast<size_t>(selected - 1)].get();
+            newRef = EItemRef(chosen); // 自动带 id + 具体类型名 + 指针
+        }
+        prop->setPropertyValueAndNotify(EVariant(newRef));
         return true;
     }
     return false;

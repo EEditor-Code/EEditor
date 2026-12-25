@@ -76,7 +76,10 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         "EFileInfoPtr",
         // 泛型值: 面板侧有 WidgetVariantEVariant(类型下拉+动态子编辑器);
         // EVariant 提供 to_EVariant()/赋值, 生成模板按 value.to_EVariant() 自动拼接
-        "EVariant"
+        "EVariant",
+        // 对象引用(EItemRef): EVariant 提供 EVariant(const EItemRef&)/operator=(const EItemRef&)/
+        // to_EItemRef(), 生成模板按 value.to_EItemRef()/赋值自动拼接
+        "EItemRef"
     };
     for (size_t i = 0; i < sizeof(supported) / sizeof(supported[0]); i++)
     {
@@ -201,8 +204,7 @@ CppInfo::ClassPtr AutogenCodeGenerator::classToWrapClass(CppInfo::ClassPtr oldC 
     for(int i = 0; i < oldC->variableList.size(); i++)
     {
         CppInfo::VariablePtr var = oldC->variableList[i];
-        if(EStringUtil::left(var->name, 3) == "ui_"
-            )
+        if(EStringUtil::left(var->name, 3) == "ui_")
         {
             //ui_ 变量规则:非 private;类型受 EVariant 支持(白名单或本类枚举),
             //或为 E...Ptr 智能指针(生成代码中按 intptr_t 处理),否则跳过并告警
@@ -500,8 +502,8 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     // E...Ptr 智能指针按 intptr_t 处理:typeName 用 intptr_t,value 初始化存指针地址
     //
     // ★ 白名单优先: 像 EFileInfoPtr 这样"既是 E…Ptr 形式、又已注册为独立 EVariant 类型"的,
-    //   必须走 EVariant 正常路径 —— 否则这里会生成 value.to_intptr_t() 并置 ifItemRef=true,
-    //   面板就会给出 EItem 引用选择器(而不是文件控件), 与 EVariant 里存的实际类型也对不上。
+    //   必须走 EVariant 正常路径 —— 否则这里会生成 value.to_intptr_t() 的指针专用版本,
+    //   与 EVariant 里存的实际类型也对不上。
     //   (成员变量的取舍在收集阶段已经按同一优先级判过: 先查白名单, 再查 isEPtrType)
     bool ifPtrType = AutogenCodeGenerator::isEPtrType(var->typeName)
                      && !AutogenCodeGenerator::isEVariantSupportedType(var->typeName);
@@ -512,17 +514,6 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     temp = EStringUtil::replace(temp, "#MEMBER_VAR_VALUE_INIT#", initExpr.data());
     // accessor tag 的成员指针类型必须用真实类型(如 EItemPtr),不能是 intptr_t
     temp = EStringUtil::replace(temp, "#MemberVarRealType#", var->typeName.data());
-    // E...Ptr 成员标记为 Item 引用(面板据此提供 Item 引用选择器);
-    // 普通 intptr_t(如 m_attached 指向 Qt 树节点)保持 false, 面板仍按内嵌控件显示
-    temp = EStringUtil::replace(temp, "#PROP_IF_ITEM_REF#", ifPtrType ? "true" : "false");
-    // E...Ptr 成员的可引用类型名(声明类型去 "Ptr" 后缀, 如 E3DPointCloudPtr→E3DPointCloud);
-    // 供引用选择器按 is-a 过滤候选(EManager::isTypeOf); 非引用属性为空串
-    EString refClassName;
-    if (ifPtrType && var->typeName.size() > 3)
-    {
-        refClassName = var->typeName.substr(0, var->typeName.size() - 3);
-    }
-    temp = EStringUtil::replace(temp, "#PROP_REF_CLASS_NAME#", refClassName.data());
 
     if(ifEnum)
     {
@@ -1049,8 +1040,6 @@ void #EItemName#_construct_autogen(EItem* itemPtr)
         prop->description = "#MemberVarDescription#";
         prop->descriptionEN = "#MemberVarDescriptionEN#";
         prop->ifReadOnly = #MEMBER_IF_READ_ONLY#;
-        prop->ifItemRef = #PROP_IF_ITEM_REF#;
-        prop->refClassName = "#PROP_REF_CLASS_NAME#";
         prop->groupName = "#MemberVarGroupName#";
         prop->index = #MemberVarIndex#;
 

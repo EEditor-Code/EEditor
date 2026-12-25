@@ -130,10 +130,18 @@ EVariant::EVariant(const EBoolList& value)
     value_ptr = (intptr_t)tempPtr;
 }
 
+EVariant::EVariant(const EItemRef& value)
+{
+    this->m_type = EVariant::EVariantType::ITEM_REF;
+    auto* tempPtr = new EItemRef;
+    *tempPtr = value;
+    value_ptr = (intptr_t)tempPtr;
+}
+
 #ifdef _WIN32
 EVariant::EVariant(intptr_t value)
 {
-    this->m_type = EVariant::EVariantType::INTPTR_T;
+    this->m_type = EVariant::EVariantType::ITEM_PTR;
     value_ptr = value;
 }
 #endif
@@ -231,6 +239,12 @@ void EVariant::clear()
         else if(m_type == EVariant::EVariantType::BOOL_LIST)
         {
             auto* valuePtr = (EBoolList*)value_ptr;
+            delete valuePtr;
+            value_ptr = NULL;
+        }
+        else if(m_type == EVariant::EVariantType::ITEM_REF)
+        {
+            auto* valuePtr = (EItemRef*)value_ptr;
             delete valuePtr;
             value_ptr = NULL;
         }
@@ -490,15 +504,30 @@ EVariant& EVariant::operator=(const EBoolList& value)
     return *this;
 }
 
+EVariant& EVariant::operator=(const EItemRef& value)
+{
+    if (m_type != EVariant::EVariantType::ITEM_REF)
+        this->clear();
+
+    m_type = EVariant::EVariantType::ITEM_REF;
+    auto* refPtr = (EItemRef*)value_ptr;
+    if (refPtr == nullptr)
+        refPtr = new EItemRef();
+
+    *refPtr = value;
+    value_ptr = (intptr_t)refPtr;
+    return *this;
+}
+
 #ifdef _WIN32
 EVariant& EVariant::operator=(intptr_t value)
 {
-    if(m_type != EVariant::EVariantType::INTPTR_T)
+    if(m_type != EVariant::EVariantType::ITEM_PTR)
     {
         this->clear();
     }
 
-    m_type = EVariant::EVariantType::INTPTR_T;
+    m_type = EVariant::EVariantType::ITEM_PTR;
 
     value_ptr = value;
 
@@ -557,7 +586,7 @@ EVariant& EVariant::operator=(const EVariant& value)
         EString* tempPtr = (EString*)value.value_ptr;
         *this = *tempPtr;
     }
-    else if (m_type == EVariantType::INTPTR_T)
+    else if (m_type == EVariantType::ITEM_PTR)
     {
         this->value_ptr = value.value_ptr;
     }
@@ -588,6 +617,11 @@ EVariant& EVariant::operator=(const EVariant& value)
     else if(m_type == EVariantType::BOOL_LIST)
     {
         auto* tempPtr = (EBoolList*)value.value_ptr;
+        *this = *tempPtr;
+    }
+    else if(m_type == EVariantType::ITEM_REF)
+    {
+        auto* tempPtr = (EItemRef*)value.value_ptr;
         *this = *tempPtr;
     }
     else if(m_type == EVariantType::EMPTY)
@@ -781,6 +815,18 @@ EBoolList& EVariant::to_EBoolList()
     return *tempPtr;
 }
 
+const EItemRef& EVariant::to_EItemRef() const
+{
+    auto* tempPtr = (EItemRef*)value_ptr;
+    return *tempPtr;
+}
+
+EItemRef& EVariant::to_EItemRef()
+{
+    auto* tempPtr = (EItemRef*)value_ptr;
+    return *tempPtr;
+}
+
 EString EVariant::getStrForDebug()
 {
     EString str = "EVariant, Type=";
@@ -932,6 +978,14 @@ EString EVariant::getStrForDebug()
         }
         str += "]";
     }
+    else if(m_type == EVariantType::ITEM_REF)
+    {
+        EItemRef* tempPtr = (EItemRef*)value_ptr;
+        str += "ItemRef";
+        str += EString(" id=") + std::to_string(tempPtr->getId());
+        str += EString(" type=") + tempPtr->getTypeName();
+        str += tempPtr->isResolved() ? " resolved" : " unresolved";
+    }
     else if(m_type == EVariantType::EMPTY)
     {
         str += "Empty";
@@ -1074,6 +1128,16 @@ EString EVariant::getStrForDisplay()
             str += (*vecPtr)[i] ? "true" : "false";
         }
         str += "]";
+    }
+    else if(m_type == EVariantType::ITEM_REF)
+    {
+        EItemRef* tempPtr = (EItemRef*)value_ptr;
+        str = EString("#") + std::to_string(tempPtr->getId());
+        if (!tempPtr->getTypeName().empty())
+        {
+            str += " ";
+            str += tempPtr->getTypeName();
+        }
     }
     else if(m_type == EVariantType::EMPTY)
     {

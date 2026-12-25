@@ -3,6 +3,7 @@
 
 
 #include <Item/EItem.h>
+#include <Item/EItemRef.h>
 #include <Variant/EVariant.h>
 #include <Variant/EVec2.h>
 #include <Variant/EVec3.h>
@@ -13,9 +14,8 @@ struct EItemDemoData;
 
 /**属性类型全覆盖演示类: 声明了 EUIPropertyQt 属性面板支持的全部属性类型
  * (int/double/bool/EString/EVec2/3/4/EColor/EMatrix4x4/类内枚举/三种列表/
- *  对象引用 EItemPtr/泛型 EVariant),供新类属性定义参考。
- * 已知限制: EItemPtr(intptr_t) 与 EVariant 暂不参与属性序列化; EItemPtr 的用户
- * OnSet_/OnGet_ 不会被 autogen 调用(按 intptr_t 存取)。*/
+ *  对象引用 EItemRef/泛型 EVariant),供新类属性定义参考。
+ * 已知限制: EItemRef 与 EVariant 暂不参与属性序列化。*/
 class EItemDemo;
 typedef ESmartPtr<EItemDemo> EItemDemoPtr;
 class EItemDemo : public EItem
@@ -137,20 +137,6 @@ public:
     EBoolList ui_testBoolList;
     void OnSet_ui_testBoolList(const EBoolList& value);
     /*!
-        \brief 对象引用测试值(面板为 Item 下拉选择器; OnSet_ 不会被 autogen 调用)。
-        \~english Object reference test value (panel shows an item selector; OnSet_ is
-        not invoked by autogen).
-        \nameCN 测试对象引用
-    */
-    EItemPtr ui_testRefItem;
-    /*!
-        \brief 类型化对象引用测试值(EItemDemoPtr, 面板为 Item 下拉选择器)。
-        \~english Typed object reference test value (EItemDemoPtr, shown as an item
-        selector in the panel).
-        \nameCN 测试类引用
-    */
-    EItemDemoPtr ui_testDemoPtr;
-    /*!
         \brief 泛型值测试值(面板支持 string/int/double/bool/null 子编辑器)。
         \~english Variant test value (panel provides string/int/double/bool sub-editors).
         \nameCN 测试泛型值
@@ -169,6 +155,19 @@ public:
         \nameCN 测试加法
     */
     int ui_testAdd(int a, int b);
+    /*!
+        \brief 对象引用测试值(EItemRef, 非拥有引用; typeName 在构造中设为 EItem)。
+        \~english Object reference test value (EItemRef, non-owning reference;
+        typeName is set to "EItem" in the constructor).
+        \nameCN 测试对象引用
+    */
+    EItemRef ui_testRefItem;
+    /*!
+        \brief 类型化对象引用测试值(EItemRef, 目标类型为 EItemDemo)。
+        \~english Typed object reference test value (EItemRef targeting EItemDemo).
+        \nameCN 测试类引用
+    */
+    EItemRef ui_testDemoPtr;
 
 protected:
     EItemDemoData* m_data;

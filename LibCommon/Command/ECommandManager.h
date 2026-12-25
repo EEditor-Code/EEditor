@@ -13,8 +13,8 @@ public:
     ~ECommandManager();
     static ECommandManager* instance();
 
-    void processECommandUndoOnce();
-    void processECommandRedoOnce();
+    void processUndoOnce();
+    void processRedoOnce();
 
     void pushECommand(ECommandPtr event);
 

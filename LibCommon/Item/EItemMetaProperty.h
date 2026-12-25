@@ -35,13 +35,6 @@ struct COMMON_DLL EItemMetaProperty : public Referenced
     bool ifSyncUIEveryFrame = false;
     /**为 true 时使用 enumNames 作为枚举候选。*/
     bool ifEnum = false;
-    /**E...Ptr 成员标记(反射生成器写入): 值为指向另一 EItem 的引用,
-     * 属性面板提供 Item 引用选择器; 普通 intptr_t(如 UI 树节点指针)
-     * 保持 false, 面板按内嵌控件显示。*/
-    bool ifItemRef = false;
-    /**ifItemRef 时的可引用类型名(声明类型去掉 "Ptr", 如 EMyItemPtr→"EMyItem");
-     * 非引用属性为空串。*/
-    EString refClassName;
     /**所属属性组(通常为声明该成员的类名), 属性面板按组显示/隐藏。*/
     EString groupName;
     /**默认值 / 最小值 / 最大值(由反射或手动注册写入); 不适用时为空 EVariant。*/

@@ -107,8 +107,6 @@ inline void EItem_construct_autogen(EItem* itemPtr)
         prop->description = "唯一 ID，构造时自动分配，对象生命周期内保持不变。";
         prop->descriptionEN = "Unique identifier, assigned automatically at construction and stable for the object's lifetime.";
         prop->ifReadOnly = true;
-        prop->ifItemRef = false;
-        prop->refClassName = "";
         prop->groupName = "EItem";
         prop->index = 1;
 
@@ -130,8 +128,6 @@ inline void EItem_construct_autogen(EItem* itemPtr)
         prop->description = "项的名称(树列表与 UI 显示用)。";
         prop->descriptionEN = "Name of the item (shown in the tree and UI).";
         prop->ifReadOnly = false;
-        prop->ifItemRef = false;
-        prop->refClassName = "";
         prop->groupName = "EItem";
         prop->index = 2;
 
@@ -153,8 +149,6 @@ inline void EItem_construct_autogen(EItem* itemPtr)
         prop->description = "类型名(由具体类在构造时写入, 外部不可设置)。";
         prop->descriptionEN = "Type name of this class, written by the concrete class; not settable from outside.";
         prop->ifReadOnly = true;
-        prop->ifItemRef = false;
-        prop->refClassName = "";
         prop->groupName = "EItem";
         prop->index = 3;
 

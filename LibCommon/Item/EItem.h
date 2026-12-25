@@ -52,6 +52,9 @@ public:
      *  外部(UI/RPC/管理器)引用一律使用 id, 不要依赖对象地址; 0 表示无效。*/
     int getId() const { return m_id; }
 
+    /**设置项 ID(仅供反序列化重建等场景使用): 同时推进 EID 计数器, 避免后续新建对象撞号。*/
+    void setId(int id);
+
     /**设置项的文本描述(纯内部文本, 不参与 UI 显示与序列化)。*/
     void setDescription(const char* strName);
     /**获取项的文本描述。*/

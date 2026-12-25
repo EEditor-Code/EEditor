@@ -22,16 +22,17 @@ static const char* EItemMeta_typeStrArray[] = {
     "EColor",       // COLOR
     "EMatrix4x4",   // MATRIX_4X4
     "EString",      // STRING
-    "intptr_t",     // INTPTR_T
-    "empty",        // EMPTY
-    "EVariant",     // VARIANT
     "EIntList",     // INT_LIST
     "EDoubleList",  // DOUBLE_LIST
     "EStringList",  // STRING_LIST
-    "EBoolList"     // BOOL_LIST
+    "EBoolList",    // BOOL_LIST
+    "intptr_t",     // ITEM_PTR
+    "EItemRef",     // ITEM_REF
+    "empty",        // EMPTY
+    "EVariant"      // VARIANT
 };
 static_assert(sizeof(EItemMeta_typeStrArray) / sizeof(EItemMeta_typeStrArray[0])
-                  == EVariant::BOOL_LIST + 1,
+                  == EVariant::VARIANT + 1,
               "EItemMeta_typeStrArray must match EVariant::EVariantType");
 
 struct EItemMetaData

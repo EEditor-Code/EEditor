@@ -182,11 +182,11 @@ void testManagerEmptyStacks()
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 初始/清空后: undo 与 redo 都是空操作。
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 0);
 
@@ -213,7 +213,7 @@ void testSingleCommandUndoRedo()
     // 进入 undo 栈后由命令栈和局部变量各持有一份引用。
     CHECK(rawA->getRefCount() == 2);
 
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"A"}));
     CHECK(rec.lastUndoArg == rawA);
     CHECK(rawA->getState() == ECommand::STATE::UNDO);
@@ -221,7 +221,7 @@ void testSingleCommandUndoRedo()
     CHECK(mgr->getRedoCmdCount() == 1);
     CHECK(rawA->getRefCount() == 2);
 
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(rec.lastRedoArg == rawA);
     CHECK(rawA->getState() == ECommand::STATE::REDO);
@@ -230,22 +230,22 @@ void testSingleCommandUndoRedo()
     CHECK(rawA->getRefCount() == 2);
 
     // 反复 undo/redo 交替: 每次均执行对应委托且状态正确切换。
-    mgr->processECommandUndoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processUndoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "A"}));
     CHECK(logEquals(rec.redoLog, {"A", "A"}));
     CHECK(rawA->getState() == ECommand::STATE::REDO);
 
     // 第 3 次 undo 后撤销栈为空: 多余的 undo 为空操作, 不重复执行委托。
-    mgr->processECommandUndoOnce();
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 1);
 
     // 第 3 次 redo 后重做栈为空: 多余的 redo 为空操作。
-    mgr->processECommandRedoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -271,44 +271,44 @@ void testUndoRedoOrder()
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 连续 undo: C → B → A(后进先出)。
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"C"}));
     CHECK(cmdC->getState() == ECommand::STATE::UNDO);
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B"}));
     CHECK(cmdB->getState() == ECommand::STATE::UNDO);
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "A"}));
     CHECK(cmdA->getState() == ECommand::STATE::UNDO);
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
     // 连续 redo: A → B → C(恢复原执行顺序)。
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(cmdA->getState() == ECommand::STATE::REDO);
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B"}));
     CHECK(cmdB->getState() == ECommand::STATE::REDO);
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B", "C"}));
     CHECK(cmdC->getState() == ECommand::STATE::REDO);
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 再次全量撤销 → 全量重做: 顺序仍一致(验证 redo 栈的压入顺序)。
-    mgr->processECommandUndoOnce();
-    mgr->processECommandUndoOnce();
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
+    mgr->processUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "A", "C", "B", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
-    mgr->processECommandRedoOnce();
-    mgr->processECommandRedoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
+    mgr->processRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B", "C", "A", "B", "C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -332,36 +332,36 @@ void testInterleavedUndoRedo()
     mgr->pushECommand(cmdB);
     mgr->pushECommand(cmdC);
 
-    mgr->processECommandUndoOnce();   // undo C → (2,1)
+    mgr->processUndoOnce();   // undo C → (2,1)
     CHECK(logEquals(rec.undoLog, {"C"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 1);
 
-    mgr->processECommandRedoOnce();   // redo C → (3,0)
+    mgr->processRedoOnce();   // redo C → (3,0)
     CHECK(logEquals(rec.redoLog, {"C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processECommandUndoOnce();   // undo C → (2,1)
-    mgr->processECommandUndoOnce();   // undo B → (1,2)
+    mgr->processUndoOnce();   // undo C → (2,1)
+    mgr->processUndoOnce();   // undo B → (1,2)
     CHECK(logEquals(rec.undoLog, {"C", "C", "B"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
 
-    mgr->processECommandRedoOnce();   // redo B → (2,1)
+    mgr->processRedoOnce();   // redo B → (2,1)
     CHECK(logEquals(rec.redoLog, {"C", "B"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 1);
 
-    mgr->processECommandUndoOnce();   // undo B → (1,2)
-    mgr->processECommandUndoOnce();   // undo A → (0,3)
+    mgr->processUndoOnce();   // undo B → (1,2)
+    mgr->processUndoOnce();   // undo A → (0,3)
     CHECK(logEquals(rec.undoLog, {"C", "C", "B", "B", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
-    mgr->processECommandRedoOnce();   // redo A → (1,2)
-    mgr->processECommandRedoOnce();   // redo B → (2,1)
-    mgr->processECommandRedoOnce();   // redo C → (3,0)
+    mgr->processRedoOnce();   // redo A → (1,2)
+    mgr->processRedoOnce();   // redo B → (2,1)
+    mgr->processRedoOnce();   // redo C → (3,0)
     CHECK(logEquals(rec.redoLog, {"C", "B", "A", "B", "C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -386,8 +386,8 @@ void testPushAfterUndoClearsRedo()
     mgr->pushECommand(cmdB);
     mgr->pushECommand(cmdC);
 
-    mgr->processECommandUndoOnce();   // undo C → undo=2, redo=1
-    mgr->processECommandUndoOnce();   // undo B → undo=1, redo=2
+    mgr->processUndoOnce();   // undo C → undo=2, redo=1
+    mgr->processUndoOnce();   // undo B → undo=1, redo=2
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
 
@@ -396,20 +396,20 @@ void testPushAfterUndoClearsRedo()
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(rec.redoLog.empty());
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 后续 undo: D → A; 再 redo: A → D。
-    mgr->processECommandUndoOnce();
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "D", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 2);
 
-    mgr->processECommandRedoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "D"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -432,7 +432,7 @@ void testPushNullCommand()
     CommandRecorder rec;
     ECommandPtr cmdA = makeCommandA(rec);
     mgr->pushECommand(cmdA);
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 1);
 
@@ -441,7 +441,7 @@ void testPushNullCommand()
     CHECK(mgr->getRedoCmdCount() == 1);
 
     // redo 栈内容仍可正常重做。
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -468,20 +468,20 @@ void testMultipleDelegatesPerCommand()
     mgr->pushECommand(multi);
     mgr->pushECommand(onlyUndo);
 
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"A"}));
     CHECK(onlyUndo->getState() == ECommand::STATE::UNDO);
 
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "first", "second"}));
     CHECK(multi->getState() == ECommand::STATE::UNDO);
 
     // redo: multi 执行 first; onlyUndo 无 redo 委托, 不改日志但仍切换状态与栈。
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"first"}));
     CHECK(multi->getState() == ECommand::STATE::REDO);
 
-    mgr->processECommandRedoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.redoLog, {"first"}));
     CHECK(onlyUndo->getState() == ECommand::STATE::REDO);
     CHECK(mgr->getUndoCmdCount() == 2);
@@ -501,7 +501,7 @@ void testClearHistory()
     ECommandPtr cmdB = makeCommandB(rec);
     mgr->pushECommand(cmdA);
     mgr->pushECommand(cmdB);
-    mgr->processECommandUndoOnce();
+    mgr->processUndoOnce();
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 1);
 
@@ -513,8 +513,8 @@ void testClearHistory()
     CHECK(cmdB->getRefCount() == 1);
 
     // 清空后 undo/redo 均为空操作。
-    mgr->processECommandUndoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processUndoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.undoLog, {"B"}));
     CHECK(rec.redoLog.empty());
     CHECK(mgr->getUndoCmdCount() == 0);
@@ -522,8 +522,8 @@ void testClearHistory()
 
     // 清空后仍可正常使用。
     mgr->pushECommand(cmdA);
-    mgr->processECommandUndoOnce();
-    mgr->processECommandRedoOnce();
+    mgr->processUndoOnce();
+    mgr->processRedoOnce();
     CHECK(logEquals(rec.undoLog, {"B", "A"}));
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);

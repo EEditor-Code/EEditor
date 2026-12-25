@@ -22,7 +22,7 @@ ECommandManager* ECommandManager::instance()
     return m_instance;
 }
 
-void ECommandManager::processECommandUndoOnce()
+void ECommandManager::processUndoOnce()
 {
     if (this->m_stackCmdUndo.size() == 0)
     {
@@ -38,7 +38,7 @@ void ECommandManager::processECommandUndoOnce()
     this->m_stackCmdRedo.push(cmd);
 }
 
-void ECommandManager::processECommandRedoOnce()
+void ECommandManager::processRedoOnce()
 {
     if (this->m_stackCmdRedo.size() == 0)
     {
