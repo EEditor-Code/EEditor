@@ -48,17 +48,17 @@ EEditor 的出发点不是"少写代码"，而是把重复的代码逻辑收敛�
 
 1. **应用层**：LiteView 3D、EEditor-Json。产品之间共享内核，差异主要体现在插件组合与界面配置上。
 2. **界面层**：PluginUIQt 提供树、属性、日志、菜单、工具栏、Dock、对话框等 Qt 实现；Plugin3DVsg 提供基于 VSG/Vulkan 的 3D 视图、相机、拾取与操作器。
-3. **内核层**：LibCommon 提供 `EItem` 对象模型、`EItemMeta` 元信息、`EModel` 事件、`ECommand` 撤销、插件加载、日志、配置、文件信息等基础设施；LibReflection 提供头文件解析与代码生成能力；ExeReflection 是面向 `Items/*.h` 的生成器。
+3. **内核层**：LibCommon 提供 `ENode` 对象模型、`ENodeMeta` 元信息、`EModel` 事件、`ECommand` 撤销、插件加载、日志、配置、文件信息等基础设施；LibReflection 提供头文件解析与代码生成能力；ExeReflection 是面向 `Nodes/*.h` 的生成器。
 4. **基础功能层**：直接复用成熟生态——VulkanSceneGraph、Qt、ImGui、Clang、OpenCASCADE、Scintilla 等，不重新发明轮子，而是把它们接进统一的对象模型。
 
 这四层带来一个直接结果：**一份对象数据，可以同时出现在树、属性面板、3D 场景、序列化文件、撤销栈和 RPC 接口里。**
 
 ### 核心机制：类型 → 属性 → 反射
 
-以类 `EItemTemplateDemo` 为例：类继承 `EItem`，需要暴露给界面的成员以 `ui_` 开头，并为每个属性声明 `OnSet_` 回调；注释里用 `\brief` 写中文说明、`\~english` 写英文说明、`\nameCN` 写中文属性名。
+以类 `ENodeTemplateDemo` 为例：类继承 `ENode`，需要暴露给界面的成员以 `ui_` 开头，并为每个属性声明 `OnSet_` 回调；注释里用 `\brief` 写中文说明、`\~english` 写英文说明、`\nameCN` 写中文属性名。
 
 ```cpp
-class EItemTemplateDemo : public EItem
+class ENodeTemplateDemo : public ENode
 {
 public:
     /*!
@@ -82,26 +82,26 @@ EXxx_autogen.hpp
 EXxx_plugin_autogen.hpp
 ```
 
-里面是注册属性、绑定 getter/setter、写回默认值与类型的代码。插件在 `registThis()` 里调用生成的注册函数，`EItemMeta` 就被填充起来；属性面板、树、序列化、撤销、RPC 都从同一份元信息读取。
+里面是注册属性、绑定 getter/setter、写回默认值与类型的代码。插件在 `registThis()` 里调用生成的注册函数，`ENodeMeta` 就被填充起来；属性面板、树、序列化、撤销、RPC 都从同一份元信息读取。
 
 ![类型属性反射](docs/images/fig3-type-reflection.png)
 
-`EItemMetaProperty` 描述"这个属性是什么"，属性面板只是这些字段的一种视图：`double` 建数值框，`bool` 建复选框，类内枚举建下拉，`EColor` 建颜色按钮，`E...Ptr` 建 Item 引用选择器。
+`ENodeMetaProperty` 描述"这个属性是什么"，属性面板只是这些字段的一种视图：`double` 建数值框，`bool` 建复选框，类内枚举建下拉，`EColor` 建颜色按钮，`E...Ptr` 建 Node 引用选择器。
 
-![EItemMetaProperty 字段](docs/images/table2-metaproperty-fields.png)
+![ENodeMetaProperty 字段](docs/images/table2-metaproperty-fields.png)
 
-因为属性面板、树、序列化、撤销、RPC 都从同一个 `EItemMeta` / `EItem` 读取：
+因为属性面板、树、序列化、撤销、RPC 都从同一个 `ENodeMeta` / `ENode` 读取：
 
 - 在面板改值、在 RPC 改值，走同一条属性通道；
-- 属性变更产生统一的 `ItemChanged` 事件，树和属性面板同步刷新；
+- 属性变更产生统一的 `NodeChanged` 事件，树和属性面板同步刷新；
 - 序列化遍历属性，不需要每个类手写保存/加载；
 - 撤销栈记录属性旧值/新值，不需要每个操作写命令类。
 
 ### 让 AI 参与开发
 
-EItem 提供的机制，使得利用 AI 写 C++ 代码来扩展平台功能变得简单。以增加 EItem 子类为例，推荐两步：
+ENode 提供的机制，使得利用 AI 写 C++ 代码来扩展平台功能变得简单。以增加 ENode 子类为例，推荐两步：
 
-1. **让 AI 先读代码**：先让 AI 熟悉 `EItem` 的类定义和反射生成逻辑，从源码里读出规则，而不是靠猜。
+1. **让 AI 先读代码**：先让 AI 熟悉 `ENode` 的类定义和反射生成逻辑，从源码里读出规则，而不是靠猜。
 2. **按需求生成子类**：给出类名、属性、类型、注释规范与函数按钮需求，并约定不要修改 `LibCommon` / `LibReflection`。
 
 验收以**运行时可观察的行为**为准，而不是"编译成功"：
@@ -143,12 +143,12 @@ EEditor-open/
    ├─ CMakeLists.txt
    ├─ ECommonDefines.h         # 公共宏与依赖聚合
    ├─ DefineLibCommon.h        # 导出宏
-   ├─ Item/                    # 对象模型与元信息
-   │  ├─ EItem.*               # 对象树基类
-   │  ├─ EItem_autogen.hpp     # EItem 自身的反射注册代码
-   │  ├─ EItemMeta.*           # 类元信息（属性/方法）
-   │  ├─ EItemMetaProperty.*   # 属性元信息
-   │  └─ EItemMetaFunction.*   # 函数元信息
+   ├─ Node/                    # 对象模型与元信息
+   │  ├─ ENode.*               # 对象树基类
+   │  ├─ ENode_autogen.hpp     # ENode 自身的反射注册代码
+   │  ├─ ENodeMeta.*           # 类元信息（属性/方法）
+   │  ├─ ENodeMetaProperty.*   # 属性元信息
+   │  └─ ENodeMetaFunction.*   # 函数元信息
    ├─ FileInfo/                # 文件/目录信息与枚举
    │  └─ EFileInfo.*
    ├─ Plugin/                  # 插件接口与加载器
@@ -207,7 +207,7 @@ CMake 通过 `EMSCRIPTEN` 条件自动切换：桌面（VS/Linux）构建原有�
 
 - `Project/`：AI 生成的单页 Web 前端（Nova landing page），`eeeditor.schema.json` / `eeeditor.config.json` 描述可编辑参数，`eeeditor-preview-bridge.js` 负责预览与元素拾取
 - `WebDaemon/`：零依赖本地 Node daemon（仅监听 127.0.0.1、随机 token、REST + WebSocket Hub、写回 config/tokens.css/content）
-- `PluginWebConfig/`：在 EEditor Web（WASM）中把 schema/config 映射为 EItem 树与动态属性面板，属性修改实时推送预览，支持 Pick Element 联动选中与 Apply 写回
+- `PluginWebConfig/`：在 EEditor Web（WASM）中把 schema/config 映射为 ENode 树与动态属性面板，属性修改实时推送预览，支持 Pick Element 联动选中与 Apply 写回
 
 ```bash
 cmake --preset wasm
@@ -235,7 +235,7 @@ node skills/eeeditor-web/bin/eeeditor-web.js strip --project <项目>           
 
 ### 路线图
 
-- **里程碑 1（当前）**：LibCommon 最小可编译内核（EItem + 反射元数据 + 基础工具）。
+- **里程碑 1（当前）**：LibCommon 最小可编译内核（ENode + 反射元数据 + 基础工具）。
 - **里程碑 2**：LibReflection + ExeReflection（接回 autogen，恢复类型自动注册）。
 - **里程碑 3**：ExeCommon 示例与单测。
 - **后续**：插件化能力与更多平台模块。
@@ -298,17 +298,17 @@ EEditor does not aim to "write less code"; it converges the repetitive logic int
 
 1. **Application layer**: LiteView 3D and EEditor-Json. Products share the kernel; their differences are mainly plugin composition and UI configuration.
 2. **UI layer**: PluginUIQt provides Qt-based trees, properties, logs, menus, toolbars, docks and dialogs; Plugin3DVsg provides a VSG/Vulkan 3D view with camera, picking and manipulators.
-3. **Kernel layer**: LibCommon provides the `EItem` object model, `EItemMeta` metadata, `EModel` events, `ECommand` undo/redo, plugin loading, logging, configuration and file information; LibReflection provides header parsing and code generation; ExeReflection is the generator for `Items/*.h`.
+3. **Kernel layer**: LibCommon provides the `ENode` object model, `ENodeMeta` metadata, `EModel` events, `ECommand` undo/redo, plugin loading, logging, configuration and file information; LibReflection provides header parsing and code generation; ExeReflection is the generator for `Nodes/*.h`.
 4. **Foundation layer**: mature ecosystems are reused directly — VulkanSceneGraph, Qt, ImGui, Clang, OpenCASCADE, Scintilla — instead of reinventing wheels.
 
 The result: **one piece of object data can appear simultaneously in the tree, property panel, 3D scene, serialized file, undo stack and RPC interface.**
 
 ### Type → property → reflection
 
-Take `EItemTemplateDemo` as an example: inherit `EItem`, prefix members exposed to the UI with `ui_`, and declare an `OnSet_` callback for each property. Use `\brief` for the Chinese description, `\~english` for the English description, and `\nameCN` for the Chinese property name.
+Take `ENodeTemplateDemo` as an example: inherit `ENode`, prefix members exposed to the UI with `ui_`, and declare an `OnSet_` callback for each property. Use `\brief` for the Chinese description, `\~english` for the English description, and `\nameCN` for the Chinese property name.
 
 ```cpp
-class EItemTemplateDemo : public EItem
+class ENodeTemplateDemo : public ENode
 {
 public:
     /*!
@@ -332,26 +332,26 @@ EXxx_autogen.hpp
 EXxx_plugin_autogen.hpp
 ```
 
-They contain code that registers properties, binds getters/setters, and writes back default values and types. A plugin calls the generated registration function in `registThis()`, which populates `EItemMeta`. The property panel, tree, serialization, undo/redo and RPC all read the same metadata.
+They contain code that registers properties, binds getters/setters, and writes back default values and types. A plugin calls the generated registration function in `registThis()`, which populates `ENodeMeta`. The property panel, tree, serialization, undo/redo and RPC all read the same metadata.
 
 ![Type-property reflection](docs/images/fig3-type-reflection.png)
 
-`EItemMetaProperty` describes "what this property is". The property panel is just one view of these fields: `double` becomes a numeric editor, `bool` a checkbox, an in-class enum a combo box, `EColor` a color button, and `E...Ptr` an item-reference picker.
+`ENodeMetaProperty` describes "what this property is". The property panel is just one view of these fields: `double` becomes a numeric editor, `bool` a checkbox, an in-class enum a combo box, `EColor` a color button, and `E...Ptr` an item-reference picker.
 
-![EItemMetaProperty fields](docs/images/table2-metaproperty-fields.png)
+![ENodeMetaProperty fields](docs/images/table2-metaproperty-fields.png)
 
-Because the property panel, tree, serialization, undo/redo and RPC all read the same `EItemMeta` / `EItem`:
+Because the property panel, tree, serialization, undo/redo and RPC all read the same `ENodeMeta` / `ENode`:
 
 - editing in the panel or via RPC goes through the same property channel;
-- a property change emits a unified `ItemChanged` event, so the tree and panel refresh together;
+- a property change emits a unified `NodeChanged` event, so the tree and panel refresh together;
 - serialization walks properties, so each class does not need hand-written save/load;
 - the undo stack records old/new property values, so each operation does not need a command class.
 
 ### AI-assisted development
 
-The EItem mechanism makes it easy to extend the platform with AI-generated C++. To add an EItem subclass, two steps are recommended:
+The ENode mechanism makes it easy to extend the platform with AI-generated C++. To add an ENode subclass, two steps are recommended:
 
-1. **Let the AI read the code first**: have it study the `EItem` class definition and the reflection generation rules, so it reads the rules from source rather than guessing.
+1. **Let the AI read the code first**: have it study the `ENode` class definition and the reflection generation rules, so it reads the rules from source rather than guessing.
 2. **Generate the subclass from requirements**: provide the class name, properties, types, comment conventions and function-button needs, and require that `LibCommon` / `LibReflection` are not modified.
 
 Acceptance is based on **observable runtime behavior**, not merely "it compiles":
@@ -393,12 +393,12 @@ EEditor-open/
    ├─ CMakeLists.txt
    ├─ ECommonDefines.h         # shared macros and dependency aggregation
    ├─ DefineLibCommon.h        # export macros
-   ├─ Item/                    # object model and metadata
-   │  ├─ EItem.*               # object-tree base class
-   │  ├─ EItem_autogen.hpp     # reflection registration for EItem itself
-   │  ├─ EItemMeta.*           # class metadata (properties/functions)
-   │  ├─ EItemMetaProperty.*   # property metadata
-   │  └─ EItemMetaFunction.*   # function metadata
+   ├─ Node/                    # object model and metadata
+   │  ├─ ENode.*               # object-tree base class
+   │  ├─ ENode_autogen.hpp     # reflection registration for ENode itself
+   │  ├─ ENodeMeta.*           # class metadata (properties/functions)
+   │  ├─ ENodeMetaProperty.*   # property metadata
+   │  └─ ENodeMetaFunction.*   # function metadata
    ├─ FileInfo/                # file/directory info and enumeration
    │  └─ EFileInfo.*
    ├─ Plugin/                  # plugin interface and loader
@@ -460,7 +460,7 @@ now compile Dear ImGui from source instead of linking a prebuilt lib (Vulkan is 
 
 - `Project/`: AI-generated single-page frontend (Nova landing page) with `eeeditor.schema.json` / `eeeditor.config.json` / `eeeditor-preview-bridge.js`
 - `WebDaemon/`: zero-dependency local Node daemon (127.0.0.1 only, session token, REST + WebSocket hub, writes back config/tokens.css/content)
-- `PluginWebConfig/`: maps schema/config to an EItem tree + dynamic property inspector inside EEditor Web (WASM); live preview, Pick Element, Apply
+- `PluginWebConfig/`: maps schema/config to an ENode tree + dynamic property inspector inside EEditor Web (WASM); live preview, Pick Element, Apply
 
 ```bash
 cmake --preset wasm
@@ -483,7 +483,7 @@ node skills/eeeditor-web/bin/eeeditor-web.js strip --project <site>
 
 ### Roadmap
 
-- **Milestone 1 (current)**: minimal compilable LibCommon kernel (EItem + reflection metadata + basic utilities).
+- **Milestone 1 (current)**: minimal compilable LibCommon kernel (ENode + reflection metadata + basic utilities).
 - **Milestone 2**: LibReflection + ExeReflection (restore autogen-based type registration).
 - **Milestone 3**: ExeCommon examples and unit tests.
 - **Later**: plugin capabilities and more platform modules.

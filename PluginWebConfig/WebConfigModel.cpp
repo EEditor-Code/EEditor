@@ -6,8 +6,8 @@
 #include "WebBridge.h"
 
 #include <ECommonDefines.h>
-#include <Item/EItemMeta.h>
-#include <Item/EItemMetaProperty.h>
+#include <Node/ENodeMeta.h>
+#include <Node/ENodeMetaProperty.h>
 #include <Variant/EVariant.h>
 
 #include <nlohmann/json.hpp>
@@ -165,12 +165,12 @@ struct WebConfigModel::Impl
         double numValue = 0.0;
         bool boolValue = false;
 
-        EItem* item = nullptr;
-        EItemMetaPropertyPtr valueProp;
+        ENode* item = nullptr;
+        ENodeMetaPropertyPtr valueProp;
     };
 
     EModelPtr model;
-    std::function<void(int)> selectItemCallback;
+    std::function<void(int)> selectNodeCallback;
     std::string projectName = "Web Project";
     std::vector<std::unique_ptr<ParamState>> params;
     std::map<std::string, ParamState*> paramById;
@@ -445,7 +445,7 @@ struct WebConfigModel::Impl
             ELOG_WARN("WebConfig: no EModel attached");
             return;
         }
-        EItemPtr root = model->getRoot();
+        ENodePtr root = model->getRoot();
         if (root == nullptr)
         {
             ELOG_WARN("WebConfig: model has no root");
@@ -454,9 +454,9 @@ struct WebConfigModel::Impl
 
         // 重建前清空旧树并通知 UI 取消选中（避免属性面板访问已释放的旧项）
         root->removeChildrenAll();
-        if (selectItemCallback)
+        if (selectNodeCallback)
         {
-            selectItemCallback(0);
+            selectNodeCallback(0);
         }
         for (auto& ptr : params)
         {
@@ -466,47 +466,47 @@ struct WebConfigModel::Impl
 
         root->setName(projectName.c_str());
 
-        std::vector<std::pair<std::string, EItemPtr>> groups;
+        std::vector<std::pair<std::string, ENodePtr>> groups;
         for (auto& ptr : params)
         {
             ParamState& state = *ptr;
 
-            EItemPtr groupItem;
+            ENodePtr groupNode;
             for (auto& entry : groups)
             {
                 if (entry.first == state.group)
                 {
-                    groupItem = entry.second;
+                    groupNode = entry.second;
                     break;
                 }
             }
-            if (groupItem == nullptr && !state.group.empty())
+            if (groupNode == nullptr && !state.group.empty())
             {
-                groupItem = new EItem();
-                groupItem->setName(state.group.c_str());
-                root->addChild(groupItem);
-                groups.push_back({state.group, groupItem});
+                groupNode = new ENode();
+                groupNode->setName(state.group.c_str());
+                root->addChild(groupNode);
+                groups.push_back({state.group, groupNode});
             }
 
-            EItemPtr item(new EItem());
+            ENodePtr item(new ENode());
             item->setName(state.label.c_str());
             item->setAttached(reinterpret_cast<intptr_t>(&state));
             state.item = item.get();
-            if (groupItem != nullptr)
+            if (groupNode != nullptr)
             {
-                groupItem->addChild(item);
+                groupNode->addChild(item);
             }
             else
             {
                 root->addChild(item);
             }
 
-            EItemMetaPtr meta(new EItemMeta());
+            ENodeMetaPtr meta(new ENodeMeta());
             meta->setClassName(state.label.c_str());
             meta->setClassDescription(state.description.c_str());
 
             // ---- editable value property ----
-            EItemMetaPropertyPtr valueProp(new EItemMetaProperty());
+            ENodeMetaPropertyPtr valueProp(new ENodeMetaProperty());
             valueProp->name = "value";
             valueProp->nameCN = state.label.c_str();
             valueProp->description = state.description.c_str();
@@ -575,7 +575,7 @@ struct WebConfigModel::Impl
             state.valueProp = valueProp;
 
             // ---- readonly binding info property ----
-            EItemMetaPropertyPtr bindingProp(new EItemMetaProperty());
+            ENodeMetaPropertyPtr bindingProp(new ENodeMetaProperty());
             bindingProp->typeName = "EString";
             bindingProp->ifReadOnly = true;
             bindingProp->ifShowUI = true;
@@ -729,9 +729,9 @@ struct WebConfigModel::Impl
             return;
         }
 
-        if (matched->item != nullptr && selectItemCallback)
+        if (matched->item != nullptr && selectNodeCallback)
         {
-            selectItemCallback(matched->item->getId());
+            selectNodeCallback(matched->item->getId());
         }
         lastMessage = "Picked " + dataEeId + " -> " + matched->id;
         ELOG_INFO("WebConfig: %s", lastMessage.c_str());
@@ -769,10 +769,10 @@ WebConfigModel& WebConfigModel::instance()
 }
 
 void WebConfigModel::attach(const EModelPtr& model,
-                            std::function<void(int)> selectItemCallback)
+                            std::function<void(int)> selectNodeCallback)
 {
     m_impl->model = model;
-    m_impl->selectItemCallback = std::move(selectItemCallback);
+    m_impl->selectNodeCallback = std::move(selectNodeCallback);
 }
 
 void WebConfigModel::handleBridgeMessage(const std::string& jsonText)
@@ -890,7 +890,7 @@ std::string WebConfigModel::lastDiff() const { return m_impl->lastDiff; }
 
 void WebConfigModel::getPropertyThunk(intptr_t owner, EVariant& value)
 {
-    EItem* item = reinterpret_cast<EItem*>(owner);
+    ENode* item = reinterpret_cast<ENode*>(owner);
     if (item == nullptr)
     {
         return;
@@ -905,7 +905,7 @@ void WebConfigModel::getPropertyThunk(intptr_t owner, EVariant& value)
 
 void WebConfigModel::setPropertyThunk(intptr_t owner, const EVariant& value)
 {
-    EItem* item = reinterpret_cast<EItem*>(owner);
+    ENode* item = reinterpret_cast<ENode*>(owner);
     if (item == nullptr)
     {
         return;

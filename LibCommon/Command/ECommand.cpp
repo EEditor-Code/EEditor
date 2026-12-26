@@ -29,7 +29,7 @@ void ECommand::registRedoDelegate(EDelegateUndoRedo e)
     this->m_delegateListRedo.push_back(e);
 }
 
-void ECommand::executeUndo(EItem* item)
+void ECommand::executeUndo(ENode* item)
 {
     for (auto& d : this->m_delegateListUndo)
     {
@@ -38,7 +38,7 @@ void ECommand::executeUndo(EItem* item)
     }
 }
 
-void ECommand::executeRedo(EItem* item)
+void ECommand::executeRedo(ENode* item)
 {
     for (auto& d : this->m_delegateListRedo)
     {

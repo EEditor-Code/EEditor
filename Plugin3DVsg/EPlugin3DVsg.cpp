@@ -33,7 +33,7 @@ EString EPlugin3DVsg::getMarkdownDocument()
 
 void EPlugin3DVsg::registThis()
 {
-    Plugin3DVsg_registItem_autogen();
+    Plugin3DVsg_registNode_autogen();
     ELOG_INFO("EPlugin3DVsg is registered");
 }
 

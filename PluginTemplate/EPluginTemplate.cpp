@@ -34,7 +34,7 @@ EString EPluginTemplate::getMarkdownDocument()
 
 void EPluginTemplate::registThis()
 {
-    PluginTemplate_registItem_autogen();
+    PluginTemplate_registNode_autogen();
     EInternational::instance()->registerTable(
         getName(), "zh", PluginTemplate_getResource("i18n_zh.json"));
     ELOG_INFO("EPluginTemplate is registered (i18n entries=%zu)",

@@ -4,7 +4,7 @@
 #include <DefineLibCommon.h>
 #include <ECommonDefines.h>
 #include <Delegate/delegate.h>
-#include <Item/EItem.h>
+#include <Node/ENode.h>
 #include <Document/EDocument.h>
 
 #include <vector>
@@ -18,17 +18,17 @@ using EDelegateSwitchDocument = EDelegate<void(const EDocumentPtr&)>;
 /**关闭文档事件代理：参数为被关闭的文档。*/
 using EDelegateCloseDocument = EDelegate<void(const EDocumentPtr&)>;
 
-/**EItem 类型管理器：用 EItem 对象表示类型，维护类型树与对象创建。*/
+/**ENode 类型管理器：用 ENode 对象表示类型，维护类型树与对象创建。*/
 class COMMON_DLL EManager
 {
 public:
     static EManager* instance();
 
-    void addToItemTypeRoot(EItemPtr itemType);
+    void addToNodeTypeRoot(ENodePtr itemType);
 
-    EItemPtr getTypeRoot();
-    EItemPtr getSettingRoot();
-    EItemPtr getUIRoot();
+    ENodePtr getTypeRoot();
+    ENodePtr getSettingRoot();
+    ENodePtr getUIRoot();
 
     /**创建新文档，加入文档列表并设为当前文档。*/
     EDocumentPtr newDocument();
@@ -55,17 +55,17 @@ public:
     void unregistDelegateCloseDocument(int id);
 
     /**按类型名创建对象（工厂函数由反射注册）。*/
-    EItemPtr newItem(const EString& itemTypeName);
+    ENodePtr newNode(const EString& itemTypeName);
     /**按类型节点创建对象。*/
-    EItemPtr newItem(EItemPtr typeItemPtr);
+    ENodePtr newNode(ENodePtr typeNodePtr);
 
     /**类型 is-a 判定。*/
     bool isTypeOf(const EString& candidateType, const EString& baseType) const;
 
 protected:
-    EItemPtr m_typeRoot;
-    EItemPtr m_settingRoot;
-    EItemPtr m_uiRoot;
+    ENodePtr m_typeRoot;
+    ENodePtr m_settingRoot;
+    ENodePtr m_uiRoot;
     std::vector<EDocumentPtr> m_documents;
     EDocumentPtr m_currentDocument;
     std::vector<EDelegateNewDocument> m_newDocumentDelegates;

@@ -27,7 +27,7 @@ public:
     /**Check if a type name is an enum declared in the class (enum list of the class)*/
     static bool isEnumTypeOfClass(const EString& typeName, const CppInfo::ClassPtr& c);
 
-    /**Check if a type name is a smart pointer type like EItemPtr (starts with "E", ends with "Ptr")*/
+    /**Check if a type name is a smart pointer type like ENodePtr (starts with "E", ends with "Ptr")*/
     static bool isEPtrType(const EString& typeName);
 
     /**write a Class to a h file*/

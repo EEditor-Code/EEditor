@@ -4,9 +4,9 @@
 
 #include <Document/EManager.h>
 #include <ECommonDefines.h>
-#include <Item/EItemMeta.h>
-#include <Item/EItemMetaProperty.h>
-#include <Item/EItemVisitor.h>
+#include <Node/ENodeMeta.h>
+#include <Node/ENodeMetaProperty.h>
+#include <Node/ENodeVisitor.h>
 
 #include <cstddef>
 #include <map>
@@ -19,13 +19,13 @@ namespace
 /**节点收集访问器: 深度优先遍历 item 树, 去重收集全部节点。
  *  多父/共享子节点只收集一次(首次进入后再次访问返回 false 剪枝, 不下钻其子树);
  *  节点表顺序为先序: 根在首条, 父在子之前。*/
-class ESerializerItemVisitor : public EItemVisitor
+class ESerializerNodeVisitor : public ENodeVisitor
 {
 public:
-    bool handleEItem(EItemPtr item, int depth, EItemPtr parentItem) override
+    bool handleENode(ENodePtr item, int depth, ENodePtr parentNode) override
     {
         (void)depth;
-        (void)parentItem;
+        (void)parentNode;
 
         if (item == nullptr || m_visited.count(item.get()) != 0)
         {
@@ -36,10 +36,10 @@ public:
         return true;
     }
 
-    std::vector<EItemPtr> nodes; ///< 收集到的节点表(先序)
+    std::vector<ENodePtr> nodes; ///< 收集到的节点表(先序)
 
 private:
-    std::set<EItem*> m_visited; ///< 已收集节点(按地址去重)
+    std::set<ENode*> m_visited; ///< 已收集节点(按地址去重)
 };
 
 } // namespace
@@ -63,7 +63,7 @@ ESerializer* ESerializer::instance()
     return m_instance;
 }
 
-bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
+bool ESerializer::serialToData(ENode* root, std::vector<uint8_t>& out)
 {
     if (root == nullptr)
     {
@@ -71,17 +71,17 @@ bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
     }
 
     // 步骤 1：通过访问器深度优先遍历 item 树(共享子节点去重), 得到节点表(先序: 根在首条)。
-    ESerializerItemVisitor visitor;
-    visitor.travelEItem(EItemPtr(root));
+    ESerializerNodeVisitor visitor;
+    visitor.travelENode(ENodePtr(root));
 
     std::vector<uint8_t> data;
     ESerializeDataWriter writer(data);
 
     // 步骤 2：写节点表: [nodeCount] + 各节点记录 [id][类名][可序列化属性数] + 各属性 [名称][类型名][值]。
     writer.writeValue(static_cast<int>(visitor.nodes.size()));
-    for (const EItemPtr& node : visitor.nodes)
+    for (const ENodePtr& node : visitor.nodes)
     {
-        EItemMetaPtr meta = node->getOrCreatMeta();
+        ENodeMetaPtr meta = node->getOrCreatMeta();
         writer.writeValue(node->getId());
         writer.writeString(meta ? meta->getClassName() : EString());
 
@@ -91,7 +91,7 @@ bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
         size_t serializableCount = 0;
         for (size_t i = 0; i < propCount; ++i)
         {
-            EItemMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
+            ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
             if (prop && prop->typeName != "intptr_t")
             {
                 ++serializableCount;
@@ -101,7 +101,7 @@ bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
 
         for (size_t i = 0; i < propCount; ++i)
         {
-            EItemMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
+            ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
             if (!prop || prop->typeName == "intptr_t")
             {
                 continue;
@@ -119,17 +119,17 @@ bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
     // 步骤 3：写父子关系边表: [pairCount] + pairCount × [parentId][childId]。
     // 按节点表顺序、节点内按子索引顺序写边 → 子节点顺序与多父拓扑均保留。
     int pairCount = 0;
-    for (const EItemPtr& node : visitor.nodes)
+    for (const ENodePtr& node : visitor.nodes)
     {
         pairCount += static_cast<int>(node->getChildCount());
     }
     writer.writeValue(pairCount);
 
-    for (const EItemPtr& node : visitor.nodes)
+    for (const ENodePtr& node : visitor.nodes)
     {
         for (size_t i = 0; i < node->getChildCount(); ++i)
         {
-            EItemPtr child = node->getChild(static_cast<int>(i));
+            ENodePtr child = node->getChild(static_cast<int>(i));
             if (child != nullptr)
             {
                 writer.writeValue(node->getId());
@@ -142,7 +142,7 @@ bool ESerializer::serialToData(EItem* root, std::vector<uint8_t>& out)
     return true;
 }
 
-EItemPtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
+ENodePtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
 {
     ESerializeDataReader r(data);
     if (!r.ok())
@@ -162,8 +162,8 @@ EItemPtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
         return nullptr;
     }
 
-    std::map<int, EItemPtr> idMap;
-    EItemPtr root;
+    std::map<int, ENodePtr> idMap;
+    ENodePtr root;
 
     // 步骤 1：按节点表依次重建各节点(先序: 首条为根), 恢复 ID 与属性。
     for (int i = 0; i < nodeCount; ++i)
@@ -177,7 +177,7 @@ EItemPtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
             return nullptr;
         }
 
-        EItemPtr item = manager->newItem(className);
+        ENodePtr item = manager->newNode(className);
         if (item == nullptr)
         {
             ELOG_ERROR("ESerializer::unserialFromData: unknown type '%s'",
@@ -187,7 +187,7 @@ EItemPtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
 
         item->setId(savedId);
 
-        EItemMetaPtr meta = item->getOrCreatMeta();
+        ENodeMetaPtr meta = item->getOrCreatMeta();
         for (int p = 0; p < propCount; ++p)
         {
             EString propName;
@@ -205,8 +205,8 @@ EItemPtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
                 continue;
             }
 
-            EItemMetaPropertyPtr prop = meta ? meta->getProperty(propName)
-                                             : EItemMetaPropertyPtr();
+            ENodeMetaPropertyPtr prop = meta ? meta->getProperty(propName)
+                                             : ENodeMetaPropertyPtr();
             if (prop)
             {
                 // 反序列化恢复属性: 走 setPropertyValue(仅设值, 不通知 model)

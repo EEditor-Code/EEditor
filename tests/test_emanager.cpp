@@ -5,51 +5,51 @@
 #include <string>
 
 #include <Document/EManager.h>
-#include <Item/EItem.h>
-#include <Item/EItemMeta.h>
-#include <Item/EItemMetaFunction.h>
+#include <Node/ENode.h>
+#include <Node/ENodeMeta.h>
+#include <Node/ENodeMetaFunction.h>
 
 namespace
 {
 
-class ManagerTestItem : public EItem
+class ManagerTestNode : public ENode
 {
 public:
-    ManagerTestItem()
+    ManagerTestNode()
     {
-        m_type = "ManagerTestItem";
-        getOrCreatMeta()->setClassName("ManagerTestItem");
+        m_type = "ManagerTestNode";
+        getOrCreatMeta()->setClassName("ManagerTestNode");
     }
 };
 
-class ManagerTestFactoryFun : public EItemMetaFunction
+class ManagerTestFactoryFun : public ENodeMetaFunction
 {
 protected:
-    void callInternal(intptr_t itemPtr, ...) override
+    void callInternal(intptr_t nodePtr, ...) override
     {
         va_list args;
-        va_start(args, itemPtr);
+        va_start(args, nodePtr);
         EVariant* valueReturn = va_arg(args, EVariant*);
 
-        ManagerTestItem* newItem = new ManagerTestItem();
-        *valueReturn = reinterpret_cast<intptr_t>(newItem);
+        ManagerTestNode* newNode = new ManagerTestNode();
+        *valueReturn = reinterpret_cast<intptr_t>(newNode);
 
         va_end(args);
     }
 };
 
-EItemPtr createManagerTestType()
+ENodePtr createManagerTestType()
 {
-    EItemPtr type(new EItem());
-    type->setName("ManagerTestItem");
+    ENodePtr type(new ENode());
+    type->setName("ManagerTestNode");
 
-    EItemMetaPtr meta = type->getOrCreatMeta();
-    meta->setClassName("ManagerTestItem");
-    meta->setParentClassNames({"EItem", "Referenced"});
+    ENodeMetaPtr meta = type->getOrCreatMeta();
+    meta->setClassName("ManagerTestNode");
+    meta->setParentClassNames({"ENode", "Referenced"});
 
-    EItemMetaFunctionPtr factory(new ManagerTestFactoryFun());
-    factory->setName("ManagerTestItem_Fun_factory");
-    factory->setFunType(EItemMetaFunction::FunType::CONSTRUCTOR);
+    ENodeMetaFunctionPtr factory(new ManagerTestFactoryFun());
+    factory->setName("ManagerTestNode_Fun_factory");
+    factory->setFunType(ENodeMetaFunction::FunType::CONSTRUCTOR);
     meta->addFunction(factory);
 
     return type;
@@ -61,71 +61,71 @@ void testSingletonAndRoots()
     CHECK(manager != nullptr);
     CHECK(EManager::instance() == manager);
 
-    EItemPtr typeRoot = manager->getTypeRoot();
+    ENodePtr typeRoot = manager->getTypeRoot();
     CHECK(typeRoot != nullptr);
     CHECK(typeRoot->getName() == "TypeRoot");
 
-    EItemPtr settingRoot = manager->getSettingRoot();
+    ENodePtr settingRoot = manager->getSettingRoot();
     CHECK(settingRoot != nullptr);
     CHECK(settingRoot->getName() == "Setting Root");
 
-    EItemPtr uiRoot = manager->getUIRoot();
+    ENodePtr uiRoot = manager->getUIRoot();
     CHECK(uiRoot != nullptr);
     CHECK(uiRoot->getName() == "UI Root");
 }
 
-void testAddToItemTypeRoot()
+void testAddToNodeTypeRoot()
 {
     EManager* manager = EManager::instance();
-    EItemPtr typeRoot = manager->getTypeRoot();
+    ENodePtr typeRoot = manager->getTypeRoot();
 
     const size_t before = typeRoot->getChildCount();
-    EItemPtr type = createManagerTestType();
-    manager->addToItemTypeRoot(type);
+    ENodePtr type = createManagerTestType();
+    manager->addToNodeTypeRoot(type);
 
     CHECK(typeRoot->getChildCount() == before + 1);
     CHECK(typeRoot->getChildIndex(type) >= 0);
 }
 
-void testNewItemByTypeNode()
+void testNewNodeByTypeNode()
 {
     EManager* manager = EManager::instance();
-    EItemPtr type = createManagerTestType();
+    ENodePtr type = createManagerTestType();
 
-    EItemPtr item = manager->newItem(type);
+    ENodePtr item = manager->newNode(type);
     CHECK(item != nullptr);
     CHECK(item->getId() > 0);
-    CHECK(item->getOrCreatMeta()->getClassName() == "ManagerTestItem");
+    CHECK(item->getOrCreatMeta()->getClassName() == "ManagerTestNode");
 
     const EString expectedName =
-        "ManagerTestItem_" + std::to_string(item->getId());
+        "ManagerTestNode_" + std::to_string(item->getId());
     CHECK(item->getName() == expectedName);
 
-    CHECK(manager->newItem(EItemPtr()) == nullptr);
+    CHECK(manager->newNode(ENodePtr()) == nullptr);
 
-    EItemPtr missingFactoryType(new EItem());
-    missingFactoryType->setName("ManagerTestItemNoFactory");
-    CHECK(manager->newItem(missingFactoryType) == nullptr);
+    ENodePtr missingFactoryType(new ENode());
+    missingFactoryType->setName("ManagerTestNodeNoFactory");
+    CHECK(manager->newNode(missingFactoryType) == nullptr);
 }
 
-void testNewItemByName()
+void testNewNodeByName()
 {
     EManager* manager = EManager::instance();
-    EItemPtr type = createManagerTestType();
-    manager->addToItemTypeRoot(type);
+    ENodePtr type = createManagerTestType();
+    manager->addToNodeTypeRoot(type);
 
-    EItemPtr first = manager->newItem("ManagerTestItem");
-    EItemPtr second = manager->newItem("ManagerTestItem");
+    ENodePtr first = manager->newNode("ManagerTestNode");
+    ENodePtr second = manager->newNode("ManagerTestNode");
 
     CHECK(first != nullptr);
     CHECK(second != nullptr);
     CHECK(first->getId() != second->getId());
     CHECK(first->getName() ==
-          "ManagerTestItem_" + std::to_string(first->getId()));
+          "ManagerTestNode_" + std::to_string(first->getId()));
     CHECK(second->getName() ==
-          "ManagerTestItem_" + std::to_string(second->getId()));
+          "ManagerTestNode_" + std::to_string(second->getId()));
 
-    CHECK(manager->newItem("EManagerTestMissingType") == nullptr);
+    CHECK(manager->newNode("EManagerTestMissingType") == nullptr);
 }
 
 void testDocuments()
@@ -292,16 +292,16 @@ void testIsTypeOf()
 {
     EManager* manager = EManager::instance();
 
-    EItemPtr type = createManagerTestType();
-    manager->addToItemTypeRoot(type);
+    ENodePtr type = createManagerTestType();
+    manager->addToNodeTypeRoot(type);
 
-    CHECK(manager->isTypeOf("ManagerTestItem", "ManagerTestItem"));
-    CHECK(manager->isTypeOf("ManagerTestItem", "EItem"));
-    CHECK(manager->isTypeOf("ManagerTestItem", "Referenced"));
-    CHECK(!manager->isTypeOf("ManagerTestItem", "UnknownBase"));
-    CHECK(!manager->isTypeOf("MissingType", "EItem"));
-    CHECK(!manager->isTypeOf("", "EItem"));
-    CHECK(!manager->isTypeOf("ManagerTestItem", ""));
+    CHECK(manager->isTypeOf("ManagerTestNode", "ManagerTestNode"));
+    CHECK(manager->isTypeOf("ManagerTestNode", "ENode"));
+    CHECK(manager->isTypeOf("ManagerTestNode", "Referenced"));
+    CHECK(!manager->isTypeOf("ManagerTestNode", "UnknownBase"));
+    CHECK(!manager->isTypeOf("MissingType", "ENode"));
+    CHECK(!manager->isTypeOf("", "ENode"));
+    CHECK(!manager->isTypeOf("ManagerTestNode", ""));
 }
 
 } // namespace
@@ -309,9 +309,9 @@ void testIsTypeOf()
 void testEManager()
 {
     testSingletonAndRoots();
-    testAddToItemTypeRoot();
-    testNewItemByTypeNode();
-    testNewItemByName();
+    testAddToNodeTypeRoot();
+    testNewNodeByTypeNode();
+    testNewNodeByName();
     testDocuments();
     testNewDocumentDelegate();
     testSwitchDocumentDelegate();

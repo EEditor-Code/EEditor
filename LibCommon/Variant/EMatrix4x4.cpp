@@ -324,7 +324,7 @@ void EMatrix4x4::Frustum(float left, float right, float bottom, float top, float
     m16[15] = 0.0;
 }
 
-/* ===== 4×4 乘法与求逆(2026-10-19; 换父保持世界位姿用, 见 EItem::onReparentKeepWorld) ===== */
+/* ===== 4×4 乘法与求逆(2026-10-19; 换父保持世界位姿用, 见 ENode::onReparentKeepWorld) ===== */
 EMatrix4x4 EMatrix4x4::operator*(const EMatrix4x4& rhs) const
 {
     EMatrix4x4 r;

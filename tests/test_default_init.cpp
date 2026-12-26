@@ -1,21 +1,21 @@
 #include "test_default_init.h"
 #include "test_check.h"
 
-#include <Item/EItem.h>
-#include <Item/EItemMeta.h>
-#include <Item/EItemMetaFunction.h>
-#include <Item/EItemMetaProperty.h>
+#include <Node/ENode.h>
+#include <Node/ENodeMeta.h>
+#include <Node/ENodeMetaFunction.h>
+#include <Node/ENodeMetaProperty.h>
 
 void testDefaultInit()
 {
-    EItemMetaFunction function;
-    CHECK(function.getFunType() == EItemMetaFunction::FREE);
+    ENodeMetaFunction function;
+    CHECK(function.getFunType() == ENodeMetaFunction::FREE);
 
-    EItemMetaProperty property;
+    ENodeMetaProperty property;
     CHECK(property.m_owner == 0);
 
-    EItem first;
-    EItem second;
+    ENode first;
+    ENode second;
     CHECK(first.getId() != second.getId());
     CHECK(first.getId() >= 1);
     const int firstId = first.getId();

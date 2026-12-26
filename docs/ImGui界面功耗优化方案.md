@@ -14,7 +14,7 @@ EPluginUIImgui::initThis()
 
 ETimer(16ms)
   → EMainThreadPolling::update()
-  → EUIVisitorTick::travelEItem(m_mainWindow)
+  → EUIVisitorTick::travelENode(m_mainWindow)
   → EUIMainWindowImgui::tickBegin()
   → EUIMainWindowImgui::tick()
   → EUIMainWindowImgui::tickEnd()

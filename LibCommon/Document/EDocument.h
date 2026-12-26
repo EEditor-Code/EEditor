@@ -3,7 +3,7 @@
 
 #include <DefineLibCommon.h>
 #include <SmartPtr/ESmartPtr.h>
-#include <Item/EModel.h>
+#include <Node/EModel.h>
 
 /**文档对象: 一个文档可对应多个模型，当前先持有对象树模型。*/
 class COMMON_DLL EDocument : public Referenced

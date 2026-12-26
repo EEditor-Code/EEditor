@@ -1,16 +1,16 @@
 #ifndef E_UI_BASE_H
 #define E_UI_BASE_H
 
-#include <Item/EItem.h>
+#include <Node/ENode.h>
 #include <DefineLibCommon.h>
 
 /**
  * @brief Base class for all UI elements
  * 
- * EUIBase inherits from EItem and provides common UI functionality.
+ * EUIBase inherits from ENode and provides common UI functionality.
  * All UI components should inherit from this class.
  */
-class COMMON_DLL EUIBase : public EItem
+class COMMON_DLL EUIBase : public ENode
 {
 public:
     EUIBase();

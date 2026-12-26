@@ -25,7 +25,7 @@ add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/PluginUIImgui"
-    "${CMAKE_SOURCE_DIR}/PluginUIImgui/Items")
+    "${CMAKE_SOURCE_DIR}/PluginUIImgui/Nodes")
 
 set_target_properties(${TARGET_NAME} PROPERTIES
     OUTPUT_NAME "index"

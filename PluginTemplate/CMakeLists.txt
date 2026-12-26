@@ -8,13 +8,13 @@ add_library(${TARGET_NAME} SHARED ${PLUGIN_TEMPLATE_SRC} ${PLUGIN_TEMPLATE_HDR})
 target_compile_definitions(${TARGET_NAME} PRIVATE EXPORT_PluginTemplate)
 target_link_libraries(${TARGET_NAME} PRIVATE LibCommon)
 
-# 插件根目录：允许 #include <Items/EItemDemo.h>
+# 插件根目录：允许 #include <Nodes/ENodeDemo.h>
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}")
 
-# Items 头目录：允许 #include <EItemDemo.h>
+# Nodes 头目录：允许 #include <ENodeDemo.h>
 target_include_directories(${TARGET_NAME} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items")
+    "${CMAKE_CURRENT_SOURCE_DIR}/Nodes")
 
 if(MSVC)
     target_compile_options(${TARGET_NAME} PRIVATE /utf-8 /W3)

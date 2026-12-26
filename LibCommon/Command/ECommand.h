@@ -3,8 +3,8 @@
 
 #include <DefineLibCommon.h>
 #include <ECommonDefines.h>
-#include <Item/EItem.h>
-#include <Item/EItemMeta.h>
+#include <Node/ENode.h>
+#include <Node/ENodeMeta.h>
 #include <Delegate/delegate.h>
 #include <vector>
 #include <cstdint>
@@ -12,18 +12,18 @@
 #define STR_NEW_VALUE "newValue"
 #define STR_OLD_VALUE "oldValue"
 #define STR_TAG_PROPERTY "tagProperty"
-#define STR_TAG_ITEM "tagItem"
+#define STR_TAG_NODE "tagNode"
 #define STR_PROP_NAME "propName"
 
 class ECommand;
 /**ECommand 的引用计数智能指针。*/
 typedef ESmartPtr<ECommand> ECommandPtr;
 
-using EDelegateUndoRedo = EDelegate<void(EItem*)>;
+using EDelegateUndoRedo = EDelegate<void(ENode*)>;
 
 /**命令基类: 表示一次可撤销/重做的操作。
  * 派生命令在执行时注册 Undo/Redo 委托, 撤销/重做时按注册顺序回放。*/
-class COMMON_DLL ECommand : public EItem
+class COMMON_DLL ECommand : public ENode
 {
 public:
 
@@ -43,8 +43,8 @@ public:
     void registUndoDelegate(EDelegateUndoRedo e);
     void registRedoDelegate(EDelegateUndoRedo e);
 
-    void executeUndo(EItem* item);
-    void executeRedo(EItem* item);
+    void executeUndo(ENode* item);
+    void executeRedo(ENode* item);
 
     void setSerializedData(const std::vector<uint8_t>& data);
     const std::vector<uint8_t>& getSerializedData() const;

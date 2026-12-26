@@ -97,7 +97,7 @@ bool generatePluginAutogen(const ReflectionConfig& config,
 {
     EString content;
     content += "#include <ECommonDefines.h>\n";
-    content += "#include <Item/EItem.h>\n";
+    content += "#include <Node/ENode.h>\n";
     content += "#if EE_HAS_INCLUDE(<Document/EManager.h>)\n";
     content += "#include <Document/EManager.h>\n";
     content += "#endif\n\n";
@@ -121,15 +121,15 @@ bool generatePluginAutogen(const ReflectionConfig& config,
     content += "\n";
 
     const char* strData1 = R"(
-void #PLUGIN_NAME#_registItem_autogen()
+void #PLUGIN_NAME#_registNode_autogen()
 {
-    EItemPtr typeRoot = new EItem();
+    ENodePtr typeRoot = new ENode();
     typeRoot->setName("#PLUGIN_NAME#");
 
-    #ITEM_REGIST_CALL#
+    #NODE_REGIST_CALL#
 
 #if EE_HAS_INCLUDE(<Document/EManager.h>)
-    EManager::instance()->addToItemTypeRoot(typeRoot);
+    EManager::instance()->addToNodeTypeRoot(typeRoot);
 #else
     (void)typeRoot;
 #endif
@@ -137,7 +137,7 @@ void #PLUGIN_NAME#_registItem_autogen()
     )";
 
     const char* strData2 = R"(
-    #ITEM_NAME#_registToPlugin(typeRoot);
+    #NODE_NAME#_registToPlugin(typeRoot);
     )";
 
     EString temp1 = strData1;
@@ -148,12 +148,12 @@ void #PLUGIN_NAME#_registItem_autogen()
     {
         EString temp3 = strData2;
         temp3 = EStringUtil::replace(
-            temp3, "#ITEM_NAME#",
+            temp3, "#NODE_NAME#",
             ReflectionConfig::classNameFromHeader(header).data());
         temp2 += temp3;
     }
 
-    temp1 = EStringUtil::replace(temp1, "#ITEM_REGIST_CALL#", temp2.data());
+    temp1 = EStringUtil::replace(temp1, "#NODE_REGIST_CALL#", temp2.data());
     content += temp1;
 
     const EString fileName = outPutDir + "/" + config.pluginName + "_autogen.hpp";

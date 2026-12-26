@@ -1,12 +1,12 @@
 #include "test_check.h"
 #include "test_smart_ptr.h"
-#include "test_eitem_tree.h"
-#include "test_eitem_model.h"
+#include "test_enode_tree.h"
+#include "test_enode_model.h"
 #include "test_emanager.h"
 #include "test_eid.h"
 #include "test_etimer.h"
 #include "test_emainthreadpolling.h"
-#include "test_eitem_meta.h"
+#include "test_enode_meta.h"
 #include "test_autogen.h"
 #include "test_reflection_cache.h"
 #include "test_file_info.h"
@@ -20,31 +20,31 @@
 #include <cstdio>
 #include <type_traits>
 
-#include <Item/EItem.h>
-#include <Item/EItemMeta.h>
-#include <Item/EItemMetaFunction.h>
+#include <Node/ENode.h>
+#include <Node/ENodeMeta.h>
+#include <Node/ENodeMetaFunction.h>
 
 int g_failures = 0;
 
-static_assert(!std::is_copy_constructible<EItem>::value, "EItem must not be copyable");
-static_assert(!std::is_copy_assignable<EItem>::value, "EItem must not be copy-assignable");
-static_assert(!std::is_copy_constructible<EItemMeta>::value, "EItemMeta must not be copyable");
-static_assert(!std::is_copy_assignable<EItemMeta>::value, "EItemMeta must not be copy-assignable");
-static_assert(!std::is_copy_constructible<EItemMetaFunction>::value,
-              "EItemMetaFunction must not be copyable");
-static_assert(!std::is_copy_assignable<EItemMetaFunction>::value,
-              "EItemMetaFunction must not be copy-assignable");
+static_assert(!std::is_copy_constructible<ENode>::value, "ENode must not be copyable");
+static_assert(!std::is_copy_assignable<ENode>::value, "ENode must not be copy-assignable");
+static_assert(!std::is_copy_constructible<ENodeMeta>::value, "ENodeMeta must not be copyable");
+static_assert(!std::is_copy_assignable<ENodeMeta>::value, "ENodeMeta must not be copy-assignable");
+static_assert(!std::is_copy_constructible<ENodeMetaFunction>::value,
+              "ENodeMetaFunction must not be copyable");
+static_assert(!std::is_copy_assignable<ENodeMetaFunction>::value,
+              "ENodeMetaFunction must not be copy-assignable");
 
 int main()
 {
     testSmartPtrDynamicCast();
-    testEItemTree();
+    testENodeTree();
     testEModel();
     testEManager();
     testEID();
     testETimer();
     testEMainThreadPolling();
-    testEItemMeta();
+    testENodeMeta();
     testAutogen();
     testReflectionCache();
     testFileInfo();

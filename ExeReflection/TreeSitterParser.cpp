@@ -1323,7 +1323,7 @@ Result collectFile(const std::string& filePath,
     }
 
     // 跨头父类条目: Autogen 用 mapClassPtr 过滤 parentNameList,
-    // 祖先缺席会丢掉 #EItemParentNames# 链(EItem/Referenced 等)
+    // 祖先缺席会丢掉 #ENodeParentNames# 链(ENode/Referenced 等)
     for (const auto& kv : index)
     {
         if (result.collection->mapClassPtr.find(kv.first)

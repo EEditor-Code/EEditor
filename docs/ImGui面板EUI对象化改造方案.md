@@ -106,8 +106,8 @@ protected:
 
 EEditor2 完整版本依赖：
 
-- `EItemModel`
-- `EItemEvent`
+- `ENodeModel`
+- `ENodeEvent`
 - `ECommand`
 - `ECommandManager`
 - 选择、删除、移动、undo/redo 等模型能力
@@ -139,7 +139,7 @@ public:
 新增：
 
 ```text
-PluginUIImgui/Items/
+PluginUIImgui/Nodes/
 ├─ EUITreeImgui.h/.cpp
 ├─ EUIPropertyImgui.h/.cpp
 └─ EUILogImgui.h/.cpp
@@ -403,7 +403,7 @@ ToolBar
 ```text
 ETimer
 → EPluginUIImgui::onTimerTimeout
-→ EUIVisitorTick::travelEItem(EUIMainWindowImgui)
+→ EUIVisitorTick::travelENode(EUIMainWindowImgui)
 
    EUIMainWindowImgui::tickBegin
      → ImGUIMainWindow::beginFrame
@@ -466,7 +466,7 @@ ImGUIToolBar::toolbarHeight();
 
 - 删除 `ImGUIEditorLayout.*` 后，递归 glob 会自动排除旧文件；
 - 新增 Items 类会被 `PluginUIImgui/CMakeLists.txt` 递归收集；
-- `ee_add_reflection` 会自动扫描 `Items/*.h`，无需额外修改反射配置。
+- `ee_add_reflection` 会自动扫描 `Nodes/*.h`，无需额外修改反射配置。
 
 ### 9.5 不要直接复制完整 EEditor2 EUITree/EUIProperty
 

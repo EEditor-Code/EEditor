@@ -191,7 +191,7 @@ bool ESerializeDataReader::readVariant(EVariant& v)
         v = val;
         break;
     }
-    case EVariant::ITEM_PTR:
+    case EVariant::NODE_PTR:
     {
         intptr_t val = 0;
         if (!readValue(val))
@@ -200,7 +200,7 @@ bool ESerializeDataReader::readVariant(EVariant& v)
         }
         // 直接写字段(operator=(intptr_t) 仅在 _WIN32 下提供)
         v.clear();
-        v.m_type = EVariant::ITEM_PTR;
+        v.m_type = EVariant::NODE_PTR;
         v.value_ptr = val;
         break;
     }

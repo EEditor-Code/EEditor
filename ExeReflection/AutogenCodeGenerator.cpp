@@ -77,9 +77,9 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         // 泛型值: 面板侧有 WidgetVariantEVariant(类型下拉+动态子编辑器);
         // EVariant 提供 to_EVariant()/赋值, 生成模板按 value.to_EVariant() 自动拼接
         "EVariant",
-        // 对象引用(EItemRef): EVariant 提供 EVariant(const EItemRef&)/operator=(const EItemRef&)/
-        // to_EItemRef(), 生成模板按 value.to_EItemRef()/赋值自动拼接
-        "EItemRef"
+        // 对象引用(ENodeRef): EVariant 提供 EVariant(const ENodeRef&)/operator=(const ENodeRef&)/
+        // to_ENodeRef(), 生成模板按 value.to_ENodeRef()/赋值自动拼接
+        "ENodeRef"
     };
     for (size_t i = 0; i < sizeof(supported) / sizeof(supported[0]); i++)
     {
@@ -103,7 +103,7 @@ bool AutogenCodeGenerator::isEnumTypeOfClass(const EString& typeName, const CppI
 
 bool AutogenCodeGenerator::isEPtrType(const EString& typeName)
 {
-    // E 开头、Ptr 结尾的智能指针类型(如 EItemPtr、ESensorPtr),
+    // E 开头、Ptr 结尾的智能指针类型(如 ENodePtr、ESensorPtr),
     // 生成代码中按 EVariant 的 intptr_t 处理
     return EStringUtil::left(typeName, 1) == "E"
             && EStringUtil::right(typeName, 3) == "Ptr";
@@ -148,9 +148,9 @@ void AutogenCodeGenerator::collectionToFiles(CppInfo::CppCollectionPtr collPtr, 
                 // this->copyParentClassToClass(parent, c);
                 //TODO:? 
                 //Is it possible that up two lines are droped because:
-                //When a parent EItem class is also compiled with autgen code,
-                //then child EItem class is constructed and parent is constructed implict.
-                //And it is the same EItemMetae for child and parent
+                //When a parent ENode class is also compiled with autgen code,
+                //then child ENode class is constructed and parent is constructed implict.
+                //And it is the same ENodeMetae for child and parent
             }
         }
 
@@ -244,7 +244,7 @@ CppInfo::ClassPtr AutogenCodeGenerator::classToWrapClass(CppInfo::ClassPtr oldC 
     }
 
     // 按头文件声明顺序(index)排序,配合 classToFile_cpp 的归并遍历,
-    // 使生成的代码中函数与变量的排列顺序与 EItem 头文件保持一致
+    // 使生成的代码中函数与变量的排列顺序与 ENode 头文件保持一致
     std::sort(newC->functionList.begin(), newC->functionList.end(),
             [](const CppInfo::FunctionPtr& a, const CppInfo::FunctionPtr& b)
             { return a->index < b->index; });
@@ -320,9 +320,9 @@ void AutogenCodeGenerator::classToFile_cpp(CppInfo::ClassPtr c, const EString& f
         content += m_templateAccessor;
     }
 
-    //按头文件声明顺序(index)归并遍历函数与变量,使生成代码中成员排列顺序与 EItem 头文件一致
-    //loop member functions for "EItemInPlugin_MemberFun_ui_testAdd"
-    //loop member var for "EItemInPlugin_OnSet_ui_testDouble"
+    //按头文件声明顺序(index)归并遍历函数与变量,使生成代码中成员排列顺序与 ENode 头文件一致
+    //loop member functions for "ENodeInPlugin_MemberFun_ui_testAdd"
+    //loop member var for "ENodeInPlugin_OnSet_ui_testDouble"
     size_t iFun = 0, iVar = 0;
     while (iFun < c->functionList.size() || iVar < c->variableList.size())
     {
@@ -368,7 +368,7 @@ void AutogenCodeGenerator::addWrapClassPrintInfoStr(CppInfo::ClassPtr c, EString
 void AutogenCodeGenerator::replaceTemplateInclude(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
     content += temp;
 }
 
@@ -377,7 +377,7 @@ void AutogenCodeGenerator::replaceTemplateMemberFun(const EString& templateStr, 
     EString temp = templateStr;
 
         //replace class name and function name
-        temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+        temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
         temp = EStringUtil::replace(temp, "#MemberFunName#", fun->name.data());
         temp = EStringUtil::replace(temp, "#MemberFunReturnType#", fun->returnType.data());
         temp = EStringUtil::replace(temp, "#MemberFunGroupName#", fun->userData.data());
@@ -473,7 +473,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     }
     
     //replace class name and function name
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
     temp = EStringUtil::replace(temp, "#MemberVarName#", var->name.data());
     temp = EStringUtil::replace(temp, "#MemberVarGroupName#", var->userData.data());
     temp = EStringUtil::replace(temp, "#MemberVarDescription#", escapeCppLiteral(var->description));
@@ -482,11 +482,11 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     temp = EStringUtil::replace(temp, "#MEMBER_IF_READ_ONLY#", var->ifReadOnly ? "true" : "false");
     temp = EStringUtil::replace(temp, "#MemberVarIndex#", std::to_string(var->index).data());
 
-    // 成员访问表达式(非 protected:itemSubPtr->ui_xxx;protected:accessor 表达式)
+    // 成员访问表达式(非 protected:nodeSubPtr->ui_xxx;protected:accessor 表达式)
     EString accessExpr;
     if (var->accessLevel == CppInfo::AccessProtected)
     {
-        accessExpr = "itemSubPtr->*_autogenGetMember(_Tag_";
+        accessExpr = "nodeSubPtr->*_autogenGetMember(_Tag_";
         accessExpr += c->name;
         accessExpr += "_";
         accessExpr += var->name;
@@ -494,7 +494,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     }
     else
     {
-        accessExpr = "itemSubPtr->";
+        accessExpr = "nodeSubPtr->";
         accessExpr += var->name;
     }
     temp = EStringUtil::replace(temp, "#MEMBER_VAR_VALUE_ACCESS#", accessExpr.data());
@@ -512,7 +512,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
             ? EString("(intptr_t)((") + accessExpr + ").get())"
             : accessExpr;
     temp = EStringUtil::replace(temp, "#MEMBER_VAR_VALUE_INIT#", initExpr.data());
-    // accessor tag 的成员指针类型必须用真实类型(如 EItemPtr),不能是 intptr_t
+    // accessor tag 的成员指针类型必须用真实类型(如 ENodePtr),不能是 intptr_t
     temp = EStringUtil::replace(temp, "#MemberVarRealType#", var->typeName.data());
 
     if(ifEnum)
@@ -534,7 +534,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
         temp = EStringUtil::replace(temp, "#FILL_ENUM_NAMES#", "//");
         temp = EStringUtil::replace(temp, "#MemberVarTypeConverter#", "");
     }
-    //#EItemName#_OnSet_#MemberVarName#
+    //#ENodeName#_OnSet_#MemberVarName#
     EString tempFunName = EString("OnSet_") + var->name;
 
     
@@ -557,7 +557,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
                 "nullptr");
     }*/
 
-    //#EItemName#_OnGet_#MemberVarName#
+    //#ENodeName#_OnGet_#MemberVarName#
     /*tempFunName = EString("OnGet_") + var->name;
     tempIfFound=false;
     for (int i = 0; i < c->functionList.size(); i++)
@@ -581,7 +581,7 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
 
 void AutogenCodeGenerator::replaceMemberVarBlock(CppInfo::ClassPtr c, CppInfo::VariablePtr var, EString& content)
 {
-    //loop member var for "EItemInPlugin_OnSet_ui_testDouble"
+    //loop member var for "ENodeInPlugin_OnSet_ui_testDouble"
 
     // E...Ptr 智能指针变量:不调用用户 OnSet_/OnGet_ 回调(参数类型无法从模板确定),
     // 直接生成指针专用 OnSet/OnGet(按 intptr_t 存取);protected 仍先生成 accessor tag
@@ -712,8 +712,8 @@ void AutogenCodeGenerator::replaceMemberVarBlock(CppInfo::ClassPtr c, CppInfo::V
 void AutogenCodeGenerator::replaceTemplateCreateMetaFunction(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
-    temp = EStringUtil::replace(temp, "#EItemDescription#", escapeCppLiteral(c->description));
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeDescription#", escapeCppLiteral(c->description));
 
     {
         //handle member functions
@@ -782,23 +782,23 @@ void AutogenCodeGenerator::replaceTemplateCreateMetaFunction(const EString& temp
 void AutogenCodeGenerator::replaceTemplateConstructFunction(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
     content += temp;
 }
 
 void AutogenCodeGenerator::replaceTemplateFactoryFunction(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
     content += temp;
 }
 
 void AutogenCodeGenerator::replaceTemplateRegistPluginFunction(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
-    temp = EStringUtil::replace(temp, "#EItemDescription#", escapeCppLiteral(c->description));
-    // 父类链: clang 解析的完整祖先名列表(如 E3DNode,E3DPointCloud,EItem,Referenced),
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeDescription#", escapeCppLiteral(c->description));
+    // 父类链: clang 解析的完整祖先名列表(如 E3DNode,E3DPointCloud,ENode,Referenced),
     // 生成 std::vector<std::string> 初始化列表; 供运行时 is-a 判定(EManager::isTypeOf)
     EString parentNames = "{}";
     if (!c->parentNameList.empty())
@@ -814,14 +814,14 @@ void AutogenCodeGenerator::replaceTemplateRegistPluginFunction(const EString& te
         }
         parentNames += "}";
     }
-    temp = EStringUtil::replace(temp, "#EItemParentNames#", parentNames.data());
+    temp = EStringUtil::replace(temp, "#ENodeParentNames#", parentNames.data());
     content += temp;
 }
 
 void AutogenCodeGenerator::replaceTemplateEnd(const EString& templateStr, CppInfo::ClassPtr c, EString& content)
 {
     EString temp = templateStr;
-    temp = EStringUtil::replace(temp, "#EItemName#", c->name.data());
+    temp = EStringUtil::replace(temp, "#ENodeName#", c->name.data());
     content += temp;
 }
 
@@ -835,39 +835,39 @@ struct _AutogenAccessor {
 )";
 
     const char* strData0_tag = R"(
-struct _Tag_#EItemName#_#MemberVarName# { using type = #MemberVarRealType# #EItemName#::*; };
-#MemberVarRealType# #EItemName#::* _autogenGetMember(_Tag_#EItemName#_#MemberVarName#);
-template struct _AutogenAccessor<_Tag_#EItemName#_#MemberVarName#, &#EItemName#::#MemberVarName#>;
+struct _Tag_#ENodeName#_#MemberVarName# { using type = #MemberVarRealType# #ENodeName#::*; };
+#MemberVarRealType# #ENodeName#::* _autogenGetMember(_Tag_#ENodeName#_#MemberVarName#);
+template struct _AutogenAccessor<_Tag_#ENodeName#_#MemberVarName#, &#ENodeName#::#MemberVarName#>;
 )";
 
     const char* strData1 = R"(
 #include <ECommonDefines.h>
-#include <Item/EItem.h>
-#include <Item/EItemMeta.h>
+#include <Node/ENode.h>
+#include <Node/ENodeMeta.h>
 #include <type_traits>
 #include <utility>
-//#include <#EItemName#.h>
-//#include <Autogen/#EItemName#_autogen.h>
+//#include <#ENodeName#.h>
+//#include <Autogen/#ENodeName#_autogen.h>
     )";
 
     // const char* strData2 = "\
-// class #EItemName#_MemberFun_#MemberFunName# : public EItemMetaFunction\
+// class #ENodeName#_MemberFun_#MemberFunName# : public ENodeMetaFunction\
 // {\
-// virtual void callInternal(intptr_t itemPtr, ... )\
+// virtual void callInternal(intptr_t nodePtr, ... )\
 // ";
 
 // {\n\
 // va_list args;\n\
 
-             // va_start(args, itemPtr);\n\
+             // va_start(args, nodePtr);\n\
 
 
              // EVariant* valueReturn = va_arg(args, EVariant*);
 // #LOOPSTA#    EVariant* value_#parameterName# = va_arg(args, EVariant*);
 // #LOOPEND#
 
-             // #EItemName#* itemSubPtr = (#EItemName#*)this->getOwner();
-                 // itemSubPtr->#MemberFunName#(
+             // #ENodeName#* nodeSubPtr = (#ENodeName#*)this->getOwner();
+                 // nodeSubPtr->#MemberFunName#(
 // #LOOPSTA#                  value_#parameterName#->to_#parameterType#(),#LOOPEND#
                       // );
 
@@ -877,20 +877,20 @@ template struct _AutogenAccessor<_Tag_#EItemName#_#MemberVarName#, &#EItemName#:
 
     const char* strData2 = R"(
 /**class member functions*/
-class #EItemName#_MemberFun_#MemberFunName# : public EItemMetaFunction
+class #ENodeName#_MemberFun_#MemberFunName# : public ENodeMetaFunction
 {
-         virtual void callInternal(intptr_t itemPtr, ... )
+         virtual void callInternal(intptr_t nodePtr, ... )
          {
              va_list args;
-             va_start(args, itemPtr);
+             va_start(args, nodePtr);
 
              EVariant* valueReturn = va_arg(args, EVariant*);
             #LOOPSTA#    
             EVariant* value_#parameterName# = va_arg(args, EVariant*);
             #LOOPEND#
 
-             #EItemName#* itemSubPtr = (#EItemName#*)this->getOwner();
-             #MemberFunReturnAssign#itemSubPtr->#MemberFunName#(
+             #ENodeName#* nodeSubPtr = (#ENodeName#*)this->getOwner();
+             #MemberFunReturnAssign#nodeSubPtr->#MemberFunName#(
                     #LOOPSTA#                  
                         value_#parameterName#->to_#parameterType#(),#LOOPEND#
                       );
@@ -902,37 +902,37 @@ class #EItemName#_MemberFun_#MemberFunName# : public EItemMetaFunction
 
     const char* strData3 = R"(
 /**class set property functions*/
-void #EItemName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
+void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    itemSubPtr->#MemberVarName# = #MemberVarTypeConverter#value.to_#MemberVarType#();
-    itemSubPtr->OnSet_#MemberVarName#(#MemberVarTypeConverter#value.to_#MemberVarType#());
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    nodeSubPtr->#MemberVarName# = #MemberVarTypeConverter#value.to_#MemberVarType#();
+    nodeSubPtr->OnSet_#MemberVarName#(#MemberVarTypeConverter#value.to_#MemberVarType#());
 }
 )";
 
     const char* strData3_3 = R"(
 /**class set property functions*/
-void #EItemName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
+void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    itemSubPtr->#MemberVarName# = #MemberVarTypeConverter#value.to_#MemberVarType#();
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    nodeSubPtr->#MemberVarName# = #MemberVarTypeConverter#value.to_#MemberVarType#();
 }
 )";
 
     const char* strData3_3_protected = R"(
 /**class set property functions*/
-void #EItemName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
+void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    itemSubPtr->*_autogenGetMember(_Tag_#EItemName#_#MemberVarName#{}) = #MemberVarTypeConverter#value.to_#MemberVarType#();
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    nodeSubPtr->*_autogenGetMember(_Tag_#ENodeName#_#MemberVarName#{}) = #MemberVarTypeConverter#value.to_#MemberVarType#();
 }
 )";
 
     const char* strData3_ptr = R"(
 /**class set property functions, for E...Ptr smart pointer member (stored as intptr_t in EVariant)*/
-void #EItemName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
+void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
     // 注:->* 解引用表达式在 decltype 中推导为引用类型,需 remove_reference
     using PtrT = typename std::remove_reference<decltype(#MEMBER_VAR_VALUE_ACCESS#)>::type;
     using RawT = typename std::remove_reference<decltype(*std::declval<PtrT>())>::type;
@@ -942,69 +942,69 @@ void #EItemName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 
     const char* strData4 = R"(
 /**class get property functions*/
-void #EItemName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
+void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    itemSubPtr->OnGet_#MemberVarName#(value.to_#MemberVarType#());
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    nodeSubPtr->OnGet_#MemberVarName#(value.to_#MemberVarType#());
 }
 )";
 
     const char* strData4_4 = R"(
 /**class get property functions*/
-void #EItemName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
+void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    value = itemSubPtr->#MemberVarName#;
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    value = nodeSubPtr->#MemberVarName#;
 }
 )";
 
     const char* strData4_4_protected = R"(
 /**class get property functions*/
-void #EItemName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
+void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
-    value = itemSubPtr->*_autogenGetMember(_Tag_#EItemName#_#MemberVarName#{});
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    value = nodeSubPtr->*_autogenGetMember(_Tag_#ENodeName#_#MemberVarName#{});
 }
 )";
 
     const char* strData4_ptr = R"(
 /**class get property functions, for E...Ptr smart pointer member (stored as intptr_t in EVariant)*/
-void #EItemName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
+void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)owner;
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
     value = (intptr_t)((#MEMBER_VAR_VALUE_ACCESS#).get());
 }
 )";
 
     const char* strData5 = R"(
-/**Merged construct function - creates/fills EItemMeta*/
-void #EItemName#_construct_autogen(EItem* itemPtr)
+/**Merged construct function - creates/fills ENodeMeta*/
+void #ENodeName#_construct_autogen(ENode* nodePtr)
 {
-    #EItemName#* itemSubPtr = (#EItemName#*)itemPtr;
-    EItemMetaPtr metaPtr = itemPtr->getMeta();
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)nodePtr;
+    ENodeMetaPtr metaPtr = nodePtr->getMeta();
     if (metaPtr == nullptr)
     {
-        metaPtr = new EItemMeta();
+        metaPtr = new ENodeMeta();
     }
 
-    metaPtr->setClassName("#EItemName#");
-    metaPtr->setClassDescription("#EItemDescription#");
+    metaPtr->setClassName("#ENodeName#");
+    metaPtr->setClassDescription("#ENodeDescription#");
 
     #LOOPSTA_MEMBER_FUN#
     /**add class member function to metaPtr: #MemberFunName#*/
     {
-        EItemMetaFunctionPtr fun = new #EItemName#_MemberFun_#MemberFunName#();
+        ENodeMetaFunctionPtr fun = new #ENodeName#_MemberFun_#MemberFunName#();
         fun->setName("#MemberFunName#");
         fun->nameCN = "#MemberFunNameCN#";
-        fun->setFunType(EItemMetaFunction::FunType::CLASS_MEMBER);
-        fun->setOwner((intptr_t)itemPtr);
+        fun->setFunType(ENodeMetaFunction::FunType::CLASS_MEMBER);
+        fun->setOwner((intptr_t)nodePtr);
         fun->setGroupName("#MemberFunGroupName#");
         fun->setIndex(#MemberFunIndex#);
         fun->description = "#MemberFunDescription#";
         fun->descriptionEN = "#MemberFunDescriptionEN#";
 
         {
-            EItemMetaPropertyPtr prop = new EItemMetaProperty();
+            ENodeMetaPropertyPtr prop = new ENodeMetaProperty();
             prop->name = "returnValue";
             prop->typeName = "#MemberFunReturnType#";
             fun->setReturnProperty(prop);
@@ -1012,7 +1012,7 @@ void #EItemName#_construct_autogen(EItem* itemPtr)
 
         #LOOPSTA#
         {
-            EItemMetaPropertyPtr prop = new EItemMetaProperty();
+            ENodeMetaPropertyPtr prop = new ENodeMetaProperty();
             prop->name = "#parameterName#";
             prop->typeName = "#parameterType#";
             fun->addProperty(prop);
@@ -1027,14 +1027,14 @@ void #EItemName#_construct_autogen(EItem* itemPtr)
     #LOOPSTA_MEMBER_VAR#
     /**property #MemberVarName#*/
     {
-        EItemMetaPropertyPtr prop = new EItemMetaProperty();
+        ENodeMetaPropertyPtr prop = new ENodeMetaProperty();
         prop->name = "#MemberVarName#";
         prop->nameCN = "#MemberVarNameCN#";
         prop->typeName = "#MemberVarType#";
         prop->value = #MEMBER_VAR_VALUE_INIT#;
-        prop->m_owner = (intptr_t)itemSubPtr;
-        prop->m_funSetProperty = #EItemName#_OnSet_#MemberVarName#;
-        prop->m_funGetProperty = #EItemName#_OnGet_#MemberVarName#;
+        prop->m_owner = (intptr_t)nodeSubPtr;
+        prop->m_funSetProperty = #ENodeName#_OnSet_#MemberVarName#;
+        prop->m_funGetProperty = #ENodeName#_OnGet_#MemberVarName#;
         prop->ifEnum = #PROP_IS_ENUM#;
         #FILL_ENUM_NAMES#
         prop->description = "#MemberVarDescription#";
@@ -1047,7 +1047,7 @@ void #EItemName#_construct_autogen(EItem* itemPtr)
     }
     #LOOPEND_MEMBER_VAR#
 
-    itemPtr->setMeta(metaPtr);
+    nodePtr->setMeta(metaPtr);
 }
 )";
 
@@ -1057,11 +1057,11 @@ void #EItemName#_construct_autogen(EItem* itemPtr)
 
 
     const char* strData9 = R"(
-#endif // #EItemName#_H
+#endif // #ENodeName#_H
     )";
     // const char* strData2 = "\
 // [>*class member functions<]\n\
-// class #EItemName#_MemberFun_#MemberFunName# : public EItemMetaFunction\n\
+// class #ENodeName#_MemberFun_#MemberFunName# : public ENodeMetaFunction\n\
         // ";
     m_templateInclude = strData1;
     m_templateMemberFunction = strData2;
@@ -1103,22 +1103,22 @@ void AutogenCodeGenerator::classToFile_h(CppInfo::ClassPtr c, const EString& fil
 void AutogenCodeGenerator::fillTemplateStr_h()
 {
     const char* strData1 = R"(
-#ifndef #EItemName#_H
-#define #EItemName#_H
+#ifndef #ENodeName#_H
+#define #ENodeName#_H
 
 #include <ECommonDefines.h>
-#include <Item/EItem.h>
+#include <Node/ENode.h>
     )";
 
     const char* strData2 = R"(
-/**Called by #EItemName#'s construct function*/
-void #EItemName#_construct_autogen(EItem* itemPtr);
+/**Called by #ENodeName#'s construct function*/
+void #ENodeName#_construct_autogen(ENode* nodePtr);
     )";
     const char* strData3 = R"(
-void #EItemName#_registToPlugin(const EItemPtr& rootType);
+void #ENodeName#_registToPlugin(const ENodePtr& rootType);
 )";
     const char* strData4 = R"(
-#endif // #EItemName#_H
+#endif // #ENodeName#_H
     )";
 
     m_templateInclude_h = strData1;
@@ -1150,22 +1150,22 @@ void AutogenCodeGenerator::fillTemplateStr_plugin()
 {
     const char* strData1 = R"(
 #include <ECommonDefines.h>
-#include <Item/EItem.h>
-#include <#EItemName#.h>
+#include <Node/ENode.h>
+#include <#ENodeName#.h>
     )";
 
     const char* strData7 = R"(
 
 /**class factory functions*/
-class #EItemName#_factoryFun : public EItemMetaFunction
+class #ENodeName#_factoryFun : public ENodeMetaFunction
 {
-    virtual void callInternal(intptr_t itemPtr, ... )
+    virtual void callInternal(intptr_t nodePtr, ... )
     {
         va_list args;
-        va_start(args, itemPtr);
+        va_start(args, nodePtr);
         EVariant* valueReturn = va_arg(args, EVariant*);
 
-        #EItemName#* newPtr = new #EItemName#();
+        #ENodeName#* newPtr = new #ENodeName#();
         *valueReturn = (intptr_t)newPtr;
 
         va_end(args);
@@ -1175,41 +1175,41 @@ class #EItemName#_factoryFun : public EItemMetaFunction
 
     // ⚠️ 改本模板(以及本文件里任何生成模板)之后, **必须**删掉各插件的增量标记
     //    `build/<Plugin>/ExeReflection_fileInfo.txt`, 否则 ExeReflection 会因为
-    //    Items/*.h 的 mtime 没变而**整体跳过重新生成** —— 生成器改了、产物没变,
+    //    Nodes/*.h 的 mtime 没变而**整体跳过重新生成** —— 生成器改了、产物没变,
     //    而且是静默的(编译照样过)。标记里只记了 .h 的 mtime, 不记生成器自身的版本。
     const char* strData8 = R"(
-void #EItemName#_registToPlugin(const EItemPtr& rootType)
+void #ENodeName#_registToPlugin(const ENodePtr& rootType)
 {
-    EItemPtr type(new EItem);
-    type->setName("#EItemName#");
-    type->setDescription("#EItemDescription#");
+    ENodePtr type(new ENode);
+    type->setName("#ENodeName#");
+    type->setDescription("#ENodeDescription#");
 
     //类名: 与 setName 同值。这样"类型名"在本节点上**只有一个来源**
-    // —— EItemMeta::getClassName() 在**实例**(见上面的 _construct_autogen)与**类型树节点**
-    //   上返回一致的值; 少了这一句, 类型节点的 getClassName() 拿到的是 new EItem() 的 "EItem",
+    // —— ENodeMeta::getClassName() 在**实例**(见上面的 _construct_autogen)与**类型树节点**
+    //   上返回一致的值; 少了这一句, 类型节点的 getClassName() 拿到的是 new ENode() 的 "ENode",
     //   于是 is-a / 按类名查找这类用法会**静默判否**(踩过两次: DialogTypeList 的 is-a,
-    //   以及 PluginLua 的 ELuaTypeRegistrar —— 它的 `typeName != "EItem"` 守卫实际跳过了全部类型)。
-    type->getOrCreatMeta()->setClassName("#EItemName#");
+    //   以及 PluginLua 的 ELuaTypeRegistrar —— 它的 `typeName != "ENode"` 守卫实际跳过了全部类型)。
+    type->getOrCreatMeta()->setClassName("#ENodeName#");
 
-    EItemMetaFunctionPtr fun = new #EItemName#_factoryFun();
+    ENodeMetaFunctionPtr fun = new #ENodeName#_factoryFun();
 
-    fun->setName("#EItemName#_Fun_factory");
-    fun->setFunType(EItemMetaFunction::FunType::CONSTRUCTOR);
+    fun->setName("#ENodeName#_Fun_factory");
+    fun->setFunType(ENodeMetaFunction::FunType::CONSTRUCTOR);
 
     type->getOrCreatMeta()->addFunction(fun);
 
-    //父类链(完整祖先名列表; 供 Item 引用选择器做 is-a 类型过滤, 见 EManager::isTypeOf)
-    type->getOrCreatMeta()->setParentClassNames(#EItemParentNames#);
+    //父类链(完整祖先名列表; 供 Node 引用选择器做 is-a 类型过滤, 见 EManager::isTypeOf)
+    type->getOrCreatMeta()->setParentClassNames(#ENodeParentNames#);
 
     rootType->addChild(type);
 }
 
-// EItemMetaFunctionPtr #EItemName#Autogen_getFactoryFun()
+// ENodeMetaFunctionPtr #ENodeName#Autogen_getFactoryFun()
 // {
-    // EItemMetaFunctionPtr fun = new EItemTestAutogen_Fun_factory();
+    // ENodeMetaFunctionPtr fun = new ENodeTestAutogen_Fun_factory();
 
-    // fun->setName("EItemTestAutogen_Fun_factory");
-    // fun->setFunType(EItemMetaFunction::FunType::CONSTRUCTOR);
+    // fun->setName("ENodeTestAutogen_Fun_factory");
+    // fun->setFunType(ENodeMetaFunction::FunType::CONSTRUCTOR);
 
 
     // return fun;

@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-/** 插件图标在图标注册表中的 key(与 EItem 类型名隔离)。
+/** 插件图标在图标注册表中的 key(与 ENode 类型名隔离)。
  *  注册方: 各插件 registThis() 里 registerIcon(EPluginIconKey(getName()), 资源);
  *  消费方: UI 的插件对话框按同一 key 取图标。 */
 inline EString EPluginIconKey(const EString& pluginName)

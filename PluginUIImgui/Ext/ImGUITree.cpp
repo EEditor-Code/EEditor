@@ -82,7 +82,7 @@ struct AddMenuGroup
     std::vector<AddMenuEntry> entries;
 };
 
-/**遍历 EManager 类型树，按插件分组收集通过搜索过滤的 EItem 子类。*/
+/**遍历 EManager 类型树，按插件分组收集通过搜索过滤的 ENode 子类。*/
 void collectAddTypeGroups(std::vector<AddMenuGroup>& groups, const char* filter)
 {
     EManager* manager = EManager::instance();
@@ -90,7 +90,7 @@ void collectAddTypeGroups(std::vector<AddMenuGroup>& groups, const char* filter)
     {
         return;
     }
-    EItemPtr typeRoot = manager->getTypeRoot();
+    ENodePtr typeRoot = manager->getTypeRoot();
     if (typeRoot == nullptr)
     {
         return;
@@ -124,29 +124,29 @@ void collectAddTypeGroups(std::vector<AddMenuGroup>& groups, const char* filter)
 
     for (size_t g = 0; g < typeRoot->getChildCount(); ++g)
     {
-        EItemPtr pluginNode = typeRoot->getChild(static_cast<int>(g));
+        ENodePtr pluginNode = typeRoot->getChild(static_cast<int>(g));
         if (pluginNode == nullptr)
         {
             continue;
         }
 
         const EString nodeName = pluginNode->getName();
-        if (manager->isTypeOf(nodeName, "EItem"))
+        if (manager->isTypeOf(nodeName, "ENode"))
         {
-            // TypeRoot 下直接注册的类型(如 EItem 基类)，归入 LibCommon 分组。
+            // TypeRoot 下直接注册的类型(如 ENode 基类)，归入 LibCommon 分组。
             appendEntry("LibCommon", nodeName);
             continue;
         }
 
         for (size_t i = 0; i < pluginNode->getChildCount(); ++i)
         {
-            EItemPtr typeNode = pluginNode->getChild(static_cast<int>(i));
+            ENodePtr typeNode = pluginNode->getChild(static_cast<int>(i));
             if (typeNode == nullptr)
             {
                 continue;
             }
             const EString typeName = typeNode->getName();
-            if (!manager->isTypeOf(typeName, "EItem"))
+            if (!manager->isTypeOf(typeName, "ENode"))
             {
                 continue;
             }
@@ -298,7 +298,7 @@ bool ImGUITree::drawAddPopup()
         {
             if (drawAddMenuEntry(entry, contentWidth, rowHeight))
             {
-                createAddItem(entry.label);
+                createAddNode(entry.label);
                 chosen = true;
             }
         }
@@ -321,7 +321,7 @@ void ImGUITree::scheduleAddPopup(int parentId, const ImVec2& pos)
     m_pendingAddPopupOpen = true;
 }
 
-EItemPtr ImGUITree::resolveAddParent() const
+ENodePtr ImGUITree::resolveAddParent() const
 {
     if (m_model == nullptr)
     {
@@ -331,7 +331,7 @@ EItemPtr ImGUITree::resolveAddParent() const
     // 优先挂到打开弹窗时确定的父节点；失效或无父节点时回退到模型根节点。
     if (m_addParentId != 0)
     {
-        EItemPtr parent = m_model->getItemById(m_addParentId);
+        ENodePtr parent = m_model->getNodeById(m_addParentId);
         if (parent != nullptr)
         {
             return parent;
@@ -340,7 +340,7 @@ EItemPtr ImGUITree::resolveAddParent() const
     return m_model->getRoot();
 }
 
-void ImGUITree::createAddItem(const EString& typeName)
+void ImGUITree::createAddNode(const EString& typeName)
 {
     EManager* manager = EManager::instance();
     if (manager == nullptr)
@@ -348,32 +348,32 @@ void ImGUITree::createAddItem(const EString& typeName)
         return;
     }
 
-    EItemPtr parent = resolveAddParent();
+    ENodePtr parent = resolveAddParent();
     if (parent == nullptr)
     {
         return;
     }
 
-    EItemPtr newItem = manager->newItem(typeName);
-    if (newItem == nullptr)
+    ENodePtr newNode = manager->newNode(typeName);
+    if (newNode == nullptr)
     {
         ELOG_WARN("ImGUITree: create type '%s' failed", typeName.c_str());
         return;
     }
 
     // 统一以所选类型名为前缀命名(工厂创建的 UI 类未走 construct_autogen，
-    // meta 类名可能为空或默认 "EItem")。
-    newItem->setName(typeName + "_" + std::to_string(newItem->getId()));
+    // meta 类名可能为空或默认 "ENode")。
+    newNode->setName(typeName + "_" + std::to_string(newNode->getId()));
 
-    parent->addChild(newItem);
-    selectOnly(newItem->getId());
+    parent->addChild(newNode);
+    selectOnly(newNode->getId());
     m_forceOpenId = parent->getId();
 
     ELOG_INFO("ImGUITree: add '%s' under '%s'",
-              newItem->getName().c_str(), parent->getName().c_str());
+              newNode->getName().c_str(), parent->getName().c_str());
 }
 
-bool ImGUITree::isItemSelected(int itemId) const
+bool ImGUITree::isNodeSelected(int itemId) const
 {
     return std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId)
         != m_selectedIds.end();
@@ -389,7 +389,7 @@ void ImGUITree::selectOnly(int itemId)
     notifySelectionChanged();
 }
 
-void ImGUITree::toggleItemSelection(int itemId)
+void ImGUITree::toggleNodeSelection(int itemId)
 {
     auto it = std::find(m_selectedIds.begin(), m_selectedIds.end(), itemId);
     if (it != m_selectedIds.end())
@@ -415,17 +415,17 @@ void ImGUITree::notifySelectionChanged()
         return;
     }
 
-    std::vector<EItemPtr> selectedItems;
-    selectedItems.reserve(m_selectedIds.size());
+    std::vector<ENodePtr> selectedNodes;
+    selectedNodes.reserve(m_selectedIds.size());
     for (int itemId : m_selectedIds)
     {
-        EItemPtr item = m_model->getItemById(itemId);
+        ENodePtr item = m_model->getNodeById(itemId);
         if (item != nullptr)
         {
-            selectedItems.push_back(item);
+            selectedNodes.push_back(item);
         }
     }
-    m_model->OnSelectionChanged(selectedItems);
+    m_model->OnSelectionChanged(selectedNodes);
 }
 
 void ImGUITree::pruneSelectionAfterDelete()
@@ -439,7 +439,7 @@ void ImGUITree::pruneSelectionAfterDelete()
     kept.reserve(m_selectedIds.size());
     for (int id : m_selectedIds)
     {
-        if (m_model->getItemById(id) != nullptr)
+        if (m_model->getNodeById(id) != nullptr)
         {
             kept.push_back(id);
         }
@@ -459,32 +459,32 @@ void ImGUITree::setModel(const EModelPtr& model)
     notifySelectionChanged();
 }
 
-bool ImGUITree::isItemNameReadOnly(EItem* item) const
+bool ImGUITree::isNodeNameReadOnly(ENode* item) const
 {
     if (item == nullptr)
     {
         return true;
     }
-    EItemMetaPtr meta = item->getOrCreatMeta();
+    ENodeMetaPtr meta = item->getOrCreatMeta();
     if (meta == nullptr)
     {
         return false;
     }
-    EItemMetaPropertyPtr nameProp = meta->getProperty("m_name");
+    ENodeMetaPropertyPtr nameProp = meta->getProperty("m_name");
     return nameProp != nullptr && nameProp->ifReadOnly;
 }
 
-void ImGUITree::commitRename(EItem* item)
+void ImGUITree::commitRename(ENode* item)
 {
-    const int renameId = m_renamingItemId;
-    m_renamingItemId = 0;
+    const int renameId = m_renamingNodeId;
+    m_renamingNodeId = 0;
     m_renameFocusPending = false;
     if (item == nullptr || item->getId() != renameId)
     {
         m_renameBuffer[0] = '\0';
         return;
     }
-    if (isItemNameReadOnly(item))
+    if (isNodeNameReadOnly(item))
     {
         m_renameBuffer[0] = '\0';
         return;
@@ -513,8 +513,8 @@ void ImGUITree::commitRename(EItem* item)
     {
         return;
     }
-    EItemMetaPtr meta = item->getOrCreatMeta();
-    EItemMetaPropertyPtr nameProp = meta != nullptr
+    ENodeMetaPtr meta = item->getOrCreatMeta();
+    ENodeMetaPropertyPtr nameProp = meta != nullptr
         ? meta->getProperty("m_name") : nullptr;
     if (nameProp != nullptr)
     {
@@ -533,12 +533,12 @@ void ImGUITree::commitRename(EItem* item)
 
 void ImGUITree::cancelRename()
 {
-    m_renamingItemId = 0;
+    m_renamingNodeId = 0;
     m_renameFocusPending = false;
     m_renameBuffer[0] = '\0';
 }
 
-bool ImGUITree::isVisible(EItem* item, const char* filter) const
+bool ImGUITree::isVisible(ENode* item, const char* filter) const
 {
     if (item == nullptr)
     {
@@ -554,7 +554,7 @@ bool ImGUITree::isVisible(EItem* item, const char* filter) const
     }
     for (size_t i = 0; i < item->getChildCount(); ++i)
     {
-        EItemPtr child = item->getChild(static_cast<int>(i));
+        ENodePtr child = item->getChild(static_cast<int>(i));
         if (child != nullptr && isVisible(child.get(), filter))
         {
             return true;
@@ -563,7 +563,7 @@ bool ImGUITree::isVisible(EItem* item, const char* filter) const
     return false;
 }
 
-void ImGUITree::drawNode(EItem* item, const char* filter)
+void ImGUITree::drawNode(ENode* item, const char* filter)
 {
     if (item == nullptr)
     {
@@ -573,7 +573,7 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
     // 步骤 1：根据节点是否有子节点、是否被选中，准备 TreeNode 标志。
     const bool leaf = item->getChildCount() == 0;
     const int itemId = item->getId();
-    const bool renaming = (itemId == m_renamingItemId);
+    const bool renaming = (itemId == m_renamingNodeId);
 
     ImGuiTreeNodeFlags flags =
         ImGuiTreeNodeFlags_OpenOnArrow
@@ -584,7 +584,7 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
     {
         flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
     }
-    if (isItemSelected(itemId))
+    if (isNodeSelected(itemId))
     {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
@@ -670,9 +670,9 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
     {
         if (ImGui::GetIO().KeyCtrl)
         {
-            toggleItemSelection(itemId);
+            toggleNodeSelection(itemId);
         }
-        else if (!isItemSelected(itemId))
+        else if (!isNodeSelected(itemId))
         {
             selectOnly(itemId);
         }
@@ -683,7 +683,7 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
             m_pendingClickCollapseId = itemId;
         }
     }
-    if (rightClicked && !isItemSelected(itemId))
+    if (rightClicked && !isNodeSelected(itemId))
     {
         selectOnly(itemId);
     }
@@ -694,7 +694,7 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
         m_addSearch[0] = '\0';
     }
 
-    const bool nodeSelected = isItemSelected(itemId);
+    const bool nodeSelected = isNodeSelected(itemId);
     if (hovered || nodeSelected)
     {
         // 与菜单配色一致：选中蓝色、悬停灰色 #3F3F46、选中悬停亮蓝 #17618F。
@@ -781,12 +781,12 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
                 {
                     return false;
                 }
-                EItemPtr src = m_model->getItemById(ids[i]);
+                ENodePtr src = m_model->getNodeById(ids[i]);
                 if (src == nullptr)
                 {
                     return false;
                 }
-                EItem* cur = item;
+                ENode* cur = item;
                 int guard = 0;
                 while (cur != nullptr && guard++ < 1000)
                 {
@@ -860,11 +860,11 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
     // 步骤 5：绘制节点右键上下文菜单(悬停为灰色系)。
     if (!renaming && ImGui::BeginPopupContextItem("##HierarchyContext"))
     {
-        const bool nameReadOnly = isItemNameReadOnly(item);
+        const bool nameReadOnly = isNodeNameReadOnly(item);
         if (UI::menuItem("Rename", UiIcon::Rename, nullptr, false,
                          !nameReadOnly))
         {
-            m_renamingItemId = itemId;
+            m_renamingNodeId = itemId;
             std::snprintf(m_renameBuffer, sizeof(m_renameBuffer), "%s",
                           item->getName().c_str());
             m_renameBuffer[sizeof(m_renameBuffer) - 1] = '\0';
@@ -916,14 +916,14 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
         const bool hoveredDelete = ImGui::IsItemHovered();
         if (UI::menuItem("Delete with sub items", UiIcon::DeleteSubTree))
         {
-            m_pendingDelete = PendingDelete::SelectionWithSubItem;
+            m_pendingDelete = PendingDelete::SelectionWithSubNodes;
         }
         const bool hoveredDeleteSub = ImGui::IsItemHovered();
         if (UI::menuItem("Change Parent", UiIcon::ChangeParent))
         {
             if (m_model != nullptr)
             {
-                EItemPtr target = m_model->getLastSelection();
+                ENodePtr target = m_model->getLastSelection();
                 if (target != nullptr)
                 {
                     m_pendingReparentTargetId = target->getId();
@@ -954,7 +954,7 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
         const size_t childCount = item->getChildCount();
         for (size_t i = 0; i < childCount; ++i)
         {
-            EItemPtr child = item->getChild(static_cast<int>(i));
+            ENodePtr child = item->getChild(static_cast<int>(i));
             if (child != nullptr && isVisible(child.get(), filter))
             {
                 drawNode(child.get(), filter);
@@ -968,9 +968,9 @@ void ImGUITree::drawNode(EItem* item, const char* filter)
 void ImGUITree::draw()
 {
     // 重命名目标被外部删除时清理编辑状态。
-    if (m_renamingItemId != 0
+    if (m_renamingNodeId != 0
         && (m_model == nullptr
-            || m_model->getItemById(m_renamingItemId) == nullptr))
+            || m_model->getNodeById(m_renamingNodeId) == nullptr))
     {
         cancelRename();
     }
@@ -1031,7 +1031,7 @@ void ImGUITree::draw()
     }
     else
     {
-        EItemPtr root = m_model->getRoot();
+        ENodePtr root = m_model->getRoot();
         if (isVisible(root.get(), m_filter))
         {
             drawNode(root.get(), m_filter);
@@ -1046,7 +1046,7 @@ void ImGUITree::draw()
         m_pendingReparentTargetId = 0;
         if (m_model != nullptr)
         {
-            EItemPtr target = m_model->getItemById(targetId);
+            ENodePtr target = m_model->getNodeById(targetId);
             if (target != nullptr)
             {
                 m_model->OnChangeParentOfSelectin(target);
@@ -1061,7 +1061,7 @@ void ImGUITree::draw()
     {
         const int collapseId = m_pendingClickCollapseId;
         m_pendingClickCollapseId = 0;
-        if (m_model != nullptr && m_model->getItemById(collapseId) != nullptr)
+        if (m_model != nullptr && m_model->getNodeById(collapseId) != nullptr)
         {
             selectOnly(collapseId);
         }
@@ -1078,9 +1078,9 @@ void ImGUITree::draw()
             {
                 m_model->OnDeleteSelection();
             }
-            else if (pending == PendingDelete::SelectionWithSubItem)
+            else if (pending == PendingDelete::SelectionWithSubNodes)
             {
-                m_model->OnDeleteSelectionWithSubItem();
+                m_model->OnDeleteSelectionWithSubNodes();
             }
             pruneSelectionAfterDelete();
         }

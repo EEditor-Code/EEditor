@@ -25,10 +25,10 @@ target_link_libraries(${TARGET_NAME} PRIVATE
     debug "${VSGIMGUI_LIB_DIR}/vsgImGuid.lib" optimized "${VSGIMGUI_LIB_DIR}/vsgImGui.lib"
     debug "${VSGXCHANGE_LIB_DIR}/vsgXchanged.lib" optimized "${VSGXCHANGE_LIB_DIR}/vsgXchange.lib")
 
-# 插件根目录：允许 #include <Items/...>；Items/ 头目录；vsg 生态头目录
+# 插件根目录：允许 #include <Nodes/...>；Nodes/ 头目录；vsg 生态头目录
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Nodes"
     "${VSG_INCLUDE_DIR}"
     "${VSGIMGUI_INCLUDE_DIR}"
     "${VSGIMGUI_INCLUDE_DIR}/vsgImGui"
@@ -67,7 +67,7 @@ if(WIN32)
     set_target_properties(${TARGET_NAME} PROPERTIES DEBUG_POSTFIX "d")
 endif()
 
-# 生成 ExeReflection JSON 与 Items/*.h 的反射/autogen(当前无 Items，生成空注册函数)
+# 生成 ExeReflection JSON 与 Nodes/*.h 的反射/autogen(当前无 Nodes，生成空注册函数)
 ee_add_reflection(${TARGET_NAME})
 
 # Resource/ 下的文件 → <build>/<target>/<target>Resource_autogen.h (无 Resource 目录时直接返回)

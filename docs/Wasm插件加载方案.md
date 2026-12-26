@@ -15,7 +15,7 @@ ExeUI
          → 创建 EPlugin 对象 → 加入 m_pluginList
  └─ EPluginLoader::registPlugin()
       └─ 对每个插件依次：registThis → beforeInitThis → initThis → afterInitThis
-           ├─ registThis(): PluginX_registItem_autogen()   ← ExeReflection 生成的元数据注册
+           ├─ registThis(): PluginX_registNode_autogen()   ← ExeReflection 生成的元数据注册
            └─ initThis():  组装 UI 对象树 / 启动 ETimer / 注册文档委托
  └─ EManager::newDocument() → onNewDocument() 绑定树/属性模型
  └─ 主循环：ETimer 线程 → 投递到 EMainThreadPolling → 主线程 update()
@@ -94,14 +94,14 @@ ExeWeb main
     #endif
     ```
   - 析构时注销 polling delegate。
-  - `registThis()` 保留 `PluginUIImgui_registItem_autogen()` 调用（依赖 3.4 生成的 autogen 头）。
+  - `registThis()` 保留 `PluginUIImgui_registNode_autogen()` 调用（依赖 3.4 生成的 autogen 头）。
   - 其它逻辑（UI 树组装、`onNewDocument` 绑定树/属性模型）不变。
 
 ### 3.4 autogen / 反射（宿主 ExeReflection）
 
 - wasm 交叉编译时不能使用 wasm 版 `ExeReflection`，需使用**宿主编译**的 `ExeReflection`（MSVC/g++）在构建期生成：
   - `PluginX_autogen.hpp`
-  - `PluginX_plugin_autogen.hpp`（提供 `PluginX_registItem_autogen()`）
+  - `PluginX_plugin_autogen.hpp`（提供 `PluginX_registNode_autogen()`）
   - 输出目录继续放在 `<build>/<PluginX>/`，并加入插件 include 路径。
 - 集成方式（二选一，实现时确定）：
   1. CMake 缓存变量 `EE_REFLECTION_EXE` 指定宿主 ExeReflection 路径（未设置时报错并给出提示）；或
@@ -142,7 +142,7 @@ ExeWeb main
    - `EPluginLoader` 加载插件列表（`PluginUIImgui`、`PluginTemplate`）
    - `EPluginUIImgui is registered`（autogen 注册成功）
    - `EPluginUIImgui::onNewDocument`（文档绑定成功）
-3. **界面验证**：无头 Edge 截图，确认树/属性/日志/菜单/工具栏正常，属性能从 meta 读取（`PluginUIImgui_registItem_autogen` 生效）。
+3. **界面验证**：无头 Edge 截图，确认树/属性/日志/菜单/工具栏正常，属性能从 meta 读取（`PluginUIImgui_registNode_autogen` 生效）。
 4. **回归**：`cmake --preset vs2022`（或 `build_vs_check`）全目标构建 + `ctest` 通过；桌面插件加载行为不变。
 5. **生命周期对照**：与桌面 `ExeUI` 的插件加载日志序列对照一致。
 

@@ -1,12 +1,12 @@
 #include "test_smart_ptr.h"
 #include "test_check.h"
 
-#include <Item/EItem.h>
+#include <Node/ENode.h>
 #include <SmartPtr/ESmartPtr.h>
 
 namespace
 {
-class DerivedItem : public EItem
+class DerivedNode : public ENode
 {
 public:
     int value = 0;
@@ -15,17 +15,17 @@ public:
 
 void testSmartPtrDynamicCast()
 {
-    ESmartPtr<DerivedItem> derived(new DerivedItem());
+    ESmartPtr<DerivedNode> derived(new DerivedNode());
     derived->value = 42;
 
-    ESmartPtr<EItem> base = derived;
-    ESmartPtr<DerivedItem> back = ESmartPtr<EItem>::dynamicCast<DerivedItem>(base);
+    ESmartPtr<ENode> base = derived;
+    ESmartPtr<DerivedNode> back = ESmartPtr<ENode>::dynamicCast<DerivedNode>(base);
 
     CHECK(back.get() == derived.get());
     CHECK(back->value == 42);
     CHECK(derived->getRefCount() == 3);
 
-    ESmartPtr<EItem> plain(new EItem());
-    ESmartPtr<DerivedItem> invalid = ESmartPtr<EItem>::dynamicCast<DerivedItem>(plain);
+    ESmartPtr<ENode> plain(new ENode());
+    ESmartPtr<DerivedNode> invalid = ESmartPtr<ENode>::dynamicCast<DerivedNode>(plain);
     CHECK(invalid.get() == nullptr);
 }

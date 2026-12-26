@@ -507,7 +507,7 @@ bool ImGUIMainWindow::Impl::beginFrame()
     }
 
     // vsg::Viewer 默认不启用多线程任务(_threading=false)：下面三步都在调用线程
-    // (主线程)同步执行，RenderImGui 的 UI 回调里对 EItem / 模型的访问因此仍是主线程。
+    // (主线程)同步执行，RenderImGui 的 UI 回调里对 ENode / 模型的访问因此仍是主线程。
     viewer->handleEvents();
     viewer->update();
     viewer->recordAndSubmit(); // 内部由 RenderImGui 执行 NewFrame/回调/EndFrame/Render

@@ -6,13 +6,13 @@
 #include <Document/EManager.h>
 #include <PluginUIImgui_autogen.hpp>
 #include <PluginUIImguiResource_autogen.h>
-#include "Items/EUICentreImgui.h"
-#include "Items/EUILogImgui.h"
-#include "Items/EUIMainWindowImgui.h"
-#include "Items/EUIMenuImgui.h"
-#include "Items/EUIPropertyImgui.h"
-#include "Items/EUIToolBarImgui.h"
-#include "Items/EUITreeImgui.h"
+#include "Nodes/EUICentreImgui.h"
+#include "Nodes/EUILogImgui.h"
+#include "Nodes/EUIMainWindowImgui.h"
+#include "Nodes/EUIMenuImgui.h"
+#include "Nodes/EUIPropertyImgui.h"
+#include "Nodes/EUIToolBarImgui.h"
+#include "Nodes/EUITreeImgui.h"
 
 EPluginUIImgui::EPluginUIImgui() = default;
 
@@ -59,7 +59,7 @@ EString EPluginUIImgui::getMarkdownDocument()
 
 void EPluginUIImgui::registThis()
 {
-    PluginUIImgui_registItem_autogen();
+    PluginUIImgui_registNode_autogen();
     ELOG_INFO("EPluginUIImgui is registered");
 }
 
@@ -96,15 +96,15 @@ void EPluginUIImgui::initThis()
         }
         for (size_t i = 0; i < m_mainWindow->getChildCount(); ++i)
         {
-            EItemPtr child = m_mainWindow->getChild(static_cast<int>(i));
+            ENodePtr child = m_mainWindow->getChild(static_cast<int>(i));
             if (child != nullptr)
             {
-                m_visitorTick->travelEItem(child);
+                m_visitorTick->travelENode(child);
             }
         }
     });
 
-    EItemPtr uiRoot = EManager::instance()->getUIRoot();
+    ENodePtr uiRoot = EManager::instance()->getUIRoot();
     if (uiRoot != nullptr)
     {
         uiRoot->addChild(m_mainWindow);

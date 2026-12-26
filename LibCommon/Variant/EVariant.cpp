@@ -130,10 +130,10 @@ EVariant::EVariant(const EBoolList& value)
     value_ptr = (intptr_t)tempPtr;
 }
 
-EVariant::EVariant(const EItemRef& value)
+EVariant::EVariant(const ENodeRef& value)
 {
-    this->m_type = EVariant::EVariantType::ITEM_REF;
-    auto* tempPtr = new EItemRef;
+    this->m_type = EVariant::EVariantType::NODE_REF;
+    auto* tempPtr = new ENodeRef;
     *tempPtr = value;
     value_ptr = (intptr_t)tempPtr;
 }
@@ -141,7 +141,7 @@ EVariant::EVariant(const EItemRef& value)
 #ifdef _WIN32
 EVariant::EVariant(intptr_t value)
 {
-    this->m_type = EVariant::EVariantType::ITEM_PTR;
+    this->m_type = EVariant::EVariantType::NODE_PTR;
     value_ptr = value;
 }
 #endif
@@ -242,9 +242,9 @@ void EVariant::clear()
             delete valuePtr;
             value_ptr = NULL;
         }
-        else if(m_type == EVariant::EVariantType::ITEM_REF)
+        else if(m_type == EVariant::EVariantType::NODE_REF)
         {
-            auto* valuePtr = (EItemRef*)value_ptr;
+            auto* valuePtr = (ENodeRef*)value_ptr;
             delete valuePtr;
             value_ptr = NULL;
         }
@@ -504,15 +504,15 @@ EVariant& EVariant::operator=(const EBoolList& value)
     return *this;
 }
 
-EVariant& EVariant::operator=(const EItemRef& value)
+EVariant& EVariant::operator=(const ENodeRef& value)
 {
-    if (m_type != EVariant::EVariantType::ITEM_REF)
+    if (m_type != EVariant::EVariantType::NODE_REF)
         this->clear();
 
-    m_type = EVariant::EVariantType::ITEM_REF;
-    auto* refPtr = (EItemRef*)value_ptr;
+    m_type = EVariant::EVariantType::NODE_REF;
+    auto* refPtr = (ENodeRef*)value_ptr;
     if (refPtr == nullptr)
-        refPtr = new EItemRef();
+        refPtr = new ENodeRef();
 
     *refPtr = value;
     value_ptr = (intptr_t)refPtr;
@@ -522,12 +522,12 @@ EVariant& EVariant::operator=(const EItemRef& value)
 #ifdef _WIN32
 EVariant& EVariant::operator=(intptr_t value)
 {
-    if(m_type != EVariant::EVariantType::ITEM_PTR)
+    if(m_type != EVariant::EVariantType::NODE_PTR)
     {
         this->clear();
     }
 
-    m_type = EVariant::EVariantType::ITEM_PTR;
+    m_type = EVariant::EVariantType::NODE_PTR;
 
     value_ptr = value;
 
@@ -586,7 +586,7 @@ EVariant& EVariant::operator=(const EVariant& value)
         EString* tempPtr = (EString*)value.value_ptr;
         *this = *tempPtr;
     }
-    else if (m_type == EVariantType::ITEM_PTR)
+    else if (m_type == EVariantType::NODE_PTR)
     {
         this->value_ptr = value.value_ptr;
     }
@@ -619,9 +619,9 @@ EVariant& EVariant::operator=(const EVariant& value)
         auto* tempPtr = (EBoolList*)value.value_ptr;
         *this = *tempPtr;
     }
-    else if(m_type == EVariantType::ITEM_REF)
+    else if(m_type == EVariantType::NODE_REF)
     {
-        auto* tempPtr = (EItemRef*)value.value_ptr;
+        auto* tempPtr = (ENodeRef*)value.value_ptr;
         *this = *tempPtr;
     }
     else if(m_type == EVariantType::EMPTY)
@@ -815,15 +815,15 @@ EBoolList& EVariant::to_EBoolList()
     return *tempPtr;
 }
 
-const EItemRef& EVariant::to_EItemRef() const
+const ENodeRef& EVariant::to_ENodeRef() const
 {
-    auto* tempPtr = (EItemRef*)value_ptr;
+    auto* tempPtr = (ENodeRef*)value_ptr;
     return *tempPtr;
 }
 
-EItemRef& EVariant::to_EItemRef()
+ENodeRef& EVariant::to_ENodeRef()
 {
-    auto* tempPtr = (EItemRef*)value_ptr;
+    auto* tempPtr = (ENodeRef*)value_ptr;
     return *tempPtr;
 }
 
@@ -978,10 +978,10 @@ EString EVariant::getStrForDebug()
         }
         str += "]";
     }
-    else if(m_type == EVariantType::ITEM_REF)
+    else if(m_type == EVariantType::NODE_REF)
     {
-        EItemRef* tempPtr = (EItemRef*)value_ptr;
-        str += "ItemRef";
+        ENodeRef* tempPtr = (ENodeRef*)value_ptr;
+        str += "NodeRef";
         str += EString(" id=") + std::to_string(tempPtr->getId());
         str += EString(" type=") + tempPtr->getTypeName();
         str += tempPtr->isResolved() ? " resolved" : " unresolved";
@@ -1129,9 +1129,9 @@ EString EVariant::getStrForDisplay()
         }
         str += "]";
     }
-    else if(m_type == EVariantType::ITEM_REF)
+    else if(m_type == EVariantType::NODE_REF)
     {
-        EItemRef* tempPtr = (EItemRef*)value_ptr;
+        ENodeRef* tempPtr = (ENodeRef*)value_ptr;
         str = EString("#") + std::to_string(tempPtr->getId());
         if (!tempPtr->getTypeName().empty())
         {

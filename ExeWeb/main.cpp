@@ -10,16 +10,16 @@
 #include <ECommonDefines.h>
 #include <Document/EDocument.h>
 #include <Document/EManager.h>
-#include <Item/EModel.h>
+#include <Node/EModel.h>
 #include <Thread/EMainThreadPolling.h>
 
 #include "Ext/ImGUIActionHooks.h"
-#include "Items/EUIMainWindowImgui.h"
-#include "Items/EUIMenuImgui.h"
-#include "Items/EUIPropertyImgui.h"
-#include "Items/EUIToolBarImgui.h"
-#include "Items/EUITreeImgui.h"
-#include "Items/EUIVisitorTick.h"
+#include "Nodes/EUIMainWindowImgui.h"
+#include "Nodes/EUIMenuImgui.h"
+#include "Nodes/EUIPropertyImgui.h"
+#include "Nodes/EUIToolBarImgui.h"
+#include "Nodes/EUITreeImgui.h"
+#include "Nodes/EUIVisitorTick.h"
 #include "WebConfigModel.h"
 
 #include <emscripten.h>
@@ -43,13 +43,13 @@ void webMainLoop()
     // 处理主线程投递任务（例如后续 web 侧异步回调）
     EMainThreadPolling::instance()->update();
 
-    EItemPtr uiRoot = EManager::instance()->getUIRoot();
+    ENodePtr uiRoot = EManager::instance()->getUIRoot();
     if (g_visitor != nullptr && uiRoot != nullptr)
     {
         // MainWindow.tickBegin(): 初始化 ImGui/WebGL2 并开始一帧 + DockSpace
         // 子项 tick(): ToolBar / Tree / Property / Menu
         // MainWindow.tickEnd(): ImGui::Render + OpenGL3 提交
-        g_visitor->travelEItem(uiRoot);
+        g_visitor->travelENode(uiRoot);
     }
 }
 
@@ -70,7 +70,7 @@ int main()
 
     mainWindow->addChild(EUIMenuImguiPtr(new EUIMenuImgui()));
 
-    EItemPtr uiRoot = EManager::instance()->getUIRoot();
+    ENodePtr uiRoot = EManager::instance()->getUIRoot();
     if (uiRoot != nullptr)
     {
         uiRoot->addChild(mainWindow);
@@ -106,12 +106,12 @@ int main()
     PluginUIImgui::setWebEditingHooks(std::move(hooks));
 
     // 创建文档模型：空树；schema/config 由 web_bridge.js 从 daemon 拉取后
-    // 经 init 消息填充（WebConfigModel 会把参数建成 EItem 树并注册动态 meta）。
+    // 经 init 消息填充（WebConfigModel 会把参数建成 ENode 树并注册动态 meta）。
     EDocumentPtr document = EManager::instance()->newDocument();
     EModelPtr model = document != nullptr ? document->getTreeModel() : nullptr;
     if (model != nullptr)
     {
-        EItemPtr root = model->getRoot();
+        ENodePtr root = model->getRoot();
         if (root != nullptr)
         {
             root->setName("Web Project");
@@ -122,7 +122,7 @@ int main()
         {
             if (tree != nullptr)
             {
-                tree->selectItemById(itemId);
+                tree->selectNodeById(itemId);
             }
         });
     }

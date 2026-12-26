@@ -94,7 +94,7 @@ void ESerializeDataWriter::writeVariant(const EVariant& v)
     case EVariant::STRING:
         writeString(v.to_EString());
         break;
-    case EVariant::ITEM_PTR:
+    case EVariant::NODE_PTR:
         writeValue(v.value_ptr);
         break;
     case EVariant::EMPTY:

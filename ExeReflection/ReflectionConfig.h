@@ -22,7 +22,7 @@ public:
     std::string joinHeaders(char separator = ';') const;
     std::string joinIndexRoots(char separator = ';') const;
 
-    /**头文件名去扩展名，作为默认类名（EItemDemo.h -> EItemDemo）。*/
+    /**头文件名去扩展名，作为默认类名（ENodeDemo.h -> ENodeDemo）。*/
     static std::string classNameFromHeader(const std::string& headerPath);
 };
 

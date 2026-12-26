@@ -4,8 +4,8 @@
 #ifndef H_PLUGIN_UI_IMGUI_PROPERTY_PANEL
 #define H_PLUGIN_UI_IMGUI_PROPERTY_PANEL
 
-#include <Item/EModel.h>
-#include <Item/EItemMeta.h>
+#include <Node/EModel.h>
+#include <Node/ENodeMeta.h>
 
 #include <map>
 #include <string>
@@ -13,7 +13,7 @@
 namespace PluginUIImgui
 {
 
-/**属性面板：根据选中 EItem 的 meta 动态显示属性与函数。*/
+/**属性面板：根据选中 ENode 的 meta 动态显示属性与函数。*/
 class ImGUIProperty
 {
 public:
@@ -26,29 +26,29 @@ public:
 
 private:
     /**按 EVariant 类型分派的属性值绘制。*/
-    void drawPropertyRow(const EItemMetaPropertyPtr& prop);
-    void drawPropertyValue(const EItemMetaPropertyPtr& prop);
-    void drawFunctionRow(const EItemMetaFunctionPtr& fun);
+    void drawPropertyRow(const ENodeMetaPropertyPtr& prop);
+    void drawPropertyValue(const ENodeMetaPropertyPtr& prop);
+    void drawFunctionRow(const ENodeMetaFunctionPtr& fun);
 
     /**每种 EVariant 类型各自由独立函数负责绘制，返回是否修改了属性。*/
-    bool drawIntProperty(const EItemMetaPropertyPtr& prop);
-    bool drawEnumProperty(const EItemMetaPropertyPtr& prop);
-    bool drawLongProperty(const EItemMetaPropertyPtr& prop);
-    bool drawDoubleProperty(const EItemMetaPropertyPtr& prop);
-    bool drawBoolProperty(const EItemMetaPropertyPtr& prop);
-    bool drawVec2Property(const EItemMetaPropertyPtr& prop);
-    bool drawVec3Property(const EItemMetaPropertyPtr& prop);
-    bool drawVec4Property(const EItemMetaPropertyPtr& prop);
-    bool drawColorProperty(const EItemMetaPropertyPtr& prop);
-    bool drawMatrixProperty(const EItemMetaPropertyPtr& prop);
-    bool drawStringProperty(const EItemMetaPropertyPtr& prop);
-    bool drawIntptrProperty(const EItemMetaPropertyPtr& prop);
-    bool drawItemRefProperty(const EItemMetaPropertyPtr& prop);
-    bool drawVariantProperty(const EItemMetaPropertyPtr& prop);
-    bool drawIntListProperty(const EItemMetaPropertyPtr& prop);
-    bool drawDoubleListProperty(const EItemMetaPropertyPtr& prop);
-    bool drawStringListProperty(const EItemMetaPropertyPtr& prop);
-    bool drawBoolListProperty(const EItemMetaPropertyPtr& prop);
+    bool drawIntProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawEnumProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawLongProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawDoubleProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawBoolProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawVec2Property(const ENodeMetaPropertyPtr& prop);
+    bool drawVec3Property(const ENodeMetaPropertyPtr& prop);
+    bool drawVec4Property(const ENodeMetaPropertyPtr& prop);
+    bool drawColorProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawMatrixProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawStringProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawIntptrProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawNodeRefProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawVariantProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawIntListProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawDoubleListProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawStringListProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawBoolListProperty(const ENodeMetaPropertyPtr& prop);
 
     struct GroupAnimState
     {
@@ -58,7 +58,7 @@ private:
     };
 
     EModelPtr m_model;
-    EItemPtr m_currentItem;
+    ENodePtr m_currentNode;
     char m_search[64] = {};
     char m_itemRefSearch[64] = {};
     std::map<std::string, GroupAnimState> m_groupStates;

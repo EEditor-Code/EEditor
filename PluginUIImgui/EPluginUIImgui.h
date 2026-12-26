@@ -7,12 +7,12 @@
 #include <Timer/ETimer.h>
 
 #include "DefinePluginUIImgui.h"
-#include "Items/EUILogImgui.h"
-#include "Items/EUIMainWindowImgui.h"
-#include "Items/EUIMenuImgui.h"
-#include "Items/EUIPropertyImgui.h"
-#include "Items/EUITreeImgui.h"
-#include "Items/EUIVisitorTick.h"
+#include "Nodes/EUILogImgui.h"
+#include "Nodes/EUIMainWindowImgui.h"
+#include "Nodes/EUIMenuImgui.h"
+#include "Nodes/EUIPropertyImgui.h"
+#include "Nodes/EUITreeImgui.h"
+#include "Nodes/EUIVisitorTick.h"
 
 class EPluginUIImgui;
 typedef ESmartPtr<EPluginUIImgui> EPluginUIImguiPtr;

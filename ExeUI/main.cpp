@@ -45,48 +45,48 @@ int main(int argc, char* argv[])
         EModelPtr model = document->getTreeModel();
         if (model != nullptr)
         {
-            EItemPtr root = model->getRoot();
+            ENodePtr root = model->getRoot();
 
             // 构建测试树：Tree Root → Scene(Assembly(Base/Arm), Camera), Lights(Sun)
-            EItemPtr scene(new EItem());
+            ENodePtr scene(new ENode());
             scene->setName("Scene");
             root->addChild(scene);
 
-            EItemPtr assembly(new EItem());
+            ENodePtr assembly(new ENode());
             assembly->setName("SceneChild");
             scene->addChild(assembly);
 
-            EItemPtr base(new EItem());
+            ENodePtr base(new ENode());
             base->setName("Base");
             assembly->addChild(base);
 
-            EItemPtr arm(new EItem());
+            ENodePtr arm(new ENode());
             arm->setName("Arm");
             assembly->addChild(arm);
 
-            EItemPtr camera(new EItem());
+            ENodePtr camera(new ENode());
             camera->setName("Camera");
             scene->addChild(camera);
 
-            EItemPtr lights(new EItem());
+            ENodePtr lights(new ENode());
             lights->setName("Lights");
             root->addChild(lights);
 
-            EItemPtr sun(new EItem());
+            ENodePtr sun(new ENode());
             sun->setName("Sun");
             lights->addChild(sun);
 
-            // 默认加入 EItemDemo 演示对象（属性类型全覆盖演示类）。
-            EItemPtr demo = EManager::instance()->newItem("EItemDemo");
+            // 默认加入 ENodeDemo 演示对象（属性类型全覆盖演示类）。
+            ENodePtr demo = EManager::instance()->newNode("ENodeDemo");
             if (demo != nullptr)
             {
-                demo->setName("EItemDemo");
+                demo->setName("ENodeDemo");
                 root->addChild(demo);
-                ELOG_INFO("ExeUI test tree added EItemDemo id=%d", demo->getId());
+                ELOG_INFO("ExeUI test tree added ENodeDemo id=%d", demo->getId());
             }
             else
             {
-                ELOG_WARN("ExeUI test tree: create EItemDemo failed");
+                ELOG_WARN("ExeUI test tree: create ENodeDemo failed");
             }
         }
     }

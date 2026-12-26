@@ -5,8 +5,8 @@
 #include <thread>
 #include <vector>
 
-#include <Item/EID.h>
-#include <Item/EItem.h>
+#include <Node/EID.h>
+#include <Node/ENode.h>
 
 namespace
 {
@@ -34,13 +34,13 @@ void testEnsureNextIdAbove()
     EID::ensureNextIdAbove(0);
 }
 
-void testEItemUsesEID()
+void testENodeUsesEID()
 {
     const int threshold = EID::generateId() + 100;
 
     EID::ensureNextIdAbove(threshold);
 
-    EItemPtr item(new EItem());
+    ENodePtr item(new ENode());
     CHECK(item->getId() > threshold);
 }
 
@@ -80,6 +80,6 @@ void testEID()
 {
     testMonotonic();
     testEnsureNextIdAbove();
-    testEItemUsesEID();
+    testENodeUsesEID();
     testThreadSafety();
 }

@@ -18,23 +18,23 @@ class CommandRecorder
 public:
     std::vector<std::string> undoLog;
     std::vector<std::string> redoLog;
-    EItem* lastUndoArg = nullptr;
-    EItem* lastRedoArg = nullptr;
+    ENode* lastUndoArg = nullptr;
+    ENode* lastRedoArg = nullptr;
 
-    void onUndoA(EItem* item) { undoLog.push_back("A"); lastUndoArg = item; }
-    void onUndoB(EItem* item) { undoLog.push_back("B"); lastUndoArg = item; }
-    void onUndoC(EItem* item) { undoLog.push_back("C"); lastUndoArg = item; }
-    void onUndoD(EItem* item) { undoLog.push_back("D"); lastUndoArg = item; }
-    void onRedoA(EItem* item) { redoLog.push_back("A"); lastRedoArg = item; }
-    void onRedoB(EItem* item) { redoLog.push_back("B"); lastRedoArg = item; }
-    void onRedoC(EItem* item) { redoLog.push_back("C"); lastRedoArg = item; }
-    void onRedoD(EItem* item) { redoLog.push_back("D"); lastRedoArg = item; }
+    void onUndoA(ENode* item) { undoLog.push_back("A"); lastUndoArg = item; }
+    void onUndoB(ENode* item) { undoLog.push_back("B"); lastUndoArg = item; }
+    void onUndoC(ENode* item) { undoLog.push_back("C"); lastUndoArg = item; }
+    void onUndoD(ENode* item) { undoLog.push_back("D"); lastUndoArg = item; }
+    void onRedoA(ENode* item) { redoLog.push_back("A"); lastRedoArg = item; }
+    void onRedoB(ENode* item) { redoLog.push_back("B"); lastRedoArg = item; }
+    void onRedoC(ENode* item) { redoLog.push_back("C"); lastRedoArg = item; }
+    void onRedoD(ENode* item) { redoLog.push_back("D"); lastRedoArg = item; }
 
     // 同一命令注册多个委托时用于验证按注册顺序执行。
-    void onUndoFirst(EItem* item) { undoLog.push_back("first"); lastUndoArg = item; }
-    void onUndoSecond(EItem* item) { undoLog.push_back("second"); lastUndoArg = item; }
-    void onRedoFirst(EItem* item) { redoLog.push_back("first"); lastRedoArg = item; }
-    void onRedoSecond(EItem* item) { redoLog.push_back("second"); lastRedoArg = item; }
+    void onUndoFirst(ENode* item) { undoLog.push_back("first"); lastUndoArg = item; }
+    void onUndoSecond(ENode* item) { undoLog.push_back("second"); lastUndoArg = item; }
+    void onRedoFirst(ENode* item) { redoLog.push_back("first"); lastRedoArg = item; }
+    void onRedoSecond(ENode* item) { redoLog.push_back("second"); lastRedoArg = item; }
 };
 
 template <auto UndoFn, auto RedoFn>
@@ -110,7 +110,7 @@ void testECommandBasics()
     CHECK(cmd->getState() == ECommand::STATE::NORMAL);
 
     // 未注册任何委托时执行 undo/redo: 不产生副作用, 不抛异常。
-    EItemPtr target(new EItem());
+    ENodePtr target(new ENode());
     cmd->executeUndo(target.get());
     cmd->executeRedo(target.get());
     CHECK(rec.undoLog.empty());

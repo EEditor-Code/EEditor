@@ -4,7 +4,7 @@
 #ifndef H_PLUGIN_UI_IMGUI_TREE_PANEL
 #define H_PLUGIN_UI_IMGUI_TREE_PANEL
 
-#include <Item/EModel.h>
+#include <Node/EModel.h>
 #include "imgui.h"
 
 #include <vector>
@@ -24,27 +24,27 @@ public:
     void draw();
 
 private:
-    bool isVisible(EItem* item, const char* filter) const;
-    void drawNode(EItem* item, const char* filter);
+    bool isVisible(ENode* item, const char* filter) const;
+    void drawNode(ENode* item, const char* filter);
     bool drawAddPopup();
     void scheduleAddPopup(int parentId, const ImVec2& pos);
-    EItemPtr resolveAddParent() const;
-    void createAddItem(const EString& typeName);
-    bool isItemSelected(int itemId) const;
+    ENodePtr resolveAddParent() const;
+    void createAddNode(const EString& typeName);
+    bool isNodeSelected(int itemId) const;
     void selectOnly(int itemId);
-    void toggleItemSelection(int itemId);
+    void toggleNodeSelection(int itemId);
     int lastSelectedId() const;
     void notifySelectionChanged();
     void pruneSelectionAfterDelete();
-    bool isItemNameReadOnly(EItem* item) const;
-    void commitRename(EItem* item);
+    bool isNodeNameReadOnly(ENode* item) const;
+    void commitRename(ENode* item);
     void cancelRename();
 
     enum class PendingDelete
     {
         None,
         Selected,
-        SelectionWithSubItem
+        SelectionWithSubNodes
     };
 
     EModelPtr m_model;
@@ -57,7 +57,7 @@ private:
     PendingDelete m_pendingDelete = PendingDelete::None;
     int m_pendingClickCollapseId = 0;
     int m_pendingReparentTargetId = 0;
-    int m_renamingItemId = 0;
+    int m_renamingNodeId = 0;
     char m_renameBuffer[256] = {};
     bool m_renameFocusPending = false;
     ImVec2 m_addPopupPos;

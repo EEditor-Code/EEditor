@@ -21,7 +21,7 @@ if(EMSCRIPTEN)
 
     target_include_directories(${TARGET_NAME} PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Items")
+        "${CMAKE_CURRENT_SOURCE_DIR}/Nodes")
 
     # Resource/ 下的文件 → <build>/PluginUIImgui/PluginUIImguiResource_autogen.h
     ee_add_resource(${TARGET_NAME})
@@ -59,7 +59,7 @@ target_link_libraries(${TARGET_NAME} PRIVATE
 
 target_include_directories(${TARGET_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Items"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Nodes"
     "${IMGUI_MD_INCLUDE_DIR}")
 
 # 运行时 vsg / vsgImGui DLL 复制到插件输出目录(ExeUI 加载插件前会把该目录加入 PATH)。
@@ -95,7 +95,7 @@ if(WIN32)
     set_target_properties(${TARGET_NAME} PROPERTIES DEBUG_POSTFIX "d")
 endif()
 
-# 生成 ExeReflection JSON 与 Items/*.h 的反射/autogen
+# 生成 ExeReflection JSON 与 Nodes/*.h 的反射/autogen
 ee_add_reflection(${TARGET_NAME})
 
 # Resource/ 下的文件 → <build>/<target>/<target>Resource_autogen.h

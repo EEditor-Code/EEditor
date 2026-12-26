@@ -1,6 +1,6 @@
 #include "EManager.h"
-#include <Item/EItemVisitorFinder.h>
-#include <Item/EItemMetaFunction.h>
+#include <Node/ENodeVisitorFinder.h>
+#include <Node/ENodeMetaFunction.h>
 #include <Variant/EVariant.h>
 
 #include <algorithm>
@@ -12,18 +12,18 @@
 namespace
 {
 
-/**EItem 类型的工厂函数(对应自动生成代码中的 EItem_factoryFun)。*/
-class EItemFactoryFun : public EItemMetaFunction
+/**ENode 类型的工厂函数(对应自动生成代码中的 ENode_factoryFun)。*/
+class ENodeFactoryFun : public ENodeMetaFunction
 {
 protected:
-    void callInternal(intptr_t itemPtr, ...) override
+    void callInternal(intptr_t nodePtr, ...) override
     {
         va_list args;
-        va_start(args, itemPtr);
+        va_start(args, nodePtr);
         EVariant* valueReturn = va_arg(args, EVariant*);
 
-        EItem* newItem = new EItem();
-        *valueReturn = reinterpret_cast<intptr_t>(newItem);
+        ENode* newNode = new ENode();
+        *valueReturn = reinterpret_cast<intptr_t>(newNode);
 
         va_end(args);
     }
@@ -35,25 +35,25 @@ EManager* EManager::m_instance = nullptr;
 
 EManager::EManager()
 {
-    m_typeRoot = new EItem();
+    m_typeRoot = new ENode();
     m_typeRoot->setName("TypeRoot");
 
-    // 注册 EItem 基类类型节点(与 EEditor2 的 EItem_registToPlugin 一致，
+    // 注册 ENode 基类类型节点(与 EEditor2 的 ENode_registToPlugin 一致，
     // 直接挂在 TypeRoot 下)，使其出现在 Add 类型选择对话框中。
-    EItemPtr eItemType(new EItem());
-    eItemType->setName("EItem");
-    eItemType->getOrCreatMeta()->setClassName("EItem");
-    eItemType->getOrCreatMeta()->setParentClassNames({"Referenced"});
-    EItemMetaFunctionPtr eItemFactory(new EItemFactoryFun());
-    eItemFactory->setName("EItem_Fun_factory");
-    eItemFactory->setFunType(EItemMetaFunction::FunType::CONSTRUCTOR);
-    eItemType->getOrCreatMeta()->addFunction(eItemFactory);
-    m_typeRoot->addChild(eItemType);
+    ENodePtr eNodeType(new ENode());
+    eNodeType->setName("ENode");
+    eNodeType->getOrCreatMeta()->setClassName("ENode");
+    eNodeType->getOrCreatMeta()->setParentClassNames({"Referenced"});
+    ENodeMetaFunctionPtr eNodeFactory(new ENodeFactoryFun());
+    eNodeFactory->setName("ENode_Fun_factory");
+    eNodeFactory->setFunType(ENodeMetaFunction::FunType::CONSTRUCTOR);
+    eNodeType->getOrCreatMeta()->addFunction(eNodeFactory);
+    m_typeRoot->addChild(eNodeType);
 
-    m_settingRoot = new EItem();
+    m_settingRoot = new ENode();
     m_settingRoot->setName("Setting Root");
 
-    m_uiRoot = new EItem();
+    m_uiRoot = new ENode();
     m_uiRoot->setName("UI Root");
 }
 
@@ -76,22 +76,22 @@ EManager* EManager::instance()
     return m_instance;
 }
 
-void EManager::addToItemTypeRoot(EItemPtr itemType)
+void EManager::addToNodeTypeRoot(ENodePtr itemType)
 {
     m_typeRoot->addChild(itemType);
 }
 
-EItemPtr EManager::getTypeRoot()
+ENodePtr EManager::getTypeRoot()
 {
     return m_typeRoot;
 }
 
-EItemPtr EManager::getSettingRoot()
+ENodePtr EManager::getSettingRoot()
 {
     return m_settingRoot;
 }
 
-EItemPtr EManager::getUIRoot()
+ENodePtr EManager::getUIRoot()
 {
     return m_uiRoot;
 }
@@ -222,41 +222,41 @@ void EManager::unregistDelegateCloseDocument(int id)
         m_closeDocumentDelegates.end());
 }
 
-EItemPtr EManager::newItem(const EString& itemTypeName)
+ENodePtr EManager::newNode(const EString& itemTypeName)
 {
-    EItemVisitorFinder visitor;
+    ENodeVisitorFinder visitor;
     visitor.targetName = itemTypeName;
-    visitor.travelEItem(m_typeRoot);
-    return newItem(visitor.targetItem);
+    visitor.travelENode(m_typeRoot);
+    return newNode(visitor.targetNode);
 }
 
-EItemPtr EManager::newItem(EItemPtr typeItemPtr)
+ENodePtr EManager::newNode(ENodePtr typeNodePtr)
 {
-    EItemPtr newItemReturn;
-    if (typeItemPtr != nullptr)
+    ENodePtr newNodeReturn;
+    if (typeNodePtr != nullptr)
     {
-        const EString funName = typeItemPtr->getName() + "_Fun_factory";
-        EItemMetaFunctionPtr fun =
-            typeItemPtr->getOrCreatMeta()->getFunction(funName);
+        const EString funName = typeNodePtr->getName() + "_Fun_factory";
+        ENodeMetaFunctionPtr fun =
+            typeNodePtr->getOrCreatMeta()->getFunction(funName);
         if (fun != nullptr)
         {
             EVariant result;
             fun->call(&result);
-            EItem* newItemRawPtr = reinterpret_cast<EItem*>(result.to_intptr_t());
-            newItemReturn = newItemRawPtr;
+            ENode* newNodeRawPtr = reinterpret_cast<ENode*>(result.to_intptr_t());
+            newNodeReturn = newNodeRawPtr;
         }
     }
 
-    if (newItemReturn != nullptr)
+    if (newNodeReturn != nullptr)
     {
-        const EString className = newItemReturn->getOrCreatMeta()->getClassName();
+        const EString className = newNodeReturn->getOrCreatMeta()->getClassName();
         const EString name = className
                            + "_"
-                           + std::to_string(newItemReturn->getId());
-        newItemReturn->setName(name);
+                           + std::to_string(newNodeReturn->getId());
+        newNodeReturn->setName(name);
     }
 
-    return newItemReturn;
+    return newNodeReturn;
 }
 
 bool EManager::isTypeOf(const EString& candidateType,
@@ -271,17 +271,17 @@ bool EManager::isTypeOf(const EString& candidateType,
         return true;
     }
 
-    EItemPtr typeRoot = const_cast<EManager*>(this)->getTypeRoot();
+    ENodePtr typeRoot = const_cast<EManager*>(this)->getTypeRoot();
     if (!typeRoot)
     {
         return false;
     }
 
-    std::function<EItem*(EItem*)> findType = [&](EItem* node) -> EItem*
+    std::function<ENode*(ENode*)> findType = [&](ENode* node) -> ENode*
     {
         for (size_t i = 0; i < node->getChildCount(); ++i)
         {
-            EItemPtr child = node->getChild(static_cast<int>(i));
+            ENodePtr child = node->getChild(static_cast<int>(i));
             if (!child)
             {
                 continue;
@@ -290,7 +290,7 @@ bool EManager::isTypeOf(const EString& candidateType,
             {
                 return child.get();
             }
-            if (EItem* found = findType(child.get()))
+            if (ENode* found = findType(child.get()))
             {
                 return found;
             }
@@ -298,7 +298,7 @@ bool EManager::isTypeOf(const EString& candidateType,
         return nullptr;
     };
 
-    EItem* typeNode = findType(typeRoot.get());
+    ENode* typeNode = findType(typeRoot.get());
     if (!typeNode)
     {
         return false;

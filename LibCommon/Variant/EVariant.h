@@ -10,7 +10,7 @@
 #include "EVec3.h"
 #include "EVec4.h"
 #include "EString.h"
-#include <Item/EItemRef.h>
+#include <Node/ENodeRef.h>
 #include <SmartPtr/ESmartPtr.h>
 #include <cstdint>
 #include <vector>
@@ -39,8 +39,8 @@ public:
         DOUBLE_LIST,
         STRING_LIST,
         BOOL_LIST,
-        ITEM_PTR,
-        ITEM_REF,
+        NODE_PTR,
+        NODE_REF,
         EMPTY,
         VARIANT
     };
@@ -62,7 +62,7 @@ public:
     EVariant(const EDoubleList& value);
     EVariant(const EStringList& value);
     EVariant(const EBoolList& value);
-    EVariant(const EItemRef& value);
+    EVariant(const ENodeRef& value);
     
 #ifdef _WIN32
     EVariant(intptr_t value);
@@ -110,7 +110,7 @@ public:
     EVariant& operator=(const EDoubleList& value);
     EVariant& operator=(const EStringList& value);
     EVariant& operator=(const EBoolList& value);
-    EVariant& operator=(const EItemRef& value);
+    EVariant& operator=(const ENodeRef& value);
 #ifdef _WIN32
     EVariant& operator=(intptr_t value);
 #endif
@@ -163,8 +163,8 @@ public:
     const EBoolList& to_EBoolList() const;
     EBoolList& to_EBoolList();
 
-    const EItemRef& to_EItemRef() const;
-    EItemRef& to_EItemRef();
+    const ENodeRef& to_ENodeRef() const;
+    ENodeRef& to_ENodeRef();
 
     /*just for debug*/
     EString getStrForDebug();

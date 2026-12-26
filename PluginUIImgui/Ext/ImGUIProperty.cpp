@@ -149,7 +149,7 @@ bool containsIgnoreCase(const EString& text, const char* needle)
     return false;
 }
 
-bool propertyTypeIcon(const EItemMetaPropertyPtr& prop, UiIcon& icon)
+bool propertyTypeIcon(const ENodeMetaPropertyPtr& prop, UiIcon& icon)
 {
     const EString& typeName = prop->typeName;
     if (typeName == "int")
@@ -227,7 +227,7 @@ bool propertyTypeIcon(const EItemMetaPropertyPtr& prop, UiIcon& icon)
         icon = UiIcon::TypeBoolList;
         return true;
     }
-    if (typeName == "EItemRef")
+    if (typeName == "ENodeRef")
     {
         icon = UiIcon::TypeRef;
         return true;
@@ -235,7 +235,7 @@ bool propertyTypeIcon(const EItemMetaPropertyPtr& prop, UiIcon& icon)
     return false;
 }
 
-void ensureFunctionParamDefault(const EItemMetaPropertyPtr& prop)
+void ensureFunctionParamDefault(const ENodeMetaPropertyPtr& prop)
 {
     if (prop == nullptr || prop->value.m_type != EVariant::EMPTY)
     {
@@ -302,9 +302,9 @@ void ensureFunctionParamDefault(const EItemMetaPropertyPtr& prop)
     {
         prop->value = EVariant(EBoolList());
     }
-    else if (typeName == "EItemRef")
+    else if (typeName == "ENodeRef")
     {
-        prop->value = EVariant(EItemRef());
+        prop->value = EVariant(ENodeRef());
     }
 #ifdef _WIN32
     else if (typeName == "intptr_t")
@@ -497,7 +497,7 @@ void copyToBuffer(const EString& text, char* buffer, size_t size)
     buffer[len] = '\0';
 }
 
-void collectModelItems(const EItemPtr& item, std::vector<EItemPtr>& out)
+void collectModelNodes(const ENodePtr& item, std::vector<ENodePtr>& out)
 {
     if (item == nullptr)
     {
@@ -506,7 +506,7 @@ void collectModelItems(const EItemPtr& item, std::vector<EItemPtr>& out)
     out.push_back(item);
     for (size_t i = 0; i < item->getChildCount(); ++i)
     {
-        collectModelItems(item->getChild(static_cast<int>(i)), out);
+        collectModelNodes(item->getChild(static_cast<int>(i)), out);
     }
 }
 
@@ -632,14 +632,14 @@ void ImGUIProperty::setModel(const EModelPtr& model)
 void ImGUIProperty::draw()
 {
     // 步骤 0：从模型获取最后选中的对象，与本地当前项不同时更新。
-    EItemPtr selectedItem;
+    ENodePtr selectedNode;
     if (m_model != nullptr)
     {
-        selectedItem = m_model->getLastSelection();
+        selectedNode = m_model->getLastSelection();
     }
-    if (selectedItem != m_currentItem)
+    if (selectedNode != m_currentNode)
     {
-        m_currentItem = selectedItem;
+        m_currentNode = selectedNode;
     }
 
     // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)并绘制属性搜索框；
@@ -651,7 +651,7 @@ void ImGUIProperty::draw()
                     IM_ARRAYSIZE(m_search), "Search properties...");
     ImGui::Spacing();
 
-    if (m_currentItem == nullptr)
+    if (m_currentNode == nullptr)
     {
         ImGui::TextDisabled("No selection");
         ImGui::End();
@@ -659,7 +659,7 @@ void ImGUIProperty::draw()
     }
 
     // 步骤 2：从当前 item 的 meta 获取属性与函数，统一刷新属性快照。
-    EItemMetaPtr meta = m_currentItem->getOrCreatMeta();
+    ENodeMetaPtr meta = m_currentNode->getOrCreatMeta();
     if (meta == nullptr)
     {
         ImGui::TextDisabled("No meta");
@@ -669,7 +669,7 @@ void ImGUIProperty::draw()
 
     for (size_t i = 0; i < meta->getPropertyCount(); ++i)
     {
-        EItemMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
+        ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
         if (prop != nullptr)
         {
             prop->getPropertyValue(prop->value);
@@ -679,10 +679,10 @@ void ImGUIProperty::draw()
     // 属性组可见性：当前项及其祖先链上被隐藏的组不显示。
     auto groupVisible = [this](const EString& group) -> bool
     {
-        EItem* item = m_currentItem.get();
+        ENode* item = m_currentNode.get();
         while (item != nullptr)
         {
-            EItemMetaPtr itemMeta = item->getOrCreatMeta();
+            ENodeMetaPtr itemMeta = item->getOrCreatMeta();
             if (itemMeta != nullptr && !itemMeta->isPropertyGroupVisible(group))
             {
                 return false;
@@ -697,8 +697,8 @@ void ImGUIProperty::draw()
     {
         int index = 0;
         bool ifFunction = false;
-        EItemMetaFunctionPtr fun;
-        EItemMetaPropertyPtr prop;
+        ENodeMetaFunctionPtr fun;
+        ENodeMetaPropertyPtr prop;
     };
     struct GroupInfo
     {
@@ -721,9 +721,9 @@ void ImGUIProperty::draw()
 
     for (size_t i = 0; i < meta->getFunctionCount(); ++i)
     {
-        EItemMetaFunctionPtr fun = meta->getFunction(static_cast<int>(i));
+        ENodeMetaFunctionPtr fun = meta->getFunction(static_cast<int>(i));
         if (fun == nullptr
-            || fun->getFunType() == EItemMetaFunction::CONSTRUCTOR)
+            || fun->getFunType() == ENodeMetaFunction::CONSTRUCTOR)
         {
             continue;
         }
@@ -746,7 +746,7 @@ void ImGUIProperty::draw()
 
     for (size_t i = 0; i < meta->getPropertyCount(); ++i)
     {
-        EItemMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
+        ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
         if (prop == nullptr || !prop->ifShowUI)
         {
             continue;
@@ -903,7 +903,7 @@ void ImGUIProperty::draw()
     ImGui::End();
 }
 
-void ImGUIProperty::drawPropertyRow(const EItemMetaPropertyPtr& prop)
+void ImGUIProperty::drawPropertyRow(const ENodeMetaPropertyPtr& prop)
 {
     if (prop == nullptr)
     {
@@ -998,7 +998,7 @@ void ImGUIProperty::drawPropertyRow(const EItemMetaPropertyPtr& prop)
     ImGui::PopID();
 }
 
-void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
+void ImGUIProperty::drawFunctionRow(const ENodeMetaFunctionPtr& fun)
 {
     if (fun == nullptr)
     {
@@ -1036,7 +1036,7 @@ void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
         argumentPtrs.reserve(paramCount);
         for (size_t i = 0; i < paramCount; ++i)
         {
-            EItemMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
+            ENodeMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
             ensureFunctionParamDefault(param);
             argumentValues.push_back(
                 param != nullptr ? param->value : EVariant());
@@ -1044,7 +1044,7 @@ void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
         }
         EVariant result;
         fun->call(&result, argumentPtrs);
-        EItemMetaPropertyPtr returnProp = fun->getReturnProperty();
+        ENodeMetaPropertyPtr returnProp = fun->getReturnProperty();
         if (returnProp != nullptr)
         {
             returnProp->setPropertyValue(result);
@@ -1060,7 +1060,7 @@ void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
     // 参数子控件：缩进显示在函数行下方，复用属性编辑控件。
     for (size_t i = 0; i < paramCount; ++i)
     {
-        EItemMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
+        ENodeMetaPropertyPtr param = fun->getProperty(static_cast<int>(i));
         if (param == nullptr)
         {
             continue;
@@ -1090,7 +1090,7 @@ void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
     }
 
     // 返回值子控件：只读显示调用结果(返回类型为 void 时不显示)。
-    EItemMetaPropertyPtr returnProp = fun->getReturnProperty();
+    ENodeMetaPropertyPtr returnProp = fun->getReturnProperty();
     if (returnProp != nullptr && !returnProp->typeName.empty()
         && returnProp->typeName != "void")
     {
@@ -1127,7 +1127,7 @@ void ImGUIProperty::drawFunctionRow(const EItemMetaFunctionPtr& fun)
     ImGui::PopID();
 }
 
-void ImGUIProperty::drawPropertyValue(const EItemMetaPropertyPtr& prop)
+void ImGUIProperty::drawPropertyValue(const ENodeMetaPropertyPtr& prop)
 {
     if (prop == nullptr)
     {
@@ -1207,9 +1207,9 @@ void ImGUIProperty::drawPropertyValue(const EItemMetaPropertyPtr& prop)
     {
         drawBoolListProperty(prop);
     }
-    else if (typeName == "EItemRef")
+    else if (typeName == "ENodeRef")
     {
-        drawItemRefProperty(prop);
+        drawNodeRefProperty(prop);
     }
     else if (typeName == "intptr_t")
     {
@@ -1226,7 +1226,7 @@ void ImGUIProperty::drawPropertyValue(const EItemMetaPropertyPtr& prop)
     }
 }
 
-bool ImGUIProperty::drawIntProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntProperty(const ENodeMetaPropertyPtr& prop)
 {
     int value = prop->value.m_type == EVariant::INT ? prop->value.to_int() : 0;
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -1238,7 +1238,7 @@ bool ImGUIProperty::drawIntProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawEnumProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawEnumProperty(const ENodeMetaPropertyPtr& prop)
 {
     const int current = prop->value.m_type == EVariant::INT
         ? prop->value.to_int() : 0;
@@ -1296,7 +1296,7 @@ bool ImGUIProperty::drawEnumProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawLongProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawLongProperty(const ENodeMetaPropertyPtr& prop)
 {
     long value = prop->value.m_type == EVariant::LONG
         ? prop->value.to_long() : 0;
@@ -1310,7 +1310,7 @@ bool ImGUIProperty::drawLongProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawDoubleProperty(const ENodeMetaPropertyPtr& prop)
 {
     double value = prop->value.m_type == EVariant::DOUBLE
         ? prop->value.to_double() : 0.0;
@@ -1324,7 +1324,7 @@ bool ImGUIProperty::drawDoubleProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawBoolProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawBoolProperty(const ENodeMetaPropertyPtr& prop)
 {
     bool value = prop->value.m_type == EVariant::BOOL
         && prop->value.to_bool();
@@ -1336,7 +1336,7 @@ bool ImGUIProperty::drawBoolProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawVec2Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec2Property(const ENodeMetaPropertyPtr& prop)
 {
     EVec2 value = prop->value.m_type == EVariant::VEC2
         ? prop->value.to_EVec2() : EVec2();
@@ -1351,7 +1351,7 @@ bool ImGUIProperty::drawVec2Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawVec3Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec3Property(const ENodeMetaPropertyPtr& prop)
 {
     EVec3 value = prop->value.m_type == EVariant::VEC3
         ? prop->value.to_EVec3() : EVec3();
@@ -1367,7 +1367,7 @@ bool ImGUIProperty::drawVec3Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawVec4Property(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVec4Property(const ENodeMetaPropertyPtr& prop)
 {
     EVec4 value = prop->value.m_type == EVariant::VEC4
         ? prop->value.to_EVec4() : EVec4();
@@ -1384,7 +1384,7 @@ bool ImGUIProperty::drawVec4Property(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawColorProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawColorProperty(const ENodeMetaPropertyPtr& prop)
 {
     EColor value = prop->value.m_type == EVariant::COLOR
         ? prop->value.to_EColor() : EColor();
@@ -1415,7 +1415,7 @@ bool ImGUIProperty::drawColorProperty(const EItemMetaPropertyPtr& prop)
     return changed;
 }
 
-bool ImGUIProperty::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawMatrixProperty(const ENodeMetaPropertyPtr& prop)
 {
     const double kPi = 3.14159265358979323846;
     EMatrix4x4 value = prop->value.m_type == EVariant::MATRIX_4X4
@@ -1636,7 +1636,7 @@ bool ImGUIProperty::drawMatrixProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawStringProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawStringProperty(const ENodeMetaPropertyPtr& prop)
 {
     const EString text = prop->value.m_type == EVariant::STRING
         ? prop->value.to_EString() : EString();
@@ -1651,32 +1651,32 @@ bool ImGUIProperty::drawStringProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawIntptrProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntptrProperty(const ENodeMetaPropertyPtr& prop)
 {
-    const intptr_t raw = prop->value.m_type == EVariant::ITEM_PTR
+    const intptr_t raw = prop->value.m_type == EVariant::NODE_PTR
         ? prop->value.to_intptr_t() : 0;
     ImGui::TextDisabled("%p", reinterpret_cast<void*>(raw));
     return false;
 }
 
-bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawNodeRefProperty(const ENodeMetaPropertyPtr& prop)
 {
-    std::vector<EItemPtr> items;
+    std::vector<ENodePtr> items;
     if (m_model != nullptr)
     {
-        collectModelItems(m_model->getRoot(), items);
+        collectModelNodes(m_model->getRoot(), items);
     }
 
-    // 当前引用值: EItemRef 记录目标 id + 类型名 + 指针(未解析也可按 id 匹配)。
-    EItemRef currentRef;
-    if (prop->value.m_type == EVariant::ITEM_REF)
+    // 当前引用值: ENodeRef 记录目标 id + 类型名 + 指针(未解析也可按 id 匹配)。
+    ENodeRef currentRef;
+    if (prop->value.m_type == EVariant::NODE_REF)
     {
-        currentRef = prop->value.to_EItemRef();
+        currentRef = prop->value.to_ENodeRef();
     }
     const int currentId = currentRef.getId();
     const EString currentTypeName = currentRef.getTypeName();
 
-    // 只显示符合 EItemRef 目标类型的 item: 按 EManager::isTypeOf 考虑父类/子类(is-a)关系;
+    // 只显示符合 ENodeRef 目标类型的 item: 按 EManager::isTypeOf 考虑父类/子类(is-a)关系;
     // 类型名为空表示不限定类型, 显示全部。
     if (!currentTypeName.empty())
     {
@@ -1685,7 +1685,7 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
         {
             items.erase(
                 std::remove_if(items.begin(), items.end(),
-                    [manager, &currentTypeName](const EItemPtr& item)
+                    [manager, &currentTypeName](const ENodePtr& item)
                     {
                         const EString itemTypeName =
                             item->getOrCreatMeta()->getClassName();
@@ -1698,7 +1698,7 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
     std::vector<EString> labels;
     labels.push_back("None");
     int currentIndex = currentId <= 0 ? 0 : -1;
-    for (const EItemPtr& item : items)
+    for (const ENodePtr& item : items)
     {
         labels.push_back(item->getName());
         if (currentId > 0 && item->getId() == currentId)
@@ -1748,7 +1748,7 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
     }
     if (selected >= 0 && selected != currentIndex)
     {
-        EItemRef newRef;
+        ENodeRef newRef;
         if (selected == 0)
         {
             // 选择 None: 保持原目标类型名, 只清掉 id/指针
@@ -1756,8 +1756,8 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
         }
         else
         {
-            EItem* chosen = items[static_cast<size_t>(selected - 1)].get();
-            newRef = EItemRef(chosen); // 自动带 id + 具体类型名 + 指针
+            ENode* chosen = items[static_cast<size_t>(selected - 1)].get();
+            newRef = ENodeRef(chosen); // 自动带 id + 具体类型名 + 指针
         }
         prop->setPropertyValueAndNotify(EVariant(newRef));
         return true;
@@ -1765,7 +1765,7 @@ bool ImGUIProperty::drawItemRefProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawVariantProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawVariantProperty(const ENodeMetaPropertyPtr& prop)
 {
     EVariant value = prop->value;
 
@@ -1858,7 +1858,7 @@ bool ImGUIProperty::drawVariantProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawIntListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawIntListProperty(const ENodeMetaPropertyPtr& prop)
 {
     EIntList list = prop->value.m_type == EVariant::INT_LIST
         ? prop->value.to_EIntList() : EIntList();
@@ -1920,7 +1920,7 @@ bool ImGUIProperty::drawIntListProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawDoubleListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawDoubleListProperty(const ENodeMetaPropertyPtr& prop)
 {
     EDoubleList list = prop->value.m_type == EVariant::DOUBLE_LIST
         ? prop->value.to_EDoubleList() : EDoubleList();
@@ -1982,7 +1982,7 @@ bool ImGUIProperty::drawDoubleListProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawStringListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawStringListProperty(const ENodeMetaPropertyPtr& prop)
 {
     EStringList list = prop->value.m_type == EVariant::STRING_LIST
         ? prop->value.to_EStringList() : EStringList();
@@ -2045,7 +2045,7 @@ bool ImGUIProperty::drawStringListProperty(const EItemMetaPropertyPtr& prop)
     return false;
 }
 
-bool ImGUIProperty::drawBoolListProperty(const EItemMetaPropertyPtr& prop)
+bool ImGUIProperty::drawBoolListProperty(const ENodeMetaPropertyPtr& prop)
 {
     EBoolList list = prop->value.m_type == EVariant::BOOL_LIST
         ? prop->value.to_EBoolList() : EBoolList();

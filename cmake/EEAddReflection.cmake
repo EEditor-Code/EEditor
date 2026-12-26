@@ -6,8 +6,8 @@
 # build configurations) and optionally adds a <target>_reflection build target.
 #
 # Conventions:
-#   * headers     : ${CMAKE_CURRENT_SOURCE_DIR}/Items/*.h
-#   * index roots : LibCommon + all Plugin*/Items + current Items
+#   * headers     : ${CMAKE_CURRENT_SOURCE_DIR}/Nodes/*.h
+#   * index roots : LibCommon + all Plugin*/Nodes + current Nodes
 #   * plugin name : equals the CMake target name
 #   * output dir  : ${CMAKE_CURRENT_BINARY_DIR} (unless overridden)
 
@@ -65,9 +65,9 @@ function(ee_add_reflection target_name)
     endif()
     _ee_abs_path(_output_dir "${ARG_OUTPUT_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 
-    # 输入头：固定 Items/*.h
+    # 输入头：固定 Nodes/*.h
     file(GLOB _headers CONFIGURE_DEPENDS
-         "${CMAKE_CURRENT_SOURCE_DIR}/Items/*.h")
+         "${CMAKE_CURRENT_SOURCE_DIR}/Nodes/*.h")
     list(SORT _headers)
 
     set(_norm_headers "")
@@ -77,15 +77,15 @@ function(ee_add_reflection target_name)
     endforeach()
     list(REMOVE_DUPLICATES _norm_headers)
 
-    # 索引根：LibCommon + 所有 Plugin*/Items + 当前 Items
+    # 索引根：LibCommon + 所有 Plugin*/Nodes + 当前 Nodes
     if(EE_REFLECTION_INDEX_ROOTS)
         set(_index_roots ${EE_REFLECTION_INDEX_ROOTS})
     else()
         file(GLOB _plugin_items LIST_DIRECTORIES true
-             "${PROJECT_SOURCE_DIR}/Plugin*/Items")
+             "${PROJECT_SOURCE_DIR}/Plugin*/Nodes")
         set(_index_roots "${PROJECT_SOURCE_DIR}/LibCommon" ${_plugin_items})
     endif()
-    list(APPEND _index_roots "${CMAKE_CURRENT_SOURCE_DIR}/Items")
+    list(APPEND _index_roots "${CMAKE_CURRENT_SOURCE_DIR}/Nodes")
 
     set(_norm_roots "")
     foreach(_r IN LISTS _index_roots)
