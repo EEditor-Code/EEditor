@@ -4,7 +4,6 @@
 #include <ECommonDefines.h>
 #include <Document/EDocument.h>
 #include <Plugin/EPlugin.h>
-#include <Timer/ETimer.h>
 
 #include "DefinePluginUIImgui.h"
 #include "Nodes/EUILogImgui.h"
@@ -31,7 +30,8 @@ public:
     virtual void initThis();
 
 private:
-    void onTimerTimeout();
+    /**主线程轮询委托: 按需渲染调度入口(由 EMainThreadPolling 每轮主循环调用)。*/
+    void onPollingTick();
     void onNewDocument(const EDocumentPtr& document);
     void onSwitchDocument(const EDocumentPtr& document);
     void onCloseDocument(const EDocumentPtr& document);
@@ -44,7 +44,7 @@ private:
     EUILogImguiPtr m_log;
     EUIMenuImguiPtr m_menu;
     EUIVisitorTickPtr m_visitorTick;
-    ETimer m_timer;
+    int m_pollingRegId = -1;
     int m_newDocumentRegId = -1;
     int m_switchDocumentRegId = -1;
     int m_closeDocumentRegId = -1;

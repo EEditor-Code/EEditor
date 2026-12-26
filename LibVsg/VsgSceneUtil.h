@@ -13,6 +13,8 @@
 #include <vsg/core/ref_ptr.h>
 #include <vsgImGui/RenderImGui.h> // 成员 ref_ptr<vsgImGui::RenderImGui>
 
+#include <atomic>
+
 /**
  * @brief vsg 上下文(单例) —— 跨插件共享的 vsg 对象集中持有处
  *
@@ -60,6 +62,20 @@ public:
     /**上下文是否就绪(viewer 与 window 均非空)*/
     bool ready() const { return m_viewer != nullptr && m_window != nullptr; }
 
+    // ===== 按需渲染请求(跨线程安全) =====
+    // 渲染由宿主窗口按需调度: 空闲时不提交帧; 任何会改变画面/ImGui 状态的
+    // 外部事件(模型/属性/日志/3D 场景/相机/IME 文本等)都应调用 requestRedraw()。
+    // 动画、连续相机操作等需要持续出帧时调用 setContinuousRendering(true),
+    // 结束后再置 false 回到按需模式。
+
+    /**请求下一帧重绘(任意线程可调)。*/
+    void requestRedraw();
+    /**主线程消费重绘请求: 有请求返回 true 并清除。*/
+    bool consumeRedrawRequest();
+    /**设置/查询连续渲染模式(打开时每轮调度都会出帧)。*/
+    void setContinuousRendering(bool enabled);
+    bool continuousRendering() const;
+
     /**把 vsg 日志重定向到应用 ELOG(LibCommon log)。幂等;
      *  建议宿主在创建任何 vsg 对象之前调用一次(原 ImGUIMainWindow 的 ImGUIVsgLogger 迁入)。*/
     static void installELogLogger();
@@ -73,6 +89,9 @@ private:
     vsg::ref_ptr<vsg::CommandGraph> m_commandGraph;
     vsg::ref_ptr<vsg::RenderGraph> m_renderGraph;
     vsg::ref_ptr<vsgImGui::RenderImGui> m_renderImGui;
+
+    std::atomic<bool> m_redrawRequested{false};
+    std::atomic<bool> m_continuousRendering{false};
 };
 
 #endif // H_LIBVSG_SCENE_UTIL

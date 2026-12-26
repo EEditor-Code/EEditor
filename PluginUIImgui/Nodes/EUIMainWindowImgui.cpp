@@ -77,9 +77,53 @@ void EUIMainWindowImgui::setDrawCallback(std::function<void()> callback)
     m_imguiWindow.setDrawCallback(std::move(callback));
 }
 
+bool EUIMainWindowImgui::pollFrame()
+{
+    if (m_closed)
+    {
+        return false;
+    }
+
+    if (m_imguiInitialized)
+    {
+        // 空闲泵: 仅处理窗口事件; 返回 false 说明窗口/查看器已关闭。
+        if (!m_imguiWindow.pumpEvents())
+        {
+            m_closed = true;
+            m_imguiWindow.shutdown();
+            m_imguiInitialized = false;
+            EMainThreadPolling::instance()->requestExit();
+            return false;
+        }
+        if (!m_imguiWindow.needsFrame())
+        {
+            return true;
+        }
+    }
+
+    // 首帧(未初始化)或需要渲染: 走现有帧流程(tickBegin 内部初始化并 beginFrame)。
+    tickBegin();
+    if (m_closed)
+    {
+        return false;
+    }
+    tick();
+    tickEnd();
+    return !m_closed;
+}
+
+void EUIMainWindowImgui::requestRedraw()
+{
+    if (!m_closed)
+    {
+        m_imguiWindow.requestRedraw();
+    }
+}
+
 void EUIMainWindowImgui::resetLayout()
 {
     m_imguiWindow.resetLayout();
+    requestRedraw();
 }
 
 void EUIMainWindowImgui::tickEnd()
@@ -90,5 +134,6 @@ void EUIMainWindowImgui::tickEnd()
     }
 
     m_imguiWindow.endFrame();
+    m_imguiWindow.afterFrame();
     m_frameStarted = false;
 }

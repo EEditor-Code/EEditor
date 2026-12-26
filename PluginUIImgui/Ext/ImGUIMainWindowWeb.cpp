@@ -714,6 +714,26 @@ void ImGUIMainWindow::resetLayout()
     // Web 构建不持久化布局(imgui.ini 关闭)，默认布局每次启动重建，无需重置。
 }
 
+void ImGUIMainWindow::requestRedraw()
+{
+    // Web 端由 emscripten 主循环每帧驱动(EUIMainWindowImgui::tickBegin/End),
+    // 不实现按需渲染, 请求为空操作。
+}
+
+bool ImGUIMainWindow::pumpEvents()
+{
+    return true;
+}
+
+bool ImGUIMainWindow::needsFrame()
+{
+    return true;
+}
+
+void ImGUIMainWindow::afterFrame()
+{
+}
+
 bool ImGUIMainWindow::beginFrame()
 {
     return m_impl->beginFrame();

@@ -249,6 +249,12 @@ size_t ELog::getLogCount() const
     return m_logLines.size();
 }
 
+uint64_t ELog::getGeneration() const
+{
+    std::lock_guard<std::mutex> guard(m_mutex);
+    return m_generation;
+}
+
 void ELog::syncLogs(uint64_t& generation, size_t& count,
                     std::vector<LogLine>& out) const
 {

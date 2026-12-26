@@ -4,6 +4,7 @@
 #include "EPluginUIImgui.h"
 
 #include <Document/EManager.h>
+#include <Thread/EMainThreadPolling.h>
 #include <PluginUIImgui_autogen.hpp>
 #include <PluginUIImguiResource_autogen.h>
 #include "Nodes/EUICentreImgui.h"
@@ -18,6 +19,12 @@ EPluginUIImgui::EPluginUIImgui() = default;
 
 EPluginUIImgui::~EPluginUIImgui()
 {
+    if (m_pollingRegId >= 0)
+    {
+        EMainThreadPolling::instance()->unregistDelegate(m_pollingRegId);
+        m_pollingRegId = -1;
+    }
+
     EManager* manager = EManager::instance();
     if (manager != nullptr && m_newDocumentRegId >= 0)
     {
@@ -110,8 +117,10 @@ void EPluginUIImgui::initThis()
         uiRoot->addChild(m_mainWindow);
     }
 
-    m_timer.timeout = EBind<&EPluginUIImgui::onTimerTimeout>(this);
-    m_timer.start(16);
+    // 按需渲染: 不再用 16ms 定时器固定出帧, 改为复用宿主主循环(EMainThreadPolling)
+    // 的轮询委托, 每轮泵事件并仅在需要时推进一帧。
+    m_pollingRegId = EMainThreadPolling::instance()->registDelegate(
+        EBind<&EPluginUIImgui::onPollingTick>(this));
 
     m_newDocumentRegId = EManager::instance()->registDelegateNewDocument(
         EBind<&EPluginUIImgui::onNewDocument>(this));
@@ -157,6 +166,10 @@ void EPluginUIImgui::onNewDocument(const EDocumentPtr& document)
     {
         m_property->setModel(document->getTreeModel());
     }
+    if (m_mainWindow != nullptr)
+    {
+        m_mainWindow->requestRedraw();
+    }
 }
 
 void EPluginUIImgui::onSwitchDocument(const EDocumentPtr& document)
@@ -176,6 +189,10 @@ void EPluginUIImgui::onSwitchDocument(const EDocumentPtr& document)
     if (m_property != nullptr)
     {
         m_property->setModel(document->getTreeModel());
+    }
+    if (m_mainWindow != nullptr)
+    {
+        m_mainWindow->requestRedraw();
     }
 }
 
@@ -203,6 +220,10 @@ void EPluginUIImgui::onCloseDocument(const EDocumentPtr& document)
         {
             m_property->setModel(nullptr);
         }
+        if (m_mainWindow != nullptr)
+        {
+            m_mainWindow->requestRedraw();
+        }
         return;
     }
 
@@ -214,6 +235,10 @@ void EPluginUIImgui::onCloseDocument(const EDocumentPtr& document)
     if (m_property != nullptr)
     {
         m_property->setModel(currentModel);
+    }
+    if (m_mainWindow != nullptr)
+    {
+        m_mainWindow->requestRedraw();
     }
 }
 
@@ -236,6 +261,10 @@ void EPluginUIImgui::onMenuVisibilityChanged()
     {
         m_log->setVisible(m_menu->isShowLog());
     }
+    if (m_mainWindow != nullptr)
+    {
+        m_mainWindow->requestRedraw();
+    }
 }
 
 void EPluginUIImgui::onMenuResetLayout()
@@ -246,17 +275,15 @@ void EPluginUIImgui::onMenuResetLayout()
     }
 }
 
-void EPluginUIImgui::onTimerTimeout()
+void EPluginUIImgui::onPollingTick()
 {
     if (m_mainWindow == nullptr)
     {
         return;
     }
 
-    // 推进一帧 vsg：beginFrame 内部通过 vsgImGui 回调绘制 DockSpace 及子面板。
-    m_mainWindow->tickBegin();
-    m_mainWindow->tick();
-    m_mainWindow->tickEnd();
+    // 按需渲染调度: 泵窗口事件 -> 判定是否需要出帧 -> 需要时走现有帧流程。
+    m_mainWindow->pollFrame();
 }
 
 EPluginPtr EPluginExportFunction()

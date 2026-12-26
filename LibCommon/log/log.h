@@ -75,6 +75,8 @@ public:
     std::vector<LogLine> getLogs() const;
     /**获取日志条数(线程安全)。*/
     size_t getLogCount() const;
+    /**获取日志代际号(线程安全): clearLogs 后递增, 供按需重绘判断日志是否变化。*/
+    uint64_t getGeneration() const;
     /**增量同步日志到 out(线程安全)：
      *  generation/count 为调用方上次同步记录的状态；只在有新日志时追加，
      *  若期间发生过 clearLogs(代际变化)则清空 out 并全量重新同步。*/

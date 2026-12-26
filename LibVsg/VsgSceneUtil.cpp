@@ -72,6 +72,28 @@ void VsgSceneUtil::clearContext()
     m_commandGraph = {};
     m_viewer = {};
     m_window = {};
+    m_redrawRequested.store(false);
+    m_continuousRendering.store(false);
+}
+
+void VsgSceneUtil::requestRedraw()
+{
+    m_redrawRequested.store(true);
+}
+
+bool VsgSceneUtil::consumeRedrawRequest()
+{
+    return m_redrawRequested.exchange(false);
+}
+
+void VsgSceneUtil::setContinuousRendering(bool enabled)
+{
+    m_continuousRendering.store(enabled);
+}
+
+bool VsgSceneUtil::continuousRendering() const
+{
+    return m_continuousRendering.load();
 }
 
 void VsgSceneUtil::installELogLogger()

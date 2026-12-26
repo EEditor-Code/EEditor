@@ -21,6 +21,8 @@
 
 #include <algorithm>
 #include <any>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -91,6 +93,33 @@ void applyImGuiMouseCursor(HWND hwnd)
     ::SetCursor(::LoadCursor(nullptr, cursorId));
 }
 
+/**钳制 vsgImGui 的 FrameEvent 处理器写入的 io.DeltaTime。
+ *  vsgImGui 用高精度墙钟差计算 DeltaTime；按需渲染下空闲很久后的首帧间隔会很大,
+ *  不钳制会导致 ImGui 时间/悬停计时/动画跳变。注册顺序须在 SendEventsToImGui 之后。*/
+class DeltaTimeClampHandler : public vsg::Inherit<vsg::Visitor, DeltaTimeClampHandler>
+{
+public:
+    static constexpr float kMaxDeltaTime = 0.25f;
+
+    void apply(vsg::FrameEvent& frame) override
+    {
+        (void)frame;
+        if (ImGui::GetCurrentContext() == nullptr)
+        {
+            return;
+        }
+        ImGuiIO& io = ImGui::GetIO();
+        if (io.DeltaTime > kMaxDeltaTime)
+        {
+            io.DeltaTime = kMaxDeltaTime;
+        }
+        if (io.DeltaTime <= 0.0f)
+        {
+            io.DeltaTime = 0.001f;
+        }
+    }
+};
+
 /**IME / 文本输入桥（子类化 vsg 窗口 WndProc）。
  *  vsg 的 Win32 窗口只把 WM_KEYDOWN/UP 转成按键事件，完全不处理 WM_CHAR 与 WM_IME_*；
  *  vsgImGui(docking fork) 也去掉了从按键猜字符的注入。因此 InputText 拿不到文本输入，
@@ -127,6 +156,9 @@ LRESULT CALLBACK imeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     switch (msg)
     {
     case WM_CHAR:
+        // WM_CHAR / WM_IME_CHAR / WM_IME_COMPOSITION 不总会生成 vsg 事件(IME 组合期
+        // VK_PROCESSKEY 被吞)，需要主动请求重绘让按需调度出帧消费文本输入。
+        VsgSceneUtil::instance().requestRedraw();
         if (ImGui::GetCurrentContext() != nullptr)
         {
             ImGuiIO& io = ImGui::GetIO();
@@ -149,6 +181,7 @@ LRESULT CALLBACK imeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         return 0;
     case WM_IME_CHAR:
+        VsgSceneUtil::instance().requestRedraw();
         if (!::IsWindowUnicode(hwnd))
         {
             if (::IsDBCSLeadByte(HIBYTE(wParam)))
@@ -167,6 +200,7 @@ LRESULT CALLBACK imeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break; // Unicode 窗口：交给 DefWindowProc/TranslateMessage 转成 WM_CHAR
     case WM_IME_COMPOSITION:
     {
+        VsgSceneUtil::instance().requestRedraw();
         LRESULT result = ::DefWindowProcW(hwnd, msg, wParam, lParam);
         return (lParam & GCS_RESULTSTR) ? 1 : result;
     }
@@ -226,6 +260,18 @@ struct ImGUIMainWindow::Impl
 
     bool initialized = false;
 
+    // ---- 按需渲染调度状态(仅主线程访问) ----
+    bool hadEventsThisTick = false;       ///< 本轮空闲泵是否收到窗口事件(含已分发)
+    bool redrawConsumedThisTick = false;  ///< 本轮是否消费了外部重绘请求/日志变化
+    int settleFrames = 0;                 ///< 还需补渲染的收敛帧数(输入/请求后立即模式状态收敛)
+    std::vector<std::chrono::steady_clock::time_point> hoverWakeups; ///< 悬停延迟 tooltip 的一次性唤醒点(有序)
+    std::chrono::steady_clock::time_point periodicWakeup =
+        std::chrono::steady_clock::time_point::max(); ///< 光标闪烁/imgui.ini 自动保存的周期唤醒点
+    uint64_t lastLogGeneration = 0;
+    size_t lastLogCount = 0;
+    uint64_t renderedFrames = 0;
+    uint64_t idlePolls = 0;
+
     bool hasCentre = false;
     bool resetLayoutPending = false;
     std::vector<std::string> centreWindowNames;
@@ -237,7 +283,11 @@ struct ImGUIMainWindow::Impl
     bool initialize();
     void buildDefaultDockLayout(ImGuiID dockId, const ImVec2& size);
     void drawDockSpace();
+    bool pumpEvents();
+    bool needsFrame();
+    bool checkLogChanged();
     bool beginFrame();
+    void afterFrame();
     void shutdown();
 };
 
@@ -477,6 +527,8 @@ bool ImGUIMainWindow::Impl::initialize()
     // CloseHandler 只响应窗口关闭/终止事件 —— 它的默认 closeKey 是 Esc，必须禁用，
     // 否则在面板弹层里按 Esc 会把整个主窗口关掉。
     viewer->addEventHandler(vsgImGui::SendEventsToImGui::create());
+    // 排在 SendEventsToImGui 之后, 钳制其按墙钟差写入的 io.DeltaTime。
+    viewer->addEventHandler(DeltaTimeClampHandler::create());
     auto closeHandler = vsg::CloseHandler::create(viewer);
     closeHandler->closeKey = vsg::KEY_Undefined;
     viewer->addEventHandler(closeHandler);
@@ -487,10 +539,238 @@ bool ImGUIMainWindow::Impl::initialize()
     // 全部 vsg 对象移交 LibVsg 单例统一持有(未来 Plugin3DVsg 等插件经 VsgSceneUtil 取用)。
     VsgSceneUtil::instance().setContext(viewer, window, commandGraph, renderGraph, renderImGui);
 
+    lastLogGeneration = ELog::instance()->getGeneration();
+    lastLogCount = ELog::instance()->getLogCount();
+    settleFrames = 2; // 首帧后补两帧, 让停靠布局/日志滚动等初始状态收敛
     initialized = true;
     ELOG_INFO("ImGUIMainWindow DPI scale=%.2f, vsg window=%ux%u",
               dpiScale, window->extent2D().width, window->extent2D().height);
     return true;
+}
+
+bool ImGUIMainWindow::Impl::pumpEvents()
+{
+    hadEventsThisTick = false;
+    redrawConsumedThisTick = false;
+    if (!initialized)
+    {
+        return true;
+    }
+
+    VsgSceneUtil& vsgContext = VsgSceneUtil::instance();
+    vsg::ref_ptr<vsg::Viewer> viewer = vsgContext.viewer();
+    vsg::ref_ptr<vsg::Window> window = vsgContext.window();
+    if (!viewer || !window)
+    {
+        return false;
+    }
+
+    // 只轮询窗口事件(非阻塞 PeekMessage + 分发)并入 ImGui 队列, 不进入 Vulkan。
+    // 之后若需渲染, advanceToNextFrame 会再次 pollEvents(true) 清空事件表,
+    // 因此这里必须先 handleEvents 分发, 否则事件会被丢弃。
+    hadEventsThisTick = viewer->pollEvents(true);
+    if (hadEventsThisTick)
+    {
+        viewer->handleEvents();
+    }
+
+    // CloseHandler 可能在 handleEvents 中关闭 viewer(窗口关闭/终止事件)。
+    if (!viewer->active() || !window->valid())
+    {
+        return false;
+    }
+    return true;
+}
+
+bool ImGUIMainWindow::Impl::checkLogChanged()
+{
+    ELog* log = ELog::instance();
+    if (log == nullptr)
+    {
+        return false;
+    }
+    const uint64_t generation = log->getGeneration();
+    const size_t count = log->getLogCount();
+    if (generation == lastLogGeneration && count == lastLogCount)
+    {
+        return false;
+    }
+    lastLogGeneration = generation;
+    lastLogCount = count;
+    return true;
+}
+
+bool ImGUIMainWindow::Impl::needsFrame()
+{
+    if (!initialized)
+    {
+        return true;
+    }
+
+    VsgSceneUtil& vsgContext = VsgSceneUtil::instance();
+    vsg::ref_ptr<vsg::Window> window = vsgContext.window();
+    if (!window)
+    {
+        return false;
+    }
+    // 最小化/隐藏时不出帧; 恢复时的 Expose/Configure 事件会重新唤醒渲染。
+    // 外部请求/脏标记不消费, 保持挂起直到窗口可见。
+    if (!window->visible())
+    {
+        return false;
+    }
+
+    bool need = hadEventsThisTick;
+    if (vsgContext.consumeRedrawRequest())
+    {
+        redrawConsumedThisTick = true;
+        need = true;
+    }
+    if (vsgContext.continuousRendering())
+    {
+        need = true;
+    }
+    if (checkLogChanged())
+    {
+        // 任意线程写日志(ELog::addLog)都通过代际/条数变化触发重绘。
+        redrawConsumedThisTick = true;
+        need = true;
+    }
+    if (settleFrames > 0)
+    {
+        need = true;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    while (!hoverWakeups.empty() && hoverWakeups.front() <= now)
+    {
+        hoverWakeups.erase(hoverWakeups.begin());
+        need = true;
+    }
+    if (periodicWakeup <= now)
+    {
+        periodicWakeup = std::chrono::steady_clock::time_point::max();
+        need = true;
+    }
+
+    if (ImGuiContext* g = ImGui::GetCurrentContext())
+    {
+        ImGuiIO& io = ImGui::GetIO();
+        // 按住鼠标(拖值/滚动条/± 长按重复/停靠拖拽)期间连续出帧, 松开后回到按需。
+        if (io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2])
+        {
+            need = true;
+        }
+        // 非文本输入类的活跃项(按键重复等); 文本输入由光标闪烁周期唤醒负责。
+        if (ImGui::IsAnyItemActive() && !io.WantTextInput)
+        {
+            need = true;
+        }
+        // Ctrl+Tab 窗口切换的淡入淡出等内部动画。
+        if (g->NavWindowingTargetAnim != nullptr)
+        {
+            need = true;
+        }
+        // 输入事件 trickle 队列(ConfigInputTrickleEventQueue)跨帧残留时需补帧消化。
+        if (g->InputEventsQueue.Size > 0)
+        {
+            need = true;
+        }
+    }
+    return need;
+}
+
+void ImGUIMainWindow::Impl::afterFrame()
+{
+    using Clock = std::chrono::steady_clock;
+    const auto now = Clock::now();
+
+    const bool inputOrRequest = hadEventsThisTick || redrawConsumedThisTick;
+    if (inputOrRequest && settleFrames < 1)
+    {
+        // 输入/请求触发的帧之后再补一帧, 让 OpenPopup/BeginPopup/菜单/停靠等立即模式状态收敛。
+        settleFrames = 1;
+    }
+
+    if (ImGuiContext* g = ImGui::GetCurrentContext())
+    {
+        ImGuiIO& io = ImGui::GetIO();
+        const ImGuiStyle& style = ImGui::GetStyle();
+        auto at = [now](float seconds) {
+            return now + std::chrono::duration_cast<Clock::duration>(
+                             std::chrono::duration<double>(std::max(seconds, 0.0f)));
+        };
+
+        if (hadEventsThisTick)
+        {
+            // 鼠标/按键事件帧: 若鼠标停在窗口内且未按键, 安排若干一次性唤醒帧
+            // 满足 ImGui 悬停延迟 tooltip(Stationary 解锁在下一帧 NewFrame 开头使用
+            // 上一帧累计的 MouseStationaryTimer, 因此至少需要两次唤醒)。
+            hoverWakeups.clear();
+            const bool mouseDown =
+                io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2];
+            const bool mouseInside =
+                ImGui::IsMousePosValid(&io.MousePos)
+                && io.MousePos.x >= 0.0f && io.MousePos.y >= 0.0f
+                && io.MousePos.x < io.DisplaySize.x
+                && io.MousePos.y < io.DisplaySize.y;
+            if (!mouseDown && mouseInside && g->HoveredWindow != nullptr)
+            {
+                const float stationary = std::max(style.HoverStationaryDelay, 0.0f);
+                const float shortDelay = std::max(style.HoverDelayShort, 0.0f);
+                const float normalDelay = std::max(style.HoverDelayNormal, 0.0f);
+                hoverWakeups.push_back(at(stationary + 0.02f));
+                hoverWakeups.push_back(at(stationary + shortDelay + 0.02f));
+                hoverWakeups.push_back(
+                    at(stationary + shortDelay + normalDelay + 0.02f));
+            }
+        }
+
+        // 周期性唤醒: InputText 光标闪烁(0.8s 显/0.4s 隐) 与 imgui.ini 自动保存
+        // (SettingsDirtyTimer 在 NewFrame 里按 DeltaTime 递减, 需定期出帧让它到期落盘)。
+        periodicWakeup = Clock::time_point::max();
+        auto wake = [&](double seconds) {
+            const auto t = now + std::chrono::duration_cast<Clock::duration>(
+                                     std::chrono::duration<double>(seconds));
+            if (t < periodicWakeup)
+            {
+                periodicWakeup = t;
+            }
+        };
+        if (io.ConfigInputTextCursorBlink && io.WantTextInput)
+        {
+            wake(0.25);
+        }
+        if (g->SettingsDirtyTimer > 0.0f)
+        {
+            const bool busy = inputOrRequest
+                || io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2]
+                || ImGui::IsAnyItemActive()
+                || VsgSceneUtil::instance().continuousRendering();
+            if (!busy)
+            {
+                // 已空闲: 直接落盘并清掉 5s 防抖计时器, 避免为等自动保存反复唤醒出帧。
+                if (io.IniFilename != nullptr)
+                {
+                    ImGui::SaveIniSettingsToDisk(io.IniFilename);
+                }
+                g->SettingsDirtyTimer = 0.0f;
+            }
+            else
+            {
+                // 交互中: 由后续输入/连续帧推进, 停手后的空闲帧会落盘。
+                wake(0.25);
+            }
+        }
+    }
+    else
+    {
+        hoverWakeups.clear();
+        periodicWakeup = Clock::time_point::max();
+    }
+
+    hadEventsThisTick = false;
+    redrawConsumedThisTick = false;
 }
 
 bool ImGUIMainWindow::Impl::beginFrame()
@@ -499,6 +779,11 @@ bool ImGUIMainWindow::Impl::beginFrame()
     if (!initialized || !viewer)
     {
         return false;
+    }
+
+    if (settleFrames > 0)
+    {
+        --settleFrames;
     }
 
     if (!viewer->advanceToNextFrame())
@@ -512,6 +797,7 @@ bool ImGUIMainWindow::Impl::beginFrame()
     viewer->update();
     viewer->recordAndSubmit(); // 内部由 RenderImGui 执行 NewFrame/回调/EndFrame/Render
     viewer->present();
+    ++renderedFrames;
     return true;
 }
 
@@ -525,6 +811,23 @@ void ImGUIMainWindow::Impl::shutdown()
 
     // 先把 WndProc 还原给 vsg，再销毁窗口（避免销毁期间的窗口消息进到我们的桥）。
     uninstallImeBridge(hwnd);
+
+    // 按需渲染下 imgui.ini 的自动保存(5s 防抖)可能尚未到期, 退出前兜底落盘。
+    if (ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().IniFilename != nullptr)
+    {
+        ImGui::SaveIniSettingsToDisk(ImGui::GetIO().IniFilename);
+    }
+
+    ELOG_INFO("ImGUIMainWindow: frames rendered=%llu, idle polls=%llu",
+              static_cast<unsigned long long>(renderedFrames),
+              static_cast<unsigned long long>(idlePolls));
+    hoverWakeups.clear();
+    periodicWakeup = std::chrono::steady_clock::time_point::max();
+    settleFrames = 0;
+    hadEventsThisTick = false;
+    redrawConsumedThisTick = false;
+    renderedFrames = 0;
+    idlePolls = 0;
 
     if (vsg::ref_ptr<vsg::Viewer> viewer = vsgContext.viewer())
     {
@@ -579,6 +882,31 @@ bool ImGUIMainWindow::beginFrame()
 void ImGUIMainWindow::endFrame()
 {
     // 帧提交已由 beginFrame() 内的 vsg 渲染循环完成。
+}
+
+void ImGUIMainWindow::requestRedraw()
+{
+    VsgSceneUtil::instance().requestRedraw();
+}
+
+bool ImGUIMainWindow::pumpEvents()
+{
+    return m_impl->pumpEvents();
+}
+
+bool ImGUIMainWindow::needsFrame()
+{
+    const bool need = m_impl->needsFrame();
+    if (!need && m_impl->initialized)
+    {
+        ++m_impl->idlePolls;
+    }
+    return need;
+}
+
+void ImGUIMainWindow::afterFrame()
+{
+    m_impl->afterFrame();
 }
 
 void ImGUIMainWindow::shutdown()

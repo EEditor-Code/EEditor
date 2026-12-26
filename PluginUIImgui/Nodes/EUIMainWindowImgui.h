@@ -21,6 +21,14 @@ public:
     virtual void tick();
     virtual void tickEnd();
 
+    /**按需渲染调度入口(主线程轮询委托每次调用):
+     *  空闲时只泵事件不渲染; 需要时(输入/外部请求/连续模式/救援唤醒)才推进一帧。
+     *  返回 false 表示窗口已关闭(已请求主循环退出)。*/
+    bool pollFrame();
+
+    /**请求一次重绘(任意线程可调)。*/
+    void requestRedraw();
+
     /**设置 UI 绘制回调(在 vsgImGui NewFrame 之后、EndFrame 之前调用)。*/
     void setDrawCallback(std::function<void()> callback);
 
