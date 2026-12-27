@@ -29,6 +29,10 @@ public:
 private:
     /**在调用方已 Begin 的窗口中绘制指定节点的属性(搜索框/分组/属性表)。*/
     void drawNodeBody(const ENodePtr& node);
+    /**保存指定节点的属性浏览状态(滚动位置 + 各组展开状态)。*/
+    void saveNodeViewState(const ENodePtr& node);
+    /**恢复指定节点的属性浏览状态: 组展开状态立即生效, 滚动位置记入待应用值。*/
+    void restoreNodeViewState(const ENodePtr& node);
 
     /**按 EVariant 类型分派的属性值绘制。*/
     void drawPropertyRow(const ENodeMetaPropertyPtr& prop);
@@ -64,11 +68,23 @@ private:
         float contentHeight = 0.0f;
     };
 
+    /**单个节点的属性浏览状态: 切换到其他节点前记录, 切回该节点时恢复。
+     *  scrollY: Property 窗口的垂直滚动位置(浏览位置);
+     *  groupExpanded: 各属性组的展开状态(组名 → 是否展开)。*/
+    struct NodeViewState
+    {
+        float scrollY = 0.0f;
+        std::map<std::string, bool> groupExpanded;
+    };
+
     EModelPtr m_model;
     ENodePtr m_currentNode;
     char m_search[64] = {};
     char m_itemRefSearch[64] = {};
     std::map<std::string, GroupAnimState> m_groupStates;
+    std::map<int, NodeViewState> m_nodeViewStates; ///< 节点 id(ENode::getId) → 浏览状态
+    float m_lastScrollY = 0.0f;            ///< 上一帧 Property 窗口滚动位置(切换前保存用)
+    float m_pendingRestoreScrollY = -1.0f; ///< 待应用的恢复滚动位置(<0 表示无)
     bool m_matrixRotationQuat = false; // Matrix Rotation 显示模式：false=Euler，true=Quat
 
     // ENodePtr 属性的 Detail 弹窗状态: 点击 Detail 后在点击处弹出独立的 ImGUIProperty。

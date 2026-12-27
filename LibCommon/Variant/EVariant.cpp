@@ -171,18 +171,6 @@ EVariant::EVariant(const EVariant& value)
     *this = value;
 }
 
-EVariant::EVariant(const EVariant& value, AsVariantTag)
-{
-    this->m_type = EVariant::EVariantType::EMPTY;
-    value_ptr = NULL;
-    this->value_int = 0;
-
-    EVariant* tempPtr = new EVariant;
-    *tempPtr = value;
-    value_ptr = (intptr_t)tempPtr;
-    m_type = EVariant::EVariantType::VARIANT;
-}
-
 EVariant::~EVariant()
 {
     this->clear();
@@ -225,12 +213,6 @@ void EVariant::clear()
         else if(m_type == EVariant::EVariantType::STRING)
         {
             EString* valuePtr = (EString*)value_ptr;
-            delete valuePtr;
-            value_ptr = NULL;
-        }
-        else if(m_type == EVariant::EVariantType::VARIANT)
-        {
-            EVariant* valuePtr = (EVariant*)value_ptr;
             delete valuePtr;
             value_ptr = NULL;
         }
@@ -638,15 +620,6 @@ EVariant& EVariant::operator=(const EVariant& value)
     {
         this->value_ptr = value.value_ptr;
     }
-    else if(m_type == EVariantType::VARIANT)
-    {
-        // ⚠️ 不能写 `*this = EVariant(*tempPtr, AsVariant);` —— 那会回到**本**重载(此时 m_type 已被置为
-        //    VARIANT ⇒ 又进本分支) ⇒ 无限递归, 实测栈溢出 0xC00000FD(ExeCommon 的 "VARIANT copy" 用例)。
-        //    深拷贝内层即可: 内层的 m_type 是被包裹的真实类型(INT/STRING/…), 不会再进本分支。
-        //    (其它分支写 `*this = *tempPtr;` 没事, 因为解析到的是**按具体类型**的 operator= 重载。)
-        EVariant* tempPtr = (EVariant*)value.value_ptr;
-        value_ptr = tempPtr ? (intptr_t)(new EVariant(*tempPtr)) : (intptr_t)0;
-    }
     else if(m_type == EVariantType::INT_LIST)
     {
         auto* tempPtr = (EIntList*)value.value_ptr;
@@ -801,24 +774,6 @@ EString& EVariant::to_EString()
 intptr_t EVariant::to_intptr_t() const
 {
     return value_ptr;
-}
-
-const EVariant& EVariant::to_EVariant() const
-{
-    if (m_type == VARIANT) {
-        EVariant* tempPtr = (EVariant*)value_ptr;
-        return *tempPtr;
-    }
-    return *this;
-}
-
-EVariant& EVariant::to_EVariant()
-{
-    if (m_type == VARIANT) {
-        EVariant* tempPtr = (EVariant*)value_ptr;
-        return *tempPtr;
-    }
-    return *this;
 }
 
 const EIntList& EVariant::to_EIntList() const
@@ -1004,12 +959,6 @@ EString EVariant::getStrForDebug()
         str += "String";
         str += EString(" value=\"") + *tempPtr + EString("\"");
     }
-    else if(m_type == EVariantType::VARIANT)
-    {
-        EVariant* tempPtr = (EVariant*)value_ptr;
-        str += "Variant";
-        str += EString(" inner=(") + tempPtr->getStrForDebug() + EString(")");
-    }
     else if(m_type == EVariantType::INT_LIST)
     {
         auto* vecPtr = (EIntList*)value_ptr;
@@ -1166,12 +1115,6 @@ EString EVariant::getStrForDisplay()
     {
         EString* tempPtr = (EString*)value_ptr;
         str = *tempPtr;
-    }
-    else if(m_type == EVariantType::VARIANT)
-    {
-        EVariant* tempPtr = (EVariant*)value_ptr;
-        str += "Variant";
-        str += EString(" inner=(") + tempPtr->getStrForDebug() + EString(")");
     }
     else if(m_type == EVariantType::INT_LIST)
     {

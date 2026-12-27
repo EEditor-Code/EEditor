@@ -207,16 +207,6 @@ bool ESerializeDataReader::readVariant(EVariant& v)
     case EVariant::EMPTY:
         v.clear();
         break;
-    case EVariant::VARIANT:
-    {
-        EVariant inner;
-        if (!readVariant(inner))
-        {
-            return false;
-        }
-        v = EVariant(inner, EVariant::AsVariant);
-        break;
-    }
     case EVariant::INT_LIST:
     {
         uint32_t count = 0;

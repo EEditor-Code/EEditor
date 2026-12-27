@@ -108,6 +108,22 @@ void testAutogen()
               == "D:/tmp/ENodeDemoFile_updated.txt");
     }
 
+    // EVariant 属性: 反射输出 typeName = "Variant", OnSet/OnGet 直接拷贝 EVariant
     ENodeMetaPropertyPtr variantProp = meta->getProperty("ui_testVariant");
     CHECK(variantProp != nullptr);
+    if (variantProp)
+    {
+        CHECK(variantProp->typeName == "Variant");
+        CHECK(variantProp->value.m_type == EVariant::EMPTY);
+
+        demo.ui_testVariant = EVariant(42);
+        EVariant gotVariant;
+        variantProp->getPropertyValue(gotVariant);
+        CHECK(gotVariant.m_type == EVariant::INT);
+        CHECK(gotVariant.to_int() == 42);
+
+        variantProp->setPropertyValue(EVariant(EString("abc")));
+        CHECK(demo.ui_testVariant.m_type == EVariant::STRING);
+        CHECK(demo.ui_testVariant.to_EString() == "abc");
+    }
 }

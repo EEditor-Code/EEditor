@@ -29,11 +29,10 @@ static const char* ENodeMeta_typeStrArray[] = {
     "EBoolList",    // BOOL_LIST
     "ENodePtr",     // NODE_PTR
     "ENodeRef",     // NODE_REF
-    "empty",        // EMPTY
-    "EVariant"      // VARIANT
+    "empty"         // EMPTY
 };
 static_assert(sizeof(ENodeMeta_typeStrArray) / sizeof(ENodeMeta_typeStrArray[0])
-                  == EVariant::VARIANT + 1,
+                  == EVariant::EMPTY + 1,
               "ENodeMeta_typeStrArray must match EVariant::EVariantType");
 
 struct ENodeMetaData

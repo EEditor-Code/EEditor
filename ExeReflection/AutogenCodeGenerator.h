@@ -62,6 +62,7 @@ protected:
     EString m_templateMemberValueGetFun_default_protected;
     EString m_templateMemberValueSetFun_ptr;
     EString m_templateMemberValueGetFun_ptr;
+    EString m_templateMemberValueSetFun_variant;
     EString m_templateAccessor;
     EString m_templateAccessorTag;
     EString m_templateCreateMetaFunction;

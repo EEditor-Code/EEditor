@@ -19,15 +19,13 @@ ENodeDemo::ENodeDemo()
     ui_testNodePtr = new ENode();
 
 
-    // 属性默认值(简单类型已在头文件内联; 此处补列表/引用/泛型值的初值)
+    // 属性默认值(简单类型已在头文件内联; 此处补列表/引用值的初值)
     ui_testIntList = { 1, 2, 3 };
     ui_testDoubleList = { 1.1, 2.2, 3.3 };
     ui_testStringList = { "alpha", "beta", "gamma" };
     ui_testBoolList = { true, false, true };
     ui_testNodeRef.setTypeName("ENode");        // 通用对象引用: 目标类型为 ENode 基类
     ui_testDemoRef.setTypeName("ENodeDemo");    // 类型化引用: 目标类型为 ENodeDemo
-    ui_testVariant = EVariant(); // 空值(EMPTY); 面板可切换 string/int/double/bool
-                                 //
 #if EE_REFLECTION_HAS_AUTOGEN(ENodeDemo)
     ENodeDemo_construct_autogen(this);
 #endif
@@ -110,11 +108,6 @@ void ENodeDemo::OnSet_ui_testStringList(const EStringList& value)
 }
 
 void ENodeDemo::OnSet_ui_testBoolList(const EBoolList& value)
-{
-    (void)value;
-}
-
-void ENodeDemo::OnSet_ui_testVariant(const EVariant& value)
 {
     (void)value;
 }

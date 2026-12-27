@@ -73,8 +73,7 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         // 文件信息(EFileInfo): EVariant 提供 EVariant(const EFileInfo&)/operator=(const EFileInfo&)/
         // to_EFileInfo(), 走 EVariant 正常路径(值语义, 同 ENodeRef)
         "EFileInfo",
-        // 泛型值: 面板侧有 WidgetVariantEVariant(类型下拉+动态子编辑器);
-        // EVariant 提供 to_EVariant()/赋值, 生成模板按 value.to_EVariant() 自动拼接
+        // 泛型值(EVariant): 属性直接拷贝 EVariant; 属性 typeName 输出为 "Variant"
         "EVariant",
         // 对象引用(ENodeRef): EVariant 提供 EVariant(const ENodeRef&)/operator=(const ENodeRef&)/
         // to_ENodeRef(), 生成模板按 value.to_ENodeRef()/赋值自动拼接
@@ -527,6 +526,10 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
         temp = EStringUtil::replace(temp, "#FILL_ENUM_NAMES#", "//");
         temp = EStringUtil::replace(temp, "#MemberVarTypeConverter#", "");
     }
+    // 属性元数据 typeName: EVariant 成员输出为 "Variant"(其余同成员声明类型)
+    const EString propTypeName = ifEnum ? EString("int")
+        : (var->typeName == "EVariant" ? EString("Variant") : memberVarType);
+    temp = EStringUtil::replace(temp, "#PROP_TYPE_NAME#", propTypeName.data());
     //#ENodeName#_OnSet_#MemberVarName#
     EString tempFunName = EString("OnSet_") + var->name;
 
@@ -597,6 +600,36 @@ void AutogenCodeGenerator::replaceMemberVarBlock(CppInfo::ClassPtr c, CppInfo::V
                 );
         this->replaceTemplateMemberVar(
                 this->m_templateMemberValueGetFun_ptr
+                , c
+                , var
+                , content
+                );
+        return;
+    }
+
+    // EVariant 泛型值变量: 值本身就是 EVariant, 直接整体拷贝赋值/取值
+    // (没有 to_EVariant() 之类访问器); 不调用用户 OnSet_/OnGet_ 回调。
+    if (var->typeName == "EVariant")
+    {
+        if (var->accessLevel == CppInfo::AccessProtected)
+        {
+            this->replaceTemplateMemberVar(
+                    this->m_templateAccessorTag
+                    , c
+                    , var
+                    , content
+                    );
+        }
+        this->replaceTemplateMemberVar(
+                this->m_templateMemberValueSetFun_variant
+                , c
+                , var
+                , content
+                );
+        this->replaceTemplateMemberVar(
+                var->accessLevel == CppInfo::AccessProtected
+                    ? this->m_templateMemberValueGetFun_default_protected
+                    : this->m_templateMemberValueGetFun_default
                 , c
                 , var
                 , content
@@ -924,6 +957,15 @@ void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 }
 )";
 
+    const char* strData3_variant = R"(
+/**class set property functions, for EVariant generic value member (copy assign)*/
+void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
+{
+    #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
+    #MEMBER_VAR_VALUE_ACCESS# = value;
+}
+)";
+
     const char* strData4 = R"(
 /**class get property functions*/
 void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
@@ -1014,7 +1056,7 @@ void #ENodeName#_construct_autogen(ENode* nodePtr)
         ENodeMetaPropertyPtr prop = new ENodeMetaProperty();
         prop->name = "#MemberVarName#";
         prop->nameCN = "#MemberVarNameCN#";
-        prop->typeName = "#MemberVarType#";
+        prop->typeName = "#PROP_TYPE_NAME#";
         prop->value = #MEMBER_VAR_VALUE_INIT#;
         prop->m_owner = (intptr_t)nodeSubPtr;
         prop->m_funSetProperty = #ENodeName#_OnSet_#MemberVarName#;
@@ -1057,6 +1099,7 @@ void #ENodeName#_construct_autogen(ENode* nodePtr)
     m_templateMemberValueGetFun_default_protected = strData4_4_protected;
     m_templateMemberValueSetFun_ptr = strData3_ptr;
     m_templateMemberValueGetFun_ptr = strData4_ptr;
+    m_templateMemberValueSetFun_variant = strData3_variant;
     m_templateAccessor = strData0_accessor;
     m_templateAccessorTag = strData0_tag;
     m_templateCreateMetaFunction = strData5;

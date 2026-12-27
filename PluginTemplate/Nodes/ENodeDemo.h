@@ -15,7 +15,7 @@ struct ENodeDemoData;
 
 /**属性类型全覆盖演示类: 声明了 EUIPropertyQt 属性面板支持的全部属性类型
  * (int/double/bool/EString/EVec2/3/4/EColor/EMatrix4x4/类内枚举/三种列表/
- *  对象引用 ENodeRef/泛型 EVariant),供新类属性定义参考。
+ *  对象引用 ENodeRef),供新类属性定义参考。
  * 已知限制: ENodeRef 与 EVariant 暂不参与属性序列化。*/
 class ENodeDemo;
 typedef ESmartPtr<ENodeDemo> ENodeDemoPtr;
@@ -138,13 +138,6 @@ public:
     EBoolList ui_testBoolList;
     void OnSet_ui_testBoolList(const EBoolList& value);
     /*!
-        \brief 泛型值测试值(面板支持 string/int/double/bool/null 子编辑器)。
-        \~english Variant test value (panel provides string/int/double/bool sub-editors).
-        \nameCN 测试泛型值
-    */
-    EVariant ui_testVariant;
-    void OnSet_ui_testVariant(const EVariant& value);
-    /*!
         \brief 无参测试函数。
         \~english Parameterless test function.
         \nameCN 测试函数
@@ -183,6 +176,12 @@ public:
         \nameCN 测试文件信息
     */
     EFileInfo ui_testFileInfo{ "D:/tmp/ENodeDemoFile.txt" };
+    /*!
+        \brief 泛型值测试值。
+        \~english Variant test value.
+        \nameCN 测试泛型值
+    */
+    EVariant ui_testVariant;
 
 protected:
     ENodeDemoData* m_data;

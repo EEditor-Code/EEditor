@@ -99,9 +99,6 @@ void ESerializeDataWriter::writeVariant(const EVariant& v)
         break;
     case EVariant::EMPTY:
         break;
-    case EVariant::VARIANT:
-        writeVariant(v.to_EVariant());
-        break;
     case EVariant::INT_LIST:
     {
         const EIntList& list = v.to_EIntList();

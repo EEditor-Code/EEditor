@@ -49,10 +49,8 @@ public:
         BOOL_LIST,
         NODE_PTR,
         NODE_REF,
-        EMPTY,
-        VARIANT
+        EMPTY
     };
-    enum AsVariantTag { AsVariant };
 
     EVariant();
     EVariant(int value);
@@ -89,8 +87,7 @@ public:
 #endif
 
     EVariant(const EVariant& value);
-    EVariant(const EVariant& value, AsVariantTag);
-    
+
     ~EVariant();
 
     EVariantType m_type;
@@ -182,9 +179,6 @@ public:
     EString& to_EString();
 
     intptr_t to_intptr_t() const;
-
-    const EVariant& to_EVariant() const;
-    EVariant& to_EVariant();
 
     const EIntList& to_EIntList() const;
     EIntList& to_EIntList();

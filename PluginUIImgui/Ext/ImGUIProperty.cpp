@@ -209,7 +209,7 @@ bool propertyTypeIcon(const ENodeMetaPropertyPtr& prop, UiIcon& icon)
         icon = UiIcon::TypeMatrix;
         return true;
     }
-    if (typeName == "EVariant")
+    if (typeName == "Variant")
     {
         icon = UiIcon::TypeVariant;
         return true;
@@ -298,9 +298,9 @@ void ensureFunctionParamDefault(const ENodeMetaPropertyPtr& prop)
     {
         prop->value = EVariant(EMatrix4x4());
     }
-    else if (typeName == "EVariant")
+    else if (typeName == "Variant")
     {
-        prop->value = EVariant(EVariant());
+        prop->value = EVariant();
     }
     else if (typeName == "EIntList")
     {
@@ -652,9 +652,50 @@ void ImGUIProperty::setModel(const EModelPtr& model)
     m_model = model;
 }
 
+void ImGUIProperty::saveNodeViewState(const ENodePtr& node)
+{
+    if (node == nullptr)
+    {
+        return;
+    }
+    NodeViewState& state = m_nodeViewStates[node->getId()];
+    state.scrollY = m_lastScrollY;
+    state.groupExpanded.clear();
+    for (const auto& entry : m_groupStates)
+    {
+        state.groupExpanded[entry.first] = entry.second.open;
+    }
+}
+
+void ImGUIProperty::restoreNodeViewState(const ENodePtr& node)
+{
+    // 当前显示节点的分组动画状态随节点切换重置; 有保存记录时按记录恢复展开状态。
+    m_groupStates.clear();
+    m_pendingRestoreScrollY = -1.0f;
+    if (node == nullptr)
+    {
+        return;
+    }
+    const auto it = m_nodeViewStates.find(node->getId());
+    if (it == m_nodeViewStates.end())
+    {
+        return;
+    }
+    const NodeViewState& state = it->second;
+    for (const auto& entry : state.groupExpanded)
+    {
+        GroupAnimState& anim = m_groupStates[entry.first];
+        anim.open = entry.second;
+        anim.openness = entry.second ? 1.0f : 0.0f;
+        anim.contentHeight = 0.0f;
+    }
+    m_pendingRestoreScrollY = state.scrollY;
+}
+
 void ImGUIProperty::draw()
 {
-    // 步骤 0：从模型获取最后选中的对象，与本地当前项不同时更新。
+    // 步骤 0：从模型获取最后选中的对象; 切换节点前保存旧节点的浏览状态,
+    // 切换后恢复新节点的分组展开状态与滚动位置。
     ENodePtr selectedNode;
     if (m_model != nullptr)
     {
@@ -662,14 +703,24 @@ void ImGUIProperty::draw()
     }
     if (selectedNode != m_currentNode)
     {
+        saveNodeViewState(m_currentNode);
         m_currentNode = selectedNode;
+        restoreNodeViewState(m_currentNode);
     }
 
     // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)；
     // 窗口类去掉 tab 左侧菜单箭头。
     setPanelWindowClass();
     ImGui::Begin("Property");
+    if (m_pendingRestoreScrollY >= 0.0f)
+    {
+        // ImGui 在下一帧 Begin 时应用该滚动目标(使用新节点本帧提交的内容高度钳制)。
+        ImGui::SetScrollY(m_pendingRestoreScrollY);
+        m_pendingRestoreScrollY = -1.0f;
+    }
     drawNodeBody(m_currentNode);
+    // 记录本帧滚动位置, 供下次切换前保存。
+    m_lastScrollY = ImGui::GetScrollY();
     ImGui::End();
 }
 
@@ -1215,7 +1266,7 @@ void ImGUIProperty::drawPropertyValue(const ENodeMetaPropertyPtr& prop)
     {
         drawMatrixProperty(prop);
     }
-    else if (typeName == "EVariant")
+    else if (typeName == "Variant")
     {
         drawVariantProperty(prop);
     }
@@ -1683,6 +1734,133 @@ bool ImGUIProperty::drawStringProperty(const ENodeMetaPropertyPtr& prop)
     return false;
 }
 
+namespace
+{
+/**构造指定 EVariant 类型的默认值(切换类型时使用)。*/
+EVariant makeVariantDefault(EVariant::EVariantType type)
+{
+    switch (type)
+    {
+    case EVariant::INT:         return EVariant(0);
+    case EVariant::DOUBLE:      return EVariant(0.0);
+    case EVariant::BOOL:        return EVariant(false);
+    case EVariant::LONG:        return EVariant(static_cast<long>(0));
+    case EVariant::VEC2:        return EVariant(EVec2());
+    case EVariant::VEC3:        return EVariant(EVec3());
+    case EVariant::VEC4:        return EVariant(EVec4());
+    case EVariant::COLOR:       return EVariant(EColor());
+    case EVariant::MATRIX_4X4:  return EVariant(EMatrix4x4());
+    case EVariant::STRING:      return EVariant(EString());
+    case EVariant::FILEINFO:    return EVariant(EFileInfo(EString()));
+    case EVariant::INT_LIST:    return EVariant(EIntList());
+    case EVariant::DOUBLE_LIST: return EVariant(EDoubleList());
+    case EVariant::STRING_LIST: return EVariant(EStringList());
+    case EVariant::BOOL_LIST:   return EVariant(EBoolList());
+    case EVariant::NODE_PTR:    return EVariant(ENodePtr());
+    case EVariant::NODE_REF:    return EVariant(ENodeRef());
+    case EVariant::EMPTY:
+    default:                    return EVariant();
+    }
+}
+} // namespace
+
+bool ImGUIProperty::drawVariantProperty(const ENodeMetaPropertyPtr& prop)
+{
+    // Variant 属性(反射 typeName="Variant", 成员类型 EVariant):
+    // 上方下拉选择 EVariant 的类型(除 Variant 外的全部类型),
+    // 下方复用对应类型的具体属性控件, 随类型切换而切换。
+    struct VariantTypeEntry
+    {
+        EVariant::EVariantType type;
+        const char* label;
+        const char* propertyTypeName; ///< 传给具体属性控件的 typeName; EMPTY 为空
+        bool (ImGUIProperty::*draw)(const ENodeMetaPropertyPtr&); ///< 具体属性控件
+    };
+    static const VariantTypeEntry kEntries[] = {
+        { EVariant::EMPTY,       "Empty",      nullptr,           nullptr },
+        { EVariant::INT,         "Int",        "int",             &ImGUIProperty::drawIntProperty },
+        { EVariant::DOUBLE,      "Double",     "double",          &ImGUIProperty::drawDoubleProperty },
+        { EVariant::BOOL,        "Bool",       "bool",            &ImGUIProperty::drawBoolProperty },
+        { EVariant::LONG,        "Long",       "long",            &ImGUIProperty::drawLongProperty },
+        { EVariant::VEC2,        "Vec2",       "EVec2",           &ImGUIProperty::drawVec2Property },
+        { EVariant::VEC3,        "Vec3",       "EVec3",           &ImGUIProperty::drawVec3Property },
+        { EVariant::VEC4,        "Vec4",       "EVec4",           &ImGUIProperty::drawVec4Property },
+        { EVariant::COLOR,       "Color",      "EColor",          &ImGUIProperty::drawColorProperty },
+        { EVariant::MATRIX_4X4,  "Matrix4x4",  "EMatrix4x4",      &ImGUIProperty::drawMatrixProperty },
+        { EVariant::STRING,      "String",     "EString",         &ImGUIProperty::drawStringProperty },
+        { EVariant::FILEINFO,    "FileInfo",   "EFileInfo",       &ImGUIProperty::drawFileInfoProperty },
+        { EVariant::INT_LIST,    "IntList",    "EIntList",        &ImGUIProperty::drawIntListProperty },
+        { EVariant::DOUBLE_LIST, "DoubleList", "EDoubleList",     &ImGUIProperty::drawDoubleListProperty },
+        { EVariant::STRING_LIST, "StringList", "EStringList",     &ImGUIProperty::drawStringListProperty },
+        { EVariant::BOOL_LIST,   "BoolList",   "EBoolList",       &ImGUIProperty::drawBoolListProperty },
+        { EVariant::NODE_PTR,    "NodePtr",    "ENodePtr",        &ImGUIProperty::drawNodePtrProperty },
+        { EVariant::NODE_REF,    "NodeRef",    "ENodeRef",        &ImGUIProperty::drawNodeRefProperty },
+    };
+    const int entryCount = static_cast<int>(sizeof(kEntries) / sizeof(kEntries[0]));
+
+    EVariant value = prop->value;
+    int typeIndex = 0;
+    for (int i = 0; i < entryCount; ++i)
+    {
+        if (kEntries[i].type == value.m_type)
+        {
+            typeIndex = i;
+            break;
+        }
+    }
+
+    bool changed = false;
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##variantType", kEntries[typeIndex].label))
+    {
+        for (int i = 0; i < entryCount; ++i)
+        {
+            const bool itemSelected = (i == typeIndex);
+            ImGui::PushID(i);
+            pushSelectableItemColors(itemSelected);
+            const bool clicked = ImGui::Selectable(kEntries[i].label, itemSelected);
+            popSelectableItemColors();
+            if (clicked && !itemSelected)
+            {
+                value = makeVariantDefault(kEntries[i].type);
+                typeIndex = i;
+                changed = true;
+            }
+            if (itemSelected)
+            {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+
+    // 具体属性控件随当前 EVariant 类型切换: 用临时属性元信息复用各类型的控件。
+    const VariantTypeEntry& entry = kEntries[typeIndex];
+    if (entry.draw != nullptr && entry.propertyTypeName != nullptr)
+    {
+        ENodeMetaPropertyPtr subProp(new ENodeMetaProperty());
+        subProp->typeName = entry.propertyTypeName;
+        subProp->value = value;
+        if ((this->*entry.draw)(subProp))
+        {
+            value = subProp->value;
+            changed = true;
+        }
+    }
+    else
+    {
+        ImGui::TextDisabled("Empty");
+    }
+
+    if (changed)
+    {
+        prop->setPropertyValueAndNotify(value);
+        return true;
+    }
+    return false;
+}
+
 bool ImGUIProperty::drawFileInfoProperty(const ENodeMetaPropertyPtr& prop)
 {
     // EFileInfo 属性(FILEINFO): 可编辑路径框 + Browse 按钮(系统文件选择对话框)。
@@ -1879,99 +2057,6 @@ bool ImGUIProperty::drawNodeRefProperty(const ENodeMetaPropertyPtr& prop)
             newRef = ENodeRef(chosen); // 自动带 id + 具体类型名 + 指针
         }
         prop->setPropertyValueAndNotify(EVariant(newRef));
-        return true;
-    }
-    return false;
-}
-
-bool ImGUIProperty::drawVariantProperty(const ENodeMetaPropertyPtr& prop)
-{
-    EVariant value = prop->value;
-
-    int typeIndex = 5;
-    switch (value.m_type)
-    {
-    case EVariant::EMPTY:  typeIndex = 0; break;
-    case EVariant::STRING: typeIndex = 1; break;
-    case EVariant::INT:    typeIndex = 2; break;
-    case EVariant::DOUBLE: typeIndex = 3; break;
-    case EVariant::BOOL:   typeIndex = 4; break;
-    default:               typeIndex = 5; break;
-    }
-
-    bool changed = false;
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::Combo("##variantType", &typeIndex,
-                     "Empty\0String\0Int\0Double\0Bool\0Other\0"))
-    {
-        switch (typeIndex)
-        {
-        case 0: value = EVariant(); break;
-        case 1: value = EVariant(EString()); break;
-        case 2: value = EVariant(0); break;
-        case 3: value = EVariant(0.0); break;
-        case 4: value = EVariant(false); break;
-        default: break;
-        }
-        changed = true;
-    }
-
-    switch (value.m_type)
-    {
-    case EVariant::STRING:
-    {
-        char buffer[256] = {};
-        copyToBuffer(value.to_EString(), buffer, sizeof(buffer));
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputText("##variantString", buffer, sizeof(buffer)))
-        {
-            value = EVariant(EString(buffer));
-            changed = true;
-        }
-        break;
-    }
-    case EVariant::INT:
-    {
-        int intValue = value.to_int();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (inputIntWithPlusMinus("##variantInt", &intValue, 1, 100))
-        {
-            value = EVariant(intValue);
-            changed = true;
-        }
-        break;
-    }
-    case EVariant::DOUBLE:
-    {
-        double doubleValue = value.to_double();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputDouble("##variantDouble", &doubleValue, 0.0, 0.0, "%.4f"))
-        {
-            value = EVariant(doubleValue);
-            changed = true;
-        }
-        break;
-    }
-    case EVariant::BOOL:
-    {
-        bool boolValue = value.to_bool();
-        if (ImGui::Checkbox("##variantBool", &boolValue))
-        {
-            value = EVariant(boolValue);
-            changed = true;
-        }
-        break;
-    }
-    case EVariant::EMPTY:
-        break;
-    default:
-        ImGui::TextDisabled("%s", value.getStrForDisplay().c_str());
-        break;
-    }
-
-    if (changed)
-    {
-        prop->setPropertyValueAndNotify(value);
         return true;
     }
     return false;
