@@ -94,9 +94,19 @@ void ESerializeDataWriter::writeVariant(const EVariant& v)
     case EVariant::STRING:
         writeString(v.to_EString());
         break;
+    case EVariant::FILEINFO:
+        writeString(v.to_EFileInfo().getFilePath());
+        break;
     case EVariant::NODE_PTR:
         writeValue(v.value_ptr);
         break;
+    case EVariant::NODE_REF:
+    {
+        const ENodeRef& ref = v.to_ENodeRef();
+        writeValue(ref.getId());
+        writeString(ref.getTypeName());
+        break;
+    }
     case EVariant::EMPTY:
         break;
     case EVariant::INT_LIST:

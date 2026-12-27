@@ -17,6 +17,7 @@
 #include "test_i18n.h"
 #include "test_ecommand_manager.h"
 #include "test_evariant.h"
+#include "test_serializer.h"
 
 #include <cstdio>
 #include <type_traits>
@@ -56,6 +57,7 @@ int main()
     testI18n();
     testECommandManager();
     testEVariant();
+    testSerializer();
 
     if (g_failures == 0)
     {

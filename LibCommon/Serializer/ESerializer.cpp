@@ -255,5 +255,43 @@ ENodePtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
         }
     }
 
+    // 步骤 3：NODE_REF 属性按 id 回填目标指针(仅回填本树内存在的节点; 其余保持未解析态)。
+    for (const auto& idEntry : idMap)
+    {
+        ENodePtr node = idEntry.second;
+        if (node == nullptr)
+        {
+            continue;
+        }
+        ENodeMetaPtr meta = node->getOrCreatMeta();
+        if (meta == nullptr)
+        {
+            continue;
+        }
+        const size_t propCount = meta->getPropertyCount();
+        for (size_t i = 0; i < propCount; ++i)
+        {
+            ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
+            if (!prop || prop->value.m_type != EVariant::NODE_REF)
+            {
+                continue;
+            }
+            ENodeRef ref = prop->value.to_ENodeRef();
+            if (ref.isResolved())
+            {
+                continue;
+            }
+            auto targetIt = idMap.find(ref.getId());
+            if (targetIt == idMap.end())
+            {
+                continue;
+            }
+            if (ref.resolve(targetIt->second.get()))
+            {
+                prop->setPropertyValue(EVariant(ref));
+            }
+        }
+    }
+
     return root;
 }

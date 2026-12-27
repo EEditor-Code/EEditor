@@ -191,6 +191,16 @@ bool ESerializeDataReader::readVariant(EVariant& v)
         v = val;
         break;
     }
+    case EVariant::FILEINFO:
+    {
+        EString path;
+        if (!readString(path))
+        {
+            return false;
+        }
+        v = EFileInfo(path);
+        break;
+    }
     case EVariant::NODE_PTR:
     {
         intptr_t val = 0;
@@ -202,6 +212,20 @@ bool ESerializeDataReader::readVariant(EVariant& v)
         v.clear();
         v.m_type = EVariant::NODE_PTR;
         v.value_ptr = val;
+        break;
+    }
+    case EVariant::NODE_REF:
+    {
+        int id = 0;
+        EString typeName;
+        if (!readValue(id) || !readString(typeName))
+        {
+            return false;
+        }
+        ENodeRef ref(id, typeName);
+        // 空引用(id<=0)构造时忽略 typeName, 这里保留目标类型约束。
+        ref.setTypeName(typeName);
+        v = ref;
         break;
     }
     case EVariant::EMPTY:
