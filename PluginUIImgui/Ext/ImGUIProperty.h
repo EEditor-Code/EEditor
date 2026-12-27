@@ -8,6 +8,7 @@
 #include <Node/ENodeMeta.h>
 
 #include <map>
+#include <memory>
 #include <string>
 
 namespace PluginUIImgui
@@ -18,6 +19,7 @@ class ImGUIProperty
 {
 public:
     ImGUIProperty() = default;
+    ~ImGUIProperty();
 
     /**绑定要显示的模型。*/
     void setModel(const EModelPtr& model);
@@ -25,6 +27,9 @@ public:
     void draw();
 
 private:
+    /**在调用方已 Begin 的窗口中绘制指定节点的属性(搜索框/分组/属性表)。*/
+    void drawNodeBody(const ENodePtr& node);
+
     /**按 EVariant 类型分派的属性值绘制。*/
     void drawPropertyRow(const ENodeMetaPropertyPtr& prop);
     void drawPropertyValue(const ENodeMetaPropertyPtr& prop);
@@ -42,6 +47,7 @@ private:
     bool drawColorProperty(const ENodeMetaPropertyPtr& prop);
     bool drawMatrixProperty(const ENodeMetaPropertyPtr& prop);
     bool drawStringProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawFileInfoProperty(const ENodeMetaPropertyPtr& prop);
     bool drawIntptrProperty(const ENodeMetaPropertyPtr& prop);
     bool drawNodePtrProperty(const ENodeMetaPropertyPtr& prop);
     bool drawNodeRefProperty(const ENodeMetaPropertyPtr& prop);
@@ -64,6 +70,12 @@ private:
     char m_itemRefSearch[64] = {};
     std::map<std::string, GroupAnimState> m_groupStates;
     bool m_matrixRotationQuat = false; // Matrix Rotation 显示模式：false=Euler，true=Quat
+
+    // ENodePtr 属性的 Detail 弹窗状态: 点击 Detail 后在点击处弹出独立的 ImGUIProperty。
+    std::unique_ptr<ImGUIProperty> m_detailProperty; ///< 弹窗内的新属性面板实例
+    ENodePtr m_detailNode;                           ///< 弹窗显示的节点(强引用保活)
+    float m_detailPosX = 0.0f;                       ///< 点击 Detail 时的鼠标屏幕 x
+    float m_detailPosY = 0.0f;                       ///< 点击 Detail 时的鼠标屏幕 y
 };
 
 } // namespace PluginUIImgui

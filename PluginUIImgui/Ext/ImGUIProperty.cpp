@@ -9,6 +9,7 @@
 #include "ImGUIWidgets.h"
 
 #include <Document/EManager.h>
+#include <FileInfo/EFileDialog.h>
 #include <Node/ENode.h>
 
 #include "imgui.h"
@@ -178,6 +179,11 @@ bool propertyTypeIcon(const ENodeMetaPropertyPtr& prop, UiIcon& icon)
         icon = UiIcon::TypeString;
         return true;
     }
+    if (typeName == "EFileInfo")
+    {
+        icon = UiIcon::Folder;
+        return true;
+    }
     if (typeName == "EVec2")
     {
         icon = UiIcon::TypeVec2;
@@ -267,6 +273,10 @@ void ensureFunctionParamDefault(const ENodeMetaPropertyPtr& prop)
     else if (typeName == "EString")
     {
         prop->value = EVariant(EString());
+    }
+    else if (typeName == "EFileInfo")
+    {
+        prop->value = EVariant(EFileInfo(EString()));
     }
     else if (typeName == "EVec2")
     {
@@ -546,7 +556,7 @@ void listDragHandle(const void* owner, int index,
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     if (hovered || active)
     {
-        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
         drawList->AddRectFilled(
             rowStart,
             ImVec2(rowStart.x + handleWidth, rowStart.y + rowHeight),
@@ -610,6 +620,7 @@ bool finishListDragReorder(const void* owner, int count,
     }
     if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
     {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
         ImGui::GetForegroundDrawList()->AddRectFilled(
             ImVec2(listOrigin.x, lineY - dp(1.0f)),
             ImVec2(listOrigin.x + listWidth, lineY + dp(1.0f)),
@@ -634,6 +645,8 @@ bool finishListDragReorder(const void* owner, int count,
 
 } // namespace
 
+ImGUIProperty::~ImGUIProperty() = default;
+
 void ImGUIProperty::setModel(const EModelPtr& model)
 {
     m_model = model;
@@ -652,28 +665,31 @@ void ImGUIProperty::draw()
         m_currentNode = selectedNode;
     }
 
-    // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)并绘制属性搜索框；
+    // 步骤 1：创建 Property 面板窗口(标题与 Windows 菜单名称保持一致)；
     // 窗口类去掉 tab 左侧菜单箭头。
     setPanelWindowClass();
     ImGui::Begin("Property");
+    drawNodeBody(m_currentNode);
+    ImGui::End();
+}
 
+void ImGUIProperty::drawNodeBody(const ENodePtr& node)
+{
     UI::searchField("##PropertySearch", m_search,
                     IM_ARRAYSIZE(m_search), "Search properties...");
     ImGui::Spacing();
 
-    if (m_currentNode == nullptr)
+    if (node == nullptr)
     {
         ImGui::TextDisabled("No selection");
-        ImGui::End();
         return;
     }
 
     // 步骤 2：从当前 item 的 meta 获取属性与函数，统一刷新属性快照。
-    ENodeMetaPtr meta = m_currentNode->getOrCreatMeta();
+    ENodeMetaPtr meta = node->getOrCreatMeta();
     if (meta == nullptr)
     {
         ImGui::TextDisabled("No meta");
-        ImGui::End();
         return;
     }
 
@@ -687,9 +703,9 @@ void ImGUIProperty::draw()
     }
 
     // 属性组可见性：当前项及其祖先链上被隐藏的组不显示。
-    auto groupVisible = [this](const EString& group) -> bool
+    auto groupVisible = [this, &node](const EString& group) -> bool
     {
-        ENode* item = m_currentNode.get();
+        ENode* item = node.get();
         while (item != nullptr)
         {
             ENodeMetaPtr itemMeta = item->getOrCreatMeta();
@@ -909,8 +925,6 @@ void ImGUIProperty::draw()
         ImGui::PopID();
     }
 
-    // 步骤 5：结束 Inspector 面板窗口。
-    ImGui::End();
 }
 
 void ImGUIProperty::drawPropertyRow(const ENodeMetaPropertyPtr& prop)
@@ -1176,6 +1190,10 @@ void ImGUIProperty::drawPropertyValue(const ENodeMetaPropertyPtr& prop)
     else if (typeName == "EString")
     {
         drawStringProperty(prop);
+    }
+    else if (typeName == "EFileInfo")
+    {
+        drawFileInfoProperty(prop);
     }
     else if (typeName == "EVec2")
     {
@@ -1665,6 +1683,48 @@ bool ImGUIProperty::drawStringProperty(const ENodeMetaPropertyPtr& prop)
     return false;
 }
 
+bool ImGUIProperty::drawFileInfoProperty(const ENodeMetaPropertyPtr& prop)
+{
+    // EFileInfo 属性(FILEINFO): 可编辑路径框 + Browse 按钮(系统文件选择对话框)。
+    const EString path = prop->value.m_type == EVariant::FILEINFO
+        ? prop->value.to_EFileInfo().getFilePath() : EString();
+
+    char buffer[512] = {};
+    copyToBuffer(path, buffer, sizeof(buffer));
+    const char* browseLabel = "Browse...";
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float buttonWidth = ImGui::CalcTextSize(browseLabel).x
+        + style.FramePadding.x * 2.0f;
+    const float inputWidth = std::max(
+        ImGui::GetContentRegionAvail().x - buttonWidth - style.ItemSpacing.x,
+        dp(80.0f));
+    ImGui::SetNextItemWidth(inputWidth);
+    if (ImGui::InputText("##fileInfoPath", buffer, sizeof(buffer)))
+    {
+        prop->setPropertyValueAndNotify(EVariant(EFileInfo(EString(buffer))));
+        return true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(browseLabel))
+    {
+        // 以当前路径所在目录作为对话框初始目录。
+        EString dir;
+        if (!path.empty())
+        {
+            EFileInfo current(path);
+            dir = current.getDir();
+        }
+        const EString chosen =
+            EFileDialog::getOpenFileName("Select File", dir);
+        if (!chosen.empty())
+        {
+            prop->setPropertyValueAndNotify(EVariant(EFileInfo(chosen)));
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ImGUIProperty::drawIntptrProperty(const ENodeMetaPropertyPtr& prop)
 {
     const intptr_t raw = prop->value.m_type == EVariant::NODE_PTR
@@ -1675,17 +1735,46 @@ bool ImGUIProperty::drawIntptrProperty(const ENodeMetaPropertyPtr& prop)
 
 bool ImGUIProperty::drawNodePtrProperty(const ENodeMetaPropertyPtr& prop)
 {
-    // ENodePtr 属性: 经 EVariant 的 NODE_PTR 通道取节点裸指针, 显示节点名称/ID。
+    // ENodePtr 属性: 经 EVariant 的 NODE_PTR 通道取目标节点裸指针;
+    // 显示 Detail 按钮, 点击后在点击处弹出独立的 ImGUIProperty 显示目标节点属性。
     ENode* node = prop->value.m_type == EVariant::NODE_PTR
         ? prop->value.to_ENode() : nullptr;
+
     if (node == nullptr)
     {
-        ImGui::TextDisabled("None");
-        return false;
+        ImGui::BeginDisabled();
     }
-    const EString text = node->getName()
-        + " (#" + std::to_string(node->getId()) + ")";
-    ImGui::TextUnformatted(text.c_str());
+    if (ImGui::Button("Detail") && node != nullptr)
+    {
+        m_detailNode = ENodePtr(node); // 弹窗期间强引用保活目标节点
+        m_detailPosX = ImGui::GetMousePos().x;
+        m_detailPosY = ImGui::GetMousePos().y;
+        m_detailProperty.reset(new ImGUIProperty());
+        m_detailProperty->m_model = m_model;
+        ImGui::OpenPopup("##ENodePtrDetail");
+    }
+    if (node == nullptr)
+    {
+        ImGui::EndDisabled();
+    }
+
+    // 弹窗需与 OpenPopup 同一 ID 作用域(属性行 PushID 内)。
+    ImGui::SetNextWindowPos(ImVec2(m_detailPosX, m_detailPosY), ImGuiCond_Appearing);
+    ImGui::SetNextWindowSize(ImVec2(dp(420.0f), dp(480.0f)), ImGuiCond_Appearing);
+    if (ImGui::BeginPopup("##ENodePtrDetail"))
+    {
+        if (m_detailProperty != nullptr && m_detailNode != nullptr)
+        {
+            m_detailProperty->drawNodeBody(m_detailNode);
+        }
+        ImGui::EndPopup();
+    }
+    else if (!ImGui::IsPopupOpen("##ENodePtrDetail"))
+    {
+        // 弹窗已关闭: 释放弹窗属性面板与目标节点强引用。
+        m_detailProperty.reset();
+        m_detailNode = ENodePtr();
+    }
     return false;
 }
 

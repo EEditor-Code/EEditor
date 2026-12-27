@@ -27,9 +27,10 @@ public:
     explicit EFileInfo(const EString& path);
     virtual ~EFileInfo();
 
-    /**禁止拷贝: 本类由 ESmartPtr 管理生命周期。*/
+    /**禁止拷贝构造: 本类由 ESmartPtr 管理生命周期(创建需显式路径)。*/
     EFileInfo(const EFileInfo&) = delete;
-    EFileInfo& operator=(const EFileInfo&) = delete;
+    /**赋值: 按路径复制(供 EVariant 值语义/反射属性 OnSet 写回等场景使用)。*/
+    EFileInfo& operator=(const EFileInfo& value);
 
     /**路径类型: 目录返回 DIR, 其他(普通文件/不存在)返回 FILE。*/
     TYPE getType() const;

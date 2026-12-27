@@ -18,9 +18,6 @@ ENodeDemo::ENodeDemo()
     // 节点指针初始值: 指向一个新建的 ENode(由 ENodePtr 强引用持有)
     ui_testNodePtr = new ENode();
 
-#if EE_REFLECTION_HAS_AUTOGEN(ENodeDemo)
-    ENodeDemo_construct_autogen(this);
-#endif
 
     // 属性默认值(简单类型已在头文件内联; 此处补列表/引用/泛型值的初值)
     ui_testIntList = { 1, 2, 3 };
@@ -30,6 +27,10 @@ ENodeDemo::ENodeDemo()
     ui_testNodeRef.setTypeName("ENode");        // 通用对象引用: 目标类型为 ENode 基类
     ui_testDemoRef.setTypeName("ENodeDemo");    // 类型化引用: 目标类型为 ENodeDemo
     ui_testVariant = EVariant(); // 空值(EMPTY); 面板可切换 string/int/double/bool
+                                 //
+#if EE_REFLECTION_HAS_AUTOGEN(ENodeDemo)
+    ENodeDemo_construct_autogen(this);
+#endif
 }
 
 ENodeDemo::~ENodeDemo()

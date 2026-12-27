@@ -70,9 +70,9 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         "EDoubleList",
         "EStringList",
         "EBoolList",
-        // 文件引用(EVariant::FILE_INFO)。虽是 E…Ptr 形式, 但已注册为独立 EVariant 类型,
-        // 走 EVariant 正常路径(见下方 ifPtrType 的"白名单优先"注释)
-        "EFileInfoPtr",
+        // 文件信息(EFileInfo): EVariant 提供 EVariant(const EFileInfo&)/operator=(const EFileInfo&)/
+        // to_EFileInfo(), 走 EVariant 正常路径(值语义, 同 ENodeRef)
+        "EFileInfo",
         // 泛型值: 面板侧有 WidgetVariantEVariant(类型下拉+动态子编辑器);
         // EVariant 提供 to_EVariant()/赋值, 生成模板按 value.to_EVariant() 自动拼接
         "EVariant",

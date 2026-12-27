@@ -212,6 +212,15 @@ EFileInfo::EFileInfo(const EString& path)
 
 EFileInfo::~EFileInfo() = default;
 
+EFileInfo& EFileInfo::operator=(const EFileInfo& value)
+{
+    if (this != &value)
+    {
+        m_filePath = value.m_filePath;
+    }
+    return *this;
+}
+
 EFileInfo::TYPE EFileInfo::getType() const
 {
     std::error_code ec;

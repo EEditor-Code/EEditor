@@ -85,6 +85,29 @@ void testAutogen()
         demo.ui_testNodePtr = nullptr;
     }
 
+    // EFileInfo 属性: 反射按 EVariant 的 FILEINFO 值语义通道生成(typeName = "EFileInfo"),
+    // 属性值/OnGet/OnSet 走 const EFileInfo& 接口(EFileInfo 按路径赋值)。
+    ENodeMetaPropertyPtr fileProp = meta->getProperty("ui_testFileInfo");
+    CHECK(fileProp != nullptr);
+    if (fileProp)
+    {
+        CHECK(fileProp->typeName == "EFileInfo");
+        CHECK(fileProp->value.m_type == EVariant::FILEINFO);
+        CHECK(fileProp->value.to_EFileInfo().getFilePath()
+              == "D:/tmp/ENodeDemoFile.txt");
+
+        EFileInfo updated("D:/tmp/ENodeDemoFile_updated.txt");
+        fileProp->setPropertyValue(EVariant(updated));
+        CHECK(demo.ui_testFileInfo.getFilePath()
+              == "D:/tmp/ENodeDemoFile_updated.txt");
+
+        EVariant got;
+        fileProp->getPropertyValue(got);
+        CHECK(got.m_type == EVariant::FILEINFO);
+        CHECK(got.to_EFileInfo().getFilePath()
+              == "D:/tmp/ENodeDemoFile_updated.txt");
+    }
+
     ENodeMetaPropertyPtr variantProp = meta->getProperty("ui_testVariant");
     CHECK(variantProp != nullptr);
 }

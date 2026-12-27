@@ -2,6 +2,7 @@
 #define H_ENodeDemo
 
 
+#include <FileInfo/EFileInfo.h>
 #include <Node/ENode.h>
 #include <Node/ENodeRef.h>
 #include <Variant/EVariant.h>
@@ -175,6 +176,13 @@ public:
         \nameCN 测试节点指针引用
     */
     ENodePtr ui_testNodePtr;
+    /*!
+        \brief 文件信息测试值(EFileInfo, 默认路径初始化; EVariant 以 FILEINFO 副本存放)。
+        \~english File info test value (EFileInfo, initialized with a default path;
+        stored in EVariant as a FILEINFO copy).
+        \nameCN 测试文件信息
+    */
+    EFileInfo ui_testFileInfo{ "D:/tmp/ENodeDemoFile.txt" };
 
 protected:
     ENodeDemoData* m_data;

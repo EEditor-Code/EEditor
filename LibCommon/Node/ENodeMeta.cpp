@@ -22,6 +22,7 @@ static const char* ENodeMeta_typeStrArray[] = {
     "EColor",       // COLOR
     "EMatrix4x4",   // MATRIX_4X4
     "EString",      // STRING
+    "EFileInfo",    // FILEINFO
     "EIntList",     // INT_LIST
     "EDoubleList",  // DOUBLE_LIST
     "EStringList",  // STRING_LIST

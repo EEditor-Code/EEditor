@@ -1,6 +1,7 @@
 #include "test_evariant.h"
 #include "test_check.h"
 
+#include <FileInfo/EFileInfo.h>
 #include <Node/ENode.h>
 #include <Variant/EVariant.h>
 
@@ -102,4 +103,45 @@ void testEVariant()
     CHECK(v3.m_type == EVariant::INT);
     CHECK(v3.to_ENode() == nullptr);
     CHECK(!v3.to_ENodePtr());
+
+    // 7. EFileInfo(FILEINFO): 仿 ENodeRef, 堆上拷贝一份 EFileInfo(按路径重建);
+    //    构造/赋值/拷贝各自持有独立副本, clear/析构释放; 路径可取回。
+    {
+        EFileInfo file("D:/tmp/fileinfo_variant_test.txt");
+        {
+            EVariant fv(file);
+            CHECK(fv.m_type == EVariant::FILEINFO);
+            CHECK(fv.to_EFileInfo().getFilePath()
+                  == "D:/tmp/fileinfo_variant_test.txt");
+            CHECK(&fv.to_EFileInfo() != &file); // 堆上独立副本
+
+            EVariant fcopy(fv);
+            CHECK(fcopy.m_type == EVariant::FILEINFO);
+            CHECK(fcopy.to_EFileInfo().getFilePath()
+                  == "D:/tmp/fileinfo_variant_test.txt");
+            CHECK(&fcopy.to_EFileInfo() != &fv.to_EFileInfo());
+
+            EVariant fassigned(17);
+            fassigned = file;
+            CHECK(fassigned.m_type == EVariant::FILEINFO);
+            CHECK(fassigned.to_EFileInfo().getFilePath()
+                  == "D:/tmp/fileinfo_variant_test.txt");
+
+            EVariant f2(file);
+            EFileInfo other("D:/tmp/other_file.txt");
+            f2 = other; // 同类型赋值: 释放旧副本, 按新路径重建
+            CHECK(f2.to_EFileInfo().getFilePath() == "D:/tmp/other_file.txt");
+            f2 = f2.to_EFileInfo(); // 自赋值保护
+            CHECK(f2.to_EFileInfo().getFilePath() == "D:/tmp/other_file.txt");
+
+            CHECK(fv.getStrForDebug().find("FileInfo") != EString::npos);
+            CHECK(fv.getStrForDebug().find("D:/tmp/fileinfo_variant_test.txt")
+                  != EString::npos);
+            CHECK(fv.getStrForDisplay() == "D:/tmp/fileinfo_variant_test.txt");
+        }
+
+        EVariant fclear(file);
+        fclear.clear();
+        CHECK(fclear.m_type == EVariant::EMPTY);
+    }
 }

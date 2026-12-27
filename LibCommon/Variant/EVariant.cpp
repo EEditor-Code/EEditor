@@ -131,6 +131,15 @@ EVariant::EVariant(const EBoolList& value)
     value_ptr = (intptr_t)tempPtr;
 }
 
+EVariant::EVariant(const EFileInfo& value)
+{
+    this->m_type = EVariant::EVariantType::FILEINFO;
+    // 仿 ENodeRef: 堆上拷贝一份 EFileInfo(EFileInfo 不可拷贝赋值, 按其路径重建),
+    // EVariant 持有该副本, clear()/析构时释放。
+    auto* tempPtr = new EFileInfo(value.getFilePath());
+    value_ptr = (intptr_t)tempPtr;
+}
+
 EVariant::EVariant(const ENodeRef& value)
 {
     this->m_type = EVariant::EVariantType::NODE_REF;
@@ -246,6 +255,12 @@ void EVariant::clear()
         else if(m_type == EVariant::EVariantType::BOOL_LIST)
         {
             auto* valuePtr = (EBoolList*)value_ptr;
+            delete valuePtr;
+            value_ptr = NULL;
+        }
+        else if(m_type == EVariant::EVariantType::FILEINFO)
+        {
+            auto* valuePtr = (EFileInfo*)value_ptr;
             delete valuePtr;
             value_ptr = NULL;
         }
@@ -511,6 +526,20 @@ EVariant& EVariant::operator=(const EBoolList& value)
     return *this;
 }
 
+EVariant& EVariant::operator=(const EFileInfo& value)
+{
+    if (m_type != EVariant::EVariantType::FILEINFO)
+        this->clear();
+
+    m_type = EVariant::EVariantType::FILEINFO;
+    EFileInfo* oldPtr = (EFileInfo*)value_ptr;
+    if (oldPtr == &value)
+        return *this; // 自赋值保护(引用可能指向堆上旧副本)
+    delete oldPtr;    // 同类型复用: 释放旧副本后按路径重建新副本
+    value_ptr = (intptr_t)new EFileInfo(value.getFilePath());
+    return *this;
+}
+
 EVariant& EVariant::operator=(const ENodeRef& value)
 {
     if (m_type != EVariant::EVariantType::NODE_REF)
@@ -636,6 +665,12 @@ EVariant& EVariant::operator=(const EVariant& value)
     else if(m_type == EVariantType::BOOL_LIST)
     {
         auto* tempPtr = (EBoolList*)value.value_ptr;
+        *this = *tempPtr;
+    }
+    else if(m_type == EVariantType::FILEINFO)
+    {
+        // 深拷贝: 按路径重建一份独立的 EFileInfo 副本(语义同 ENodeRef 的拷贝赋值)。
+        auto* tempPtr = (EFileInfo*)value.value_ptr;
         *this = *tempPtr;
     }
     else if(m_type == EVariantType::NODE_REF)
@@ -834,6 +869,18 @@ EBoolList& EVariant::to_EBoolList()
     return *tempPtr;
 }
 
+const EFileInfo& EVariant::to_EFileInfo() const
+{
+    auto* tempPtr = (EFileInfo*)value_ptr;
+    return *tempPtr;
+}
+
+EFileInfo& EVariant::to_EFileInfo()
+{
+    auto* tempPtr = (EFileInfo*)value_ptr;
+    return *tempPtr;
+}
+
 const ENodeRef& EVariant::to_ENodeRef() const
 {
     auto* tempPtr = (ENodeRef*)value_ptr;
@@ -1019,6 +1066,14 @@ EString EVariant::getStrForDebug()
         str += EString(" type=") + tempPtr->getTypeName();
         str += tempPtr->isResolved() ? " resolved" : " unresolved";
     }
+    else if(m_type == EVariantType::FILEINFO)
+    {
+        EFileInfo* tempPtr = (EFileInfo*)value_ptr;
+        str += "FileInfo";
+        str += EString(" path=\"")
+            + (tempPtr ? tempPtr->getFilePath() : EString("(null)"))
+            + EString("\"");
+    }
     else if(m_type == EVariantType::EMPTY)
     {
         str += "Empty";
@@ -1171,6 +1226,12 @@ EString EVariant::getStrForDisplay()
             str += " ";
             str += tempPtr->getTypeName();
         }
+    }
+    else if(m_type == EVariantType::FILEINFO)
+    {
+        // 面板/调试显示的就是文件路径本身
+        EFileInfo* tempPtr = (EFileInfo*)value_ptr;
+        str = tempPtr ? tempPtr->getFilePath() : EString("(null)");
     }
     else if(m_type == EVariantType::EMPTY)
     {

@@ -10,6 +10,7 @@
 #include "EVec3.h"
 #include "EVec4.h"
 #include "EString.h"
+#include <FileInfo/EFileInfo.h>
 #include <Node/ENodeRef.h>
 #include <SmartPtr/ESmartPtr.h>
 #include <cstdint>
@@ -41,6 +42,7 @@ public:
         COLOR,
         MATRIX_4X4,
         STRING,
+        FILEINFO,
         INT_LIST,
         DOUBLE_LIST,
         STRING_LIST,
@@ -68,6 +70,8 @@ public:
     EVariant(const EDoubleList& value);
     EVariant(const EStringList& value);
     EVariant(const EBoolList& value);
+    /**文件信息(EFileInfo): 仿 ENodeRef, 堆上拷贝一份 EFileInfo(按路径重建)。*/
+    EVariant(const EFileInfo& value);
     EVariant(const ENodeRef& value);
     /**智能指针节点引用(ENodePtr)支持: 映射为 NODE_PTR, value_ptr 存裸地址(不持有强引用)。*/
     EVariant(const ENodePtr& value);
@@ -126,6 +130,7 @@ public:
     EVariant& operator=(const EDoubleList& value);
     EVariant& operator=(const EStringList& value);
     EVariant& operator=(const EBoolList& value);
+    EVariant& operator=(const EFileInfo& value);
     EVariant& operator=(const ENodeRef& value);
     EVariant& operator=(const ENodePtr& value);
     /**派生 ENodePtr 赋值版本(与上面的模板构造同理)。*/
@@ -192,6 +197,10 @@ public:
 
     const EBoolList& to_EBoolList() const;
     EBoolList& to_EBoolList();
+
+    /**FILEINFO 取用(同 to_ENodeRef, 返回堆上 EFileInfo 对象的引用).*/
+    const EFileInfo& to_EFileInfo() const;
+    EFileInfo& to_EFileInfo();
 
     const ENodeRef& to_ENodeRef() const;
     ENodeRef& to_ENodeRef();
