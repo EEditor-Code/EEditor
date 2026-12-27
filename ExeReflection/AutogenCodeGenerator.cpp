@@ -66,7 +66,6 @@ bool AutogenCodeGenerator::isEVariantSupportedType(const EString& typeName)
         "EVec2", "EVec3", "EVec4",
         "EColor", "EMatrix4x4",
         "EString",
-        "intptr_t",
         "EIntList",
         "EDoubleList",
         "EStringList",
@@ -101,12 +100,12 @@ bool AutogenCodeGenerator::isEnumTypeOfClass(const EString& typeName, const CppI
     return false;
 }
 
-bool AutogenCodeGenerator::isEPtrType(const EString& typeName)
+bool AutogenCodeGenerator::isENodePtrType(const EString& typeName)
 {
-    // E 开头、Ptr 结尾的智能指针类型(如 ENodePtr、ESensorPtr),
-    // 生成代码中按 EVariant 的 intptr_t 处理
-    return EStringUtil::left(typeName, 1) == "E"
-            && EStringUtil::right(typeName, 3) == "Ptr";
+    // 仅类型名恰为 ENodePtr 才走节点指针通道(生成代码中按 EVariant 的 intptr_t 存取)。
+    // 约定: 可被反射识别的节点指针变量必须在头文件中声明为 ENodePtr,
+    // 反射不关心它实际指向哪个 ENode 派生类。
+    return typeName == "ENodePtr";
 }
 
 void AutogenCodeGenerator::collectionToFiles(CppInfo::CppCollectionPtr collPtr, const EString& dirName)
@@ -207,7 +206,7 @@ CppInfo::ClassPtr AutogenCodeGenerator::classToWrapClass(CppInfo::ClassPtr oldC 
         if(EStringUtil::left(var->name, 3) == "ui_")
         {
             //ui_ 变量规则:非 private;类型受 EVariant 支持(白名单或本类枚举),
-            //或为 E...Ptr 智能指针(生成代码中按 intptr_t 处理),否则跳过并告警
+            //或类型名恰为 ENodePtr(节点指针, 生成代码中按 intptr_t 处理),否则跳过并告警
             if (var->accessLevel == CppInfo::AccessPrivate)
             {
                 ELOG_ERROR("ui_ variable \"%s\" (%s) skipped: private",
@@ -220,12 +219,13 @@ CppInfo::ClassPtr AutogenCodeGenerator::classToWrapClass(CppInfo::ClassPtr oldC 
                 newC->variableList.push_back(var);
                 continue;
             }
-            if (AutogenCodeGenerator::isEPtrType(var->typeName))
+            if (AutogenCodeGenerator::isENodePtrType(var->typeName))
             {
                 newC->variableList.push_back(var);
                 continue;
             }
-            ELOG_ERROR("ui_ variable \"%s\" (%s) skipped: type not supported by EVariant",
+            ELOG_ERROR("ui_ variable \"%s\" (%s) skipped: type not supported by EVariant "
+                       "(node pointers must be declared as ENodePtr)",
                     var->name.data(), var->typeName.data());
             continue;
         }
@@ -499,20 +499,13 @@ void AutogenCodeGenerator::replaceTemplateMemberVar(const EString& templateStr, 
     }
     temp = EStringUtil::replace(temp, "#MEMBER_VAR_VALUE_ACCESS#", accessExpr.data());
 
-    // E...Ptr 智能指针按 intptr_t 处理:typeName 用 intptr_t,value 初始化存指针地址
-    //
-    // ★ 白名单优先: 像 EFileInfoPtr 这样"既是 E…Ptr 形式、又已注册为独立 EVariant 类型"的,
-    //   必须走 EVariant 正常路径 —— 否则这里会生成 value.to_intptr_t() 的指针专用版本,
-    //   与 EVariant 里存的实际类型也对不上。
-    //   (成员变量的取舍在收集阶段已经按同一优先级判过: 先查白名单, 再查 isEPtrType)
-    bool ifPtrType = AutogenCodeGenerator::isEPtrType(var->typeName)
-                     && !AutogenCodeGenerator::isEVariantSupportedType(var->typeName);
-    EString memberVarType = ifPtrType ? EString("intptr_t") : var->typeName;
-    EString initExpr = ifPtrType
-            ? EString("(intptr_t)((") + accessExpr + ").get())"
-            : accessExpr;
+    // ENodePtr 节点指针: typeName 用声明类型 ENodePtr, value 初始化直接赋 ENodePtr
+    // (走 EVariant::operator=(const ENodePtr&); ENodePtr 固定走指针通道,
+    //  不要把它加入 isEVariantSupportedType 白名单)
+    EString memberVarType = var->typeName;
+    EString initExpr = accessExpr;
     temp = EStringUtil::replace(temp, "#MEMBER_VAR_VALUE_INIT#", initExpr.data());
-    // accessor tag 的成员指针类型必须用真实类型(如 ENodePtr),不能是 intptr_t
+    // accessor tag 的成员指针类型必须用真实类型(如 ENodePtr)
     temp = EStringUtil::replace(temp, "#MemberVarRealType#", var->typeName.data());
 
     if(ifEnum)
@@ -583,15 +576,9 @@ void AutogenCodeGenerator::replaceMemberVarBlock(CppInfo::ClassPtr c, CppInfo::V
 {
     //loop member var for "ENodeInPlugin_OnSet_ui_testDouble"
 
-    // E...Ptr 智能指针变量:不调用用户 OnSet_/OnGet_ 回调(参数类型无法从模板确定),
+    // ENodePtr 节点指针变量:不调用用户 OnSet_/OnGet_ 回调(参数类型无法从模板确定),
     // 直接生成指针专用 OnSet/OnGet(按 intptr_t 存取);protected 仍先生成 accessor tag
-    //
-    // ★ 白名单优先(与收集阶段 :190 / 生成阶段 :480 同一优先级):
-    //   EFileInfoPtr 这类"既是 E…Ptr 形式、又已注册为独立 EVariant 类型"的**不能**进这里 ——
-    //   本分支会 return, 生成 value.to_intptr_t() 的指针专用 OnSet/OnGet, 与 EVariant 里
-    //   实际存的 FILE_INFO 对不上。(漏了这处守卫时, 前两处改了也白改: autogen 照旧生成 Ptr 版)
-    if (AutogenCodeGenerator::isEPtrType(var->typeName)
-        && !AutogenCodeGenerator::isEVariantSupportedType(var->typeName))
+    if (AutogenCodeGenerator::isENodePtrType(var->typeName))
     {
         if (var->accessLevel == CppInfo::AccessProtected)
         {
@@ -929,14 +916,11 @@ void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 )";
 
     const char* strData3_ptr = R"(
-/**class set property functions, for E...Ptr smart pointer member (stored as intptr_t in EVariant)*/
+/**class set property functions, for ENodePtr node pointer member (via EVariant::to_ENodePtr())*/
 void #ENodeName#_OnSet_#MemberVarName#(intptr_t owner, const EVariant& value)
 {
     #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
-    // 注:->* 解引用表达式在 decltype 中推导为引用类型,需 remove_reference
-    using PtrT = typename std::remove_reference<decltype(#MEMBER_VAR_VALUE_ACCESS#)>::type;
-    using RawT = typename std::remove_reference<decltype(*std::declval<PtrT>())>::type;
-    #MEMBER_VAR_VALUE_ACCESS# = PtrT((RawT*)value.to_intptr_t());
+    #MEMBER_VAR_VALUE_ACCESS# = value.to_ENodePtr();
 }
 )";
 
@@ -968,11 +952,11 @@ void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 )";
 
     const char* strData4_ptr = R"(
-/**class get property functions, for E...Ptr smart pointer member (stored as intptr_t in EVariant)*/
+/**class get property functions, for ENodePtr node pointer member (via EVariant::operator=(const ENodePtr&))*/
 void #ENodeName#_OnGet_#MemberVarName#(intptr_t owner, EVariant& value)
 {
     #ENodeName#* nodeSubPtr = (#ENodeName#*)owner;
-    value = (intptr_t)((#MEMBER_VAR_VALUE_ACCESS#).get());
+    value = #MEMBER_VAR_VALUE_ACCESS#;
 }
 )";
 

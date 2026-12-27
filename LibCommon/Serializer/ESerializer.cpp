@@ -16,6 +16,12 @@
 namespace
 {
 
+/**运行时指针类属性(typeName): 节点指针与裸指针属性只存运行时地址, 不参与序列化。*/
+bool isRuntimePointerTypeName(const EString& typeName)
+{
+    return typeName == "ENodePtr" || typeName == "intptr_t";
+}
+
 /**节点收集访问器: 深度优先遍历 item 树, 去重收集全部节点。
  *  多父/共享子节点只收集一次(首次进入后再次访问返回 false 剪枝, 不下钻其子树);
  *  节点表顺序为先序: 根在首条, 父在子之前。*/
@@ -87,12 +93,12 @@ bool ESerializer::serialToData(ENode* root, std::vector<uint8_t>& out)
 
         const size_t propCount = meta ? meta->getPropertyCount() : 0;
 
-        // 跳过 intptr_t(运行时指针)属性, 避免落盘悬垂指针。
+        // 跳过运行时指针属性(ENodePtr / intptr_t), 避免落盘悬垂指针。
         size_t serializableCount = 0;
         for (size_t i = 0; i < propCount; ++i)
         {
             ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
-            if (prop && prop->typeName != "intptr_t")
+            if (prop && !isRuntimePointerTypeName(prop->typeName))
             {
                 ++serializableCount;
             }
@@ -102,7 +108,7 @@ bool ESerializer::serialToData(ENode* root, std::vector<uint8_t>& out)
         for (size_t i = 0; i < propCount; ++i)
         {
             ENodeMetaPropertyPtr prop = meta->getProperty(static_cast<int>(i));
-            if (!prop || prop->typeName == "intptr_t")
+            if (!prop || isRuntimePointerTypeName(prop->typeName))
             {
                 continue;
             }
@@ -199,8 +205,8 @@ ENodePtr ESerializer::unserialFromData(const std::vector<uint8_t>& data)
                 return nullptr;
             }
 
-            // 与 serialToData 对应: 跳过指针属性(兼容旧数据中可能存在的 intptr_t 条目)
-            if (propTypeName == "intptr_t")
+            // 与 serialToData 对应: 跳过运行时指针属性(ENodePtr / 旧数据中可能存在的 intptr_t)
+            if (isRuntimePointerTypeName(propTypeName))
             {
                 continue;
             }

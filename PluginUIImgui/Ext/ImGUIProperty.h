@@ -43,6 +43,7 @@ private:
     bool drawMatrixProperty(const ENodeMetaPropertyPtr& prop);
     bool drawStringProperty(const ENodeMetaPropertyPtr& prop);
     bool drawIntptrProperty(const ENodeMetaPropertyPtr& prop);
+    bool drawNodePtrProperty(const ENodeMetaPropertyPtr& prop);
     bool drawNodeRefProperty(const ENodeMetaPropertyPtr& prop);
     bool drawVariantProperty(const ENodeMetaPropertyPtr& prop);
     bool drawIntListProperty(const ENodeMetaPropertyPtr& prop);

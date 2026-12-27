@@ -161,13 +161,20 @@ public:
         typeName is set to "ENode" in the constructor).
         \nameCN 测试对象引用
     */
-    ENodeRef ui_testRefNode;
+    ENodeRef ui_testNodeRef;
     /*!
         \brief 类型化对象引用测试值(ENodeRef, 目标类型为 ENodeDemo)。
         \~english Typed object reference test value (ENodeRef targeting ENodeDemo).
         \nameCN 测试类引用
     */
-    ENodeRef ui_testDemoPtr;
+    ENodeRef ui_testDemoRef;
+    /*!
+        \brief 智能指针对象引用测试值(ENodePtr, 反射按 ENodePtr 节点指针通道处理)。
+        \~english Smart-pointer object reference test value (ENodePtr, handled by the
+        ENodePtr node-pointer channel in reflection).
+        \nameCN 测试节点指针引用
+    */
+    ENodePtr ui_testNodePtr;
 
 protected:
     ENodeDemoData* m_data;

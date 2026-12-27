@@ -40,14 +40,14 @@ void testAutogen()
 
     // ENodeRef 属性: 反射按 EVariant 的 NODE_REF 类型通道生成(typeName = "ENodeRef"),
     // 目标类型由 ENodeRef 自身的 typeName(构造中设置)表示。
-    ENodeMetaPropertyPtr refProp = meta->getProperty("ui_testRefNode");
+    ENodeMetaPropertyPtr refProp = meta->getProperty("ui_testNodeRef");
     CHECK(refProp != nullptr);
     if (refProp)
     {
         CHECK(refProp->typeName == "ENodeRef");
     }
 
-    ENodeMetaPropertyPtr demoRefProp = meta->getProperty("ui_testDemoPtr");
+    ENodeMetaPropertyPtr demoRefProp = meta->getProperty("ui_testDemoRef");
     CHECK(demoRefProp != nullptr);
     if (demoRefProp)
     {
@@ -55,8 +55,35 @@ void testAutogen()
     }
 
     // ENodeDemo 构造函数中设置的 ENodeRef 目标类型字符串
-    CHECK(demo.ui_testRefNode.getTypeName() == "ENode");
-    CHECK(demo.ui_testDemoPtr.getTypeName() == "ENodeDemo");
+    CHECK(demo.ui_testNodeRef.getTypeName() == "ENode");
+    CHECK(demo.ui_testDemoRef.getTypeName() == "ENodeDemo");
+
+    // ENodePtr 属性: 反射按节点指针通道生成(typeName = "ENodePtr"),
+    // 属性值经 EVariant 的 ENodePtr 接口存取(NODE_PTR); 默认空指针。
+    ENodeMetaPropertyPtr nodePtrProp = meta->getProperty("ui_testNodePtr");
+    CHECK(nodePtrProp != nullptr);
+    if (nodePtrProp)
+    {
+        CHECK(nodePtrProp->typeName == "ENodePtr");
+        CHECK(nodePtrProp->value.m_type == EVariant::NODE_PTR);
+        CHECK(nodePtrProp->value.to_ENode() == demo.ui_testNodePtr.get());
+
+        // OnGet: value = member → EVariant::operator=(const ENodePtr&)
+        ENodePtr target(new ENode());
+        demo.ui_testNodePtr = target;
+        EVariant got;
+        nodePtrProp->getPropertyValue(got);
+        CHECK(got.m_type == EVariant::NODE_PTR);
+        CHECK(got.to_ENode() == target.get());
+
+        // OnSet: member = value.to_ENodePtr()
+        nodePtrProp->setPropertyValue(EVariant(ENodePtr()));
+        CHECK(demo.ui_testNodePtr.get() == nullptr);
+        nodePtrProp->setPropertyValue(EVariant(target));
+        CHECK(demo.ui_testNodePtr.get() == target.get());
+
+        demo.ui_testNodePtr = nullptr;
+    }
 
     ENodeMetaPropertyPtr variantProp = meta->getProperty("ui_testVariant");
     CHECK(variantProp != nullptr);

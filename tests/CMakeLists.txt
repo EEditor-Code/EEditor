@@ -17,6 +17,7 @@ add_executable(ee_tests
     test_default_init.cpp
     test_i18n.cpp
     test_ecommand_manager.cpp
+    test_evariant.cpp
     # 测试 ENodeDemo 的 autogen：直接编译同一份源文件与生成头
     "${PROJECT_SOURCE_DIR}/PluginTemplate/Nodes/ENodeDemo.cpp"
     # 测试反射缓存：直接编译 ReflectionCache 实现

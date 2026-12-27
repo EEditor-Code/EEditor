@@ -15,6 +15,9 @@ ENodeDemo::ENodeDemo()
     this->m_type = "ENodeDemo";
     this->m_data = new ENodeDemoData;
 
+    // 节点指针初始值: 指向一个新建的 ENode(由 ENodePtr 强引用持有)
+    ui_testNodePtr = new ENode();
+
 #if EE_REFLECTION_HAS_AUTOGEN(ENodeDemo)
     ENodeDemo_construct_autogen(this);
 #endif
@@ -24,8 +27,8 @@ ENodeDemo::ENodeDemo()
     ui_testDoubleList = { 1.1, 2.2, 3.3 };
     ui_testStringList = { "alpha", "beta", "gamma" };
     ui_testBoolList = { true, false, true };
-    ui_testRefNode.setTypeName("ENode");        // 通用对象引用: 目标类型为 ENode 基类
-    ui_testDemoPtr.setTypeName("ENodeDemo");    // 类型化引用: 目标类型为 ENodeDemo
+    ui_testNodeRef.setTypeName("ENode");        // 通用对象引用: 目标类型为 ENode 基类
+    ui_testDemoRef.setTypeName("ENodeDemo");    // 类型化引用: 目标类型为 ENodeDemo
     ui_testVariant = EVariant(); // 空值(EMPTY); 面板可切换 string/int/double/bool
 }
 

@@ -26,7 +26,7 @@ static const char* ENodeMeta_typeStrArray[] = {
     "EDoubleList",  // DOUBLE_LIST
     "EStringList",  // STRING_LIST
     "EBoolList",    // BOOL_LIST
-    "intptr_t",     // NODE_PTR
+    "ENodePtr",     // NODE_PTR
     "ENodeRef",     // NODE_REF
     "empty",        // EMPTY
     "EVariant"      // VARIANT

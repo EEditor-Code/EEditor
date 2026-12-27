@@ -9,6 +9,7 @@
 #include "ImGUIWidgets.h"
 
 #include <Document/EManager.h>
+#include <Node/ENode.h>
 
 #include "imgui.h"
 
@@ -232,6 +233,11 @@ bool propertyTypeIcon(const ENodeMetaPropertyPtr& prop, UiIcon& icon)
         icon = UiIcon::TypeRef;
         return true;
     }
+    if (typeName == "ENodePtr")
+    {
+        icon = UiIcon::TypeRef;
+        return true;
+    }
     return false;
 }
 
@@ -305,6 +311,10 @@ void ensureFunctionParamDefault(const ENodeMetaPropertyPtr& prop)
     else if (typeName == "ENodeRef")
     {
         prop->value = EVariant(ENodeRef());
+    }
+    else if (typeName == "ENodePtr")
+    {
+        prop->value = EVariant(ENodePtr());
     }
 #ifdef _WIN32
     else if (typeName == "intptr_t")
@@ -1211,6 +1221,10 @@ void ImGUIProperty::drawPropertyValue(const ENodeMetaPropertyPtr& prop)
     {
         drawNodeRefProperty(prop);
     }
+    else if (typeName == "ENodePtr")
+    {
+        drawNodePtrProperty(prop);
+    }
     else if (typeName == "intptr_t")
     {
         drawIntptrProperty(prop);
@@ -1656,6 +1670,22 @@ bool ImGUIProperty::drawIntptrProperty(const ENodeMetaPropertyPtr& prop)
     const intptr_t raw = prop->value.m_type == EVariant::NODE_PTR
         ? prop->value.to_intptr_t() : 0;
     ImGui::TextDisabled("%p", reinterpret_cast<void*>(raw));
+    return false;
+}
+
+bool ImGUIProperty::drawNodePtrProperty(const ENodeMetaPropertyPtr& prop)
+{
+    // ENodePtr 属性: 经 EVariant 的 NODE_PTR 通道取节点裸指针, 显示节点名称/ID。
+    ENode* node = prop->value.m_type == EVariant::NODE_PTR
+        ? prop->value.to_ENode() : nullptr;
+    if (node == nullptr)
+    {
+        ImGui::TextDisabled("None");
+        return false;
+    }
+    const EString text = node->getName()
+        + " (#" + std::to_string(node->getId()) + ")";
+    ImGui::TextUnformatted(text.c_str());
     return false;
 }
 

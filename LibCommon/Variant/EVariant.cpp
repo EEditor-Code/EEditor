@@ -4,6 +4,7 @@
 #include "EVariant.h"
 #include "EMatrix4x4.h"
 #include "EString.h"
+#include <Node/ENode.h>
 #include <locale>
 
 EVariant::EVariant()
@@ -136,6 +137,12 @@ EVariant::EVariant(const ENodeRef& value)
     auto* tempPtr = new ENodeRef;
     *tempPtr = value;
     value_ptr = (intptr_t)tempPtr;
+}
+
+EVariant::EVariant(const ENodePtr& value)
+{
+    this->m_type = EVariant::EVariantType::NODE_PTR;
+    value_ptr = reinterpret_cast<intptr_t>(value.get());
 }
 
 #ifdef _WIN32
@@ -519,6 +526,18 @@ EVariant& EVariant::operator=(const ENodeRef& value)
     return *this;
 }
 
+EVariant& EVariant::operator=(const ENodePtr& value)
+{
+    if (m_type != EVariant::EVariantType::NODE_PTR)
+    {
+        this->clear();
+    }
+
+    m_type = EVariant::EVariantType::NODE_PTR;
+    value_ptr = reinterpret_cast<intptr_t>(value.get());
+    return *this;
+}
+
 #ifdef _WIN32
 EVariant& EVariant::operator=(intptr_t value)
 {
@@ -825,6 +844,20 @@ ENodeRef& EVariant::to_ENodeRef()
 {
     auto* tempPtr = (ENodeRef*)value_ptr;
     return *tempPtr;
+}
+
+ENode* EVariant::to_ENode() const
+{
+    if (m_type != EVariant::EVariantType::NODE_PTR)
+    {
+        return nullptr;
+    }
+    return reinterpret_cast<ENode*>(value_ptr);
+}
+
+ENodePtr EVariant::to_ENodePtr() const
+{
+    return ENodePtr(to_ENode());
 }
 
 EString EVariant::getStrForDebug()
