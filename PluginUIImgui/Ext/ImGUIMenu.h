@@ -21,6 +21,11 @@ public:
     /**获取上一帧主菜单栏高度。*/
     static float menuBarHeight();
 
+    /**保存当前文档: 弹出保存文件对话框, 成功后调用当前 EDocument::saveToFile。*/
+    static bool saveCurrentDocument();
+    /**打开文档: 弹出选择文件对话框, 调用当前 EDocument::readFromFile 加载。*/
+    static bool openCurrentDocument();
+
     /**设置 Windows 菜单面板显隐勾选变化回调。*/
     void setOnVisibilityChanged(const EDelegate<void()>& delegate);
     /**设置 Windows 菜单 Reset Layout 回调。*/
@@ -36,6 +41,10 @@ private:
 
     /**File -> New 菜单项响应函数。*/
     void onNew();
+    /**File -> Open 菜单项响应函数。*/
+    void onOpen();
+    /**File -> Save 菜单项响应函数。*/
+    void onSave();
     /**通知面板显隐勾选已变化。*/
     void notifyVisibilityChanged();
 

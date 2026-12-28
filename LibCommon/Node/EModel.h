@@ -15,6 +15,10 @@ public:
     /**获取对象树根。*/
     ENodePtr getRoot();
 
+    /**设置对象树根(反序列化/加载文档时替换整棵树):
+     *  旧树与选择集被清空, 新根及全部后代递归绑定到本 model。空指针忽略。*/
+    void setRoot(const ENodePtr& root);
+
     /**按 ID 在对象树中查找节点。*/
     ENodePtr getNodeById(int id);
 

@@ -89,13 +89,13 @@ void ImGUIToolBar::draw()
     if (UI::iconButton("##toolbarOpen", UiIcon::Open, "Open",
                        false, true, iconFontSize))
     {
-        ELOG_INFO("ImGUIToolBar: Open");
+        ImGUIMenu::openCurrentDocument();
     }
     ImGui::SameLine();
     if (UI::iconButton("##toolbarSave", UiIcon::Save, "Save",
                        false, true, iconFontSize))
     {
-        ELOG_INFO("ImGUIToolBar: Save");
+        ImGUIMenu::saveCurrentDocument();
     }
     // 保存按钮右侧：Undo / Redo(open 版 LibCommon 暂无命令栈，先按占位日志处理)。
     ImGui::SameLine();

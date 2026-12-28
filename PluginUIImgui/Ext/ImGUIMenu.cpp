@@ -1,7 +1,9 @@
 #include "ImGUIMenu.h"
 
+#include <Document/EDocument.h>
 #include <Document/EManager.h>
 #include <ECommonDefines.h>
+#include <FileInfo/EFileDialog.h>
 
 #include "imgui.h"
 #include "ImGUITheme.h"
@@ -34,6 +36,85 @@ void ImGUIMenu::onNew()
               static_cast<void*>(document.get()));
 }
 
+void ImGUIMenu::onOpen()
+{
+    openCurrentDocument();
+}
+
+bool ImGUIMenu::openCurrentDocument()
+{
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return false;
+    }
+    EDocumentPtr document = manager->getCurrentDocument();
+    if (document == nullptr)
+    {
+        ELOG_INFO("ImGUIMenu: Open ignored: no current document");
+        return false;
+    }
+
+    // 打开路径由系统选择文件对话框选择; 取消返回空串。
+    const EString filePath = EFileDialog::getOpenFileName(
+        "Open EEditor Document",
+        EString(),
+        "EEditor Document (*.eec);;All Files (*.*)");
+    if (filePath.empty())
+    {
+        ELOG_INFO("ImGUIMenu: Open cancelled by user");
+        return false;
+    }
+
+    if (!document->readFromFile(filePath))
+    {
+        ELOG_ERROR("ImGUIMenu: Failed to open document: %s", filePath.c_str());
+        return false;
+    }
+    ELOG_INFO("ImGUIMenu: Document opened: %s", filePath.c_str());
+    return true;
+}
+
+void ImGUIMenu::onSave()
+{
+    saveCurrentDocument();
+}
+
+bool ImGUIMenu::saveCurrentDocument()
+{
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return false;
+    }
+    EDocumentPtr document = manager->getCurrentDocument();
+    if (document == nullptr)
+    {
+        ELOG_INFO("ImGUIMenu: Save ignored: no current document");
+        return false;
+    }
+
+    // 保存路径由系统保存文件对话框选择; 取消返回空串。
+    const EString filePath = EFileDialog::getSaveFileName(
+        "Save EEditor Document",
+        EString(),
+        "EEditor Document (*.eec);;All Files (*.*)",
+        "document.eec");
+    if (filePath.empty())
+    {
+        ELOG_INFO("ImGUIMenu: Save cancelled by user");
+        return false;
+    }
+
+    if (!document->saveToFile(filePath))
+    {
+        ELOG_ERROR("ImGUIMenu: Failed to save document: %s", filePath.c_str());
+        return false;
+    }
+    ELOG_INFO("ImGUIMenu: Document saved: %s", filePath.c_str());
+    return true;
+}
+
 void ImGUIMenu::draw()
 {
     // 步骤 1：临时放大菜单栏的上下内边距，让菜单栏高度更大。
@@ -59,11 +140,11 @@ void ImGUIMenu::draw()
         }
         if (UI::menuItem("Open", UiIcon::Open, "Ctrl+O"))
         {
-            ELOG_INFO("ImGUIMenu: Open");
+            onOpen();
         }
         if (UI::menuItem("Save", UiIcon::Save, "Ctrl+S"))
         {
-            ELOG_INFO("ImGUIMenu: Save");
+            onSave();
         }
         ImGui::Separator();
         if (UI::menuItem("Exit", UiIcon::Close, "Alt+F4"))

@@ -18,6 +18,7 @@
 #include "test_ecommand_manager.h"
 #include "test_evariant.h"
 #include "test_serializer.h"
+#include "test_document.h"
 
 #include <cstdio>
 #include <type_traits>
@@ -58,6 +59,7 @@ int main()
     testECommandManager();
     testEVariant();
     testSerializer();
+    testDocument();
 
     if (g_failures == 0)
     {

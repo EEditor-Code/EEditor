@@ -37,6 +37,21 @@ ENodePtr EModel::getRoot()
     return m_root;
 }
 
+void EModel::setRoot(const ENodePtr& root)
+{
+    if (root == nullptr || root == m_root)
+    {
+        return;
+    }
+    if (m_root != nullptr)
+    {
+        clearModelRecursive(m_root.get());
+    }
+    m_selectedNodes.clear();
+    m_root = root;
+    OnAddChild(m_root.get());
+}
+
 ENodePtr EModel::getNodeById(int id)
 {
     if (!m_root || id < 0)
