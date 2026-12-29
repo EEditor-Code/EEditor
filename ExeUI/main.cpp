@@ -2,6 +2,7 @@
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
 #include "Document/EManager.h"
+#include <Command/ECmdManager.h>
 #include <ECommonDefines.h>
 #include <Plugin/EPluginLoader.h>
 #include <Thread/EMainThreadPolling.h>
@@ -42,6 +43,8 @@ int main(int argc, char* argv[])
     EDocumentPtr document = EManager::instance()->newDocument();
     if (document != nullptr)
     {
+        // 初始测试树构建属于程序化初始化, 不进入 undo 历史。
+        ECmdSuppressScope cmdSuppress;
         EModelPtr model = document->getTreeModel();
         if (model != nullptr)
         {

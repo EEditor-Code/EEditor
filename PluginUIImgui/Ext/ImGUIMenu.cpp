@@ -1,9 +1,12 @@
 #include "ImGUIMenu.h"
 
+#include <Command/ECmdManager.h>
 #include <Document/EDocument.h>
 #include <Document/EManager.h>
 #include <ECommonDefines.h>
 #include <FileInfo/EFileDialog.h>
+
+#include <stack>
 
 #include "imgui.h"
 #include "ImGUITheme.h"
@@ -157,7 +160,7 @@ void ImGUIMenu::draw()
     // 步骤 4：绘制 Edit 菜单(位于 File 右侧)：Undo / Redo。
     if (ImGui::BeginMenu("Edit"))
     {
-        // open 版 LibCommon 暂无命令栈(ECommandManager)，先按占位日志处理，接入后改调 undo/redo。
+        // open 版 LibCommon 暂无命令栈(ECmdManager)，先按占位日志处理，接入后改调 undo/redo。
         if (UI::menuItem("Undo", UiIcon::Undo, "Ctrl+Z"))
         {
             ELOG_INFO("ImGUIMenu: Undo");
@@ -165,6 +168,35 @@ void ImGUIMenu::draw()
         if (UI::menuItem("Redo", UiIcon::Redo, "Ctrl+Y"))
         {
             ELOG_INFO("ImGUIMenu: Redo");
+        }
+        // Undo stack: 悬停弹出右侧子菜单, 按栈顶到栈底列出 undo 历史命令描述。
+        if (ImGui::BeginMenu("Undo Stack"))
+        {
+            std::stack<ECmdPtr> undoStack;
+            ECmdManager* cmdManager = ECmdManager::instance();
+            if (cmdManager != nullptr)
+            {
+                undoStack = cmdManager->getUndoCmdStack();
+            }
+            if (undoStack.empty())
+            {
+                ImGui::MenuItem("Empty", nullptr, false, false);
+            }
+            else
+            {
+                while (!undoStack.empty())
+                {
+                    ECmdPtr cmd = undoStack.top();
+                    undoStack.pop();
+                    if (cmd == nullptr)
+                    {
+                        continue;
+                    }
+                    const EString description = cmd->getDescription();
+                    ImGui::MenuItem(description.c_str(), nullptr, false, false);
+                }
+            }
+            ImGui::EndMenu();
         }
         ImGui::EndMenu();
     }

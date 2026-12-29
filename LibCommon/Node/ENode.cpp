@@ -129,7 +129,7 @@ bool ENode::addChild(const ENodePtr& childNodeRef)
 
     if (m_model)
     {
-        m_model->OnAddChild(childNode);
+        m_model->OnAddChild(this, childNode);
     }
     else
     {

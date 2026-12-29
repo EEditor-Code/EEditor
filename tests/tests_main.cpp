@@ -15,7 +15,7 @@
 #include "test_string_util.h"
 #include "test_default_init.h"
 #include "test_i18n.h"
-#include "test_ecommand_manager.h"
+#include "test_ecmd_manager.h"
 #include "test_evariant.h"
 #include "test_serializer.h"
 #include "test_document.h"
@@ -56,7 +56,7 @@ int main()
     testStringUtil();
     testDefaultInit();
     testI18n();
-    testECommandManager();
+    testECmdManager();
     testEVariant();
     testSerializer();
     testDocument();

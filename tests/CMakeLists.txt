@@ -16,7 +16,7 @@ add_executable(ee_tests
     test_string_util.cpp
     test_default_init.cpp
     test_i18n.cpp
-    test_ecommand_manager.cpp
+    test_ecmd_manager.cpp
     test_evariant.cpp
     test_serializer.cpp
     test_document.cpp

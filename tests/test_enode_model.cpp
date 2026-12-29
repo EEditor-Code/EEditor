@@ -148,9 +148,9 @@ void testOnAddChildDirect()
     CHECK(child->addChild(grandChild));
     CHECK(item->addChild(child));
 
-    model->OnAddChild(nullptr);  // 空输入安全
+    model->OnAddChild(nullptr, nullptr);  // 空输入安全
 
-    model->OnAddChild(item.get());
+    model->OnAddChild(nullptr, item.get());
     CHECK(item->getModel() == model.get());
     CHECK(child->getModel() == model.get());
     CHECK(grandChild->getModel() == model.get());

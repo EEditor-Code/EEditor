@@ -1,4 +1,6 @@
 #include "EModel.h"
+#include <Command/ECmdAddNode.h>
+#include <Command/ECmdManager.h>
 #include <Node/ENodeVisitorFinder.h>
 #include <algorithm>
 
@@ -9,18 +11,18 @@ EModel::EModel()
     m_root->setModel(this);
 }
 
-void EModel::clearModelRecursive(ENode* item)
+void EModel::clearModelRecursive(ENode* node)
 {
-    if (item == nullptr)
+    if (node == nullptr)
     {
         return;
     }
 
-    item->setModel(nullptr);
+    node->setModel(nullptr);
 
-    for (size_t i = 0; i < item->getChildCount(); ++i)
+    for (size_t i = 0; i < node->getChildCount(); ++i)
     {
-        clearModelRecursive(item->getChild(static_cast<int>(i)).get());
+        clearModelRecursive(node->getChild(static_cast<int>(i)).get());
     }
 }
 
@@ -49,7 +51,7 @@ void EModel::setRoot(const ENodePtr& root)
     }
     m_selectedNodes.clear();
     m_root = root;
-    OnAddChild(m_root.get());
+    bindModelRecursive(m_root.get());
 }
 
 ENodePtr EModel::getNodeById(int id)
@@ -65,19 +67,51 @@ ENodePtr EModel::getNodeById(int id)
     return visitor.targetNode;
 }
 
-void EModel::OnAddChild(ENode* item)
+void EModel::bindModelRecursive(ENode* node)
 {
-    if (item == nullptr)
+    if (node == nullptr)
+    {
+        return;
+    }
+    node->setModel(this);
+    for (size_t i = 0; i < node->getChildCount(); ++i)
+    {
+        bindModelRecursive(node->getChild(static_cast<int>(i)).get());
+    }
+}
+
+void EModel::OnAddChild(ENode* parent, ENode* node)
+{
+    if (node == nullptr)
     {
         return;
     }
 
-    item->setModel(this);
+    bindModelRecursive(node);
 
-    for (size_t i = 0; i < item->getChildCount(); ++i)
+    // 命令记录抑制期间(初始化/批量构建等): 只绑定 model, 不生成命令。
+    ECmdManager* cmdManager = ECmdManager::instance();
+    if (cmdManager == nullptr || cmdManager->isSuppressed())
     {
-        OnAddChild(item->getChild(static_cast<int>(i)).get());
+        return;
     }
+
+    // 记录新增节点命令(供 undo 追踪): 仅在给定父节点存在且属于当前模型时记录;
+    // 根节点/游离节点(parent 为空或不属于本模型)不记录。
+    if (parent == nullptr || parent->getModel() != this)
+    {
+        return;
+    }
+
+    const ENodePtr parentPtr(parent);
+    const ENodePtr nodePtr(node);
+    const int index = parent->getChildIndex(nodePtr);
+    if (index < 0)
+    {
+        return;
+    }
+    ECmdAddNodePtr cmd(new ECmdAddNode(parentPtr, nodePtr, index));
+    cmdManager->pushECmd(cmd);
 }
 
 void EModel::OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes)

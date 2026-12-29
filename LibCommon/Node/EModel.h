@@ -22,8 +22,9 @@ public:
     /**按 ID 在对象树中查找节点。*/
     ENodePtr getNodeById(int id);
 
-    /**将 item 及其所有后代的 model 指针递归设置为 this。*/
-    void OnAddChild(ENode* item);
+    /**将 node 及其所有后代的 model 指针递归设置为 this;
+     *  若 parent 非空且属于当前模型(node 挂在模型内父节点下), 同时记录 ECmdAddNode 命令供 undo。*/
+    void OnAddChild(ENode* parent, ENode* node);
 
     /**更新当前被选中的对象集合。*/
     void OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes);
@@ -39,8 +40,10 @@ public:
     ENodePtr getLastSelection() const;
 
 protected:
-    /**递归清空 item 及其所有后代的模型指针。*/
-    void clearModelRecursive(ENode* item);
+    /**递归清空 node 及其所有后代的模型指针。*/
+    void clearModelRecursive(ENode* node);
+    /**递归设置 node 及其所有后代的 model 指针(不记录命令)。*/
+    void bindModelRecursive(ENode* node);
 
 private:
     ENodePtr m_root;
