@@ -64,6 +64,8 @@ public:
     void setModel(EModel* model);
     /**获取本项所属的模型(非拥有指针)。*/
     EModel* getModel() const;
+    /**递归设置本节点及所有后代的 model 指针; model 为 nullptr 时递归清空。*/
+    void setModelRecursive(EModel* model);
 
     /****添加相关函数******/
     /**添加子项(唯一公开入口): 校验空指针、自引用、重复挂载与父子环。
@@ -128,9 +130,6 @@ public:
     virtual EString getStrForDebug();
 
 protected:
-    /**递归清空 item 及其所有后代的模型指针。*/
-    void clearModelRecursive(ENode* item);
-
     /*!
         \brief 唯一 ID，构造时自动分配，对象生命周期内保持不变。
         \~english Unique identifier, assigned automatically at construction and stable for the object's lifetime.

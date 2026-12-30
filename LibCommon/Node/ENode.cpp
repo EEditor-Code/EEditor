@@ -19,18 +19,12 @@ ENode::ENode()
     ENode_construct_autogen(this);
 }
 
-void ENode::clearModelRecursive(ENode* item)
+void ENode::setModelRecursive(EModel* model)
 {
-    if (item == nullptr)
+    setModel(model);
+    for (size_t i = 0; i < getChildCount(); ++i)
     {
-        return;
-    }
-
-    item->setModel(nullptr);
-
-    for (size_t i = 0; i < item->getChildCount(); ++i)
-    {
-        clearModelRecursive(item->getChild(static_cast<int>(i)).get());
+        getChild(static_cast<int>(i))->setModelRecursive(model);
     }
 }
 
@@ -127,14 +121,7 @@ bool ENode::addChild(const ENodePtr& childNodeRef)
         throw;
     }
 
-    if (m_model)
-    {
-        m_model->OnAddChild(this, childNode);
-    }
-    else
-    {
-        clearModelRecursive(childNode);
-    }
+    childNode->setModelRecursive(m_model);
 
     return true;
 }
@@ -185,6 +172,8 @@ bool ENode::insertChild(int index, const ENodePtr& childNodeRef)
         _children.erase(_children.begin() + insertIndex);
         throw;
     }
+
+    child->setModelRecursive(m_model);
     return true;
 }
 

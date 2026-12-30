@@ -9,6 +9,8 @@
 #include <Command/ECmd.h>
 #include <Command/ECmdManager.h>
 #include <Command/ECmdAddNode.h>
+#include <Command/ECmdDeleteNode.h>
+#include <Command/ECmdDeleteWithSubNodes.h>
 #include <Node/EModel.h>
 
 namespace
@@ -152,11 +154,11 @@ void testManagerEmptyStacks()
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 初始/清空后: undo 与 redo 都是空操作。
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 0);
 
@@ -183,34 +185,34 @@ void testSingleCommandUndoRedo()
     CHECK(rawA->getRefCount() == 2);
     CHECK(rec.undoLog.empty()); // pushECmd 只入栈, 不执行任何虚函数
 
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 1);
     CHECK(rawA->getRefCount() == 2);
 
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
     CHECK(rawA->getRefCount() == 2);
 
     // 反复 undo/redo 交替: 每次均调用对应虚函数。
-    mgr->processUndoOnce();
-    mgr->processRedoOnce();
+    mgr->undoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "A"}));
     CHECK(logEquals(rec.redoLog, {"A", "A"}));
 
     // 第 3 次 undo 后撤销栈为空: 多余的 undo 为空操作, 不重复调用 undo()。
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 1);
 
     // 第 3 次 redo 后重做栈为空: 多余的 redo 为空操作。
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -236,38 +238,38 @@ void testUndoRedoOrder()
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 连续 undo: C → B → A(后进先出)。
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"C"}));
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B"}));
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
     // 连续 redo: A → B → C(恢复原执行顺序)。
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B"}));
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B", "C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 再次全量撤销 → 全量重做: 顺序仍一致(验证 redo 栈的压入顺序)。
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "A", "C", "B", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "B", "C", "A", "B", "C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -289,36 +291,36 @@ void testInterleavedUndoRedo()
     mgr->pushECmd(cmdB);
     mgr->pushECmd(cmdC);
 
-    mgr->processUndoOnce();   // undo C → (2,1)
+    mgr->undoOnce();   // undo C → (2,1)
     CHECK(logEquals(rec.undoLog, {"C"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 1);
 
-    mgr->processRedoOnce();   // redo C → (3,0)
+    mgr->redoOnce();   // redo C → (3,0)
     CHECK(logEquals(rec.redoLog, {"C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processUndoOnce();   // undo C → (2,1)
-    mgr->processUndoOnce();   // undo B → (1,2)
+    mgr->undoOnce();   // undo C → (2,1)
+    mgr->undoOnce();   // undo B → (1,2)
     CHECK(logEquals(rec.undoLog, {"C", "C", "B"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
 
-    mgr->processRedoOnce();   // redo B → (2,1)
+    mgr->redoOnce();   // redo B → (2,1)
     CHECK(logEquals(rec.redoLog, {"C", "B"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 1);
 
-    mgr->processUndoOnce();   // undo B → (1,2)
-    mgr->processUndoOnce();   // undo A → (0,3)
+    mgr->undoOnce();   // undo B → (1,2)
+    mgr->undoOnce();   // undo A → (0,3)
     CHECK(logEquals(rec.undoLog, {"C", "C", "B", "B", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 3);
 
-    mgr->processRedoOnce();   // redo A → (1,2)
-    mgr->processRedoOnce();   // redo B → (2,1)
-    mgr->processRedoOnce();   // redo C → (3,0)
+    mgr->redoOnce();   // redo A → (1,2)
+    mgr->redoOnce();   // redo B → (2,1)
+    mgr->redoOnce();   // redo C → (3,0)
     CHECK(logEquals(rec.redoLog, {"C", "B", "A", "B", "C"}));
     CHECK(mgr->getUndoCmdCount() == 3);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -341,8 +343,8 @@ void testPushAfterUndoClearsRedo()
     mgr->pushECmd(cmdB);
     mgr->pushECmd(cmdC);
 
-    mgr->processUndoOnce();   // undo C → undo=2, redo=1
-    mgr->processUndoOnce();   // undo B → undo=1, redo=2
+    mgr->undoOnce();   // undo C → undo=2, redo=1
+    mgr->undoOnce();   // undo B → undo=1, redo=2
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 2);
 
@@ -351,30 +353,30 @@ void testPushAfterUndoClearsRedo()
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
 
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(rec.redoLog.empty());
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // 后续 undo: D → A; 再 redo: A → D。
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "D", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 2);
 
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "D"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
 
     // B/C 已被丢弃在 redo 栈之外, 之后不会再被调用。
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
-    mgr->processUndoOnce();
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
+    mgr->undoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.undoLog, {"C", "B", "D", "A", "D", "A"}));
     CHECK(logEquals(rec.redoLog, {"A", "D", "A", "D"}));
 
@@ -390,7 +392,7 @@ void testPushNullCommand()
     CommandRecorder rec;
     ECmdPtr cmdA = makeCommand(rec, "A");
     mgr->pushECmd(cmdA);
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 1);
 
@@ -399,7 +401,7 @@ void testPushNullCommand()
     CHECK(mgr->getRedoCmdCount() == 1);
 
     // redo 栈内容仍可正常重做。
-    mgr->processRedoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -423,14 +425,14 @@ void testMixedCommandTypes()
     mgr->pushECmd(cmdA);
     mgr->pushECmd(custom);
 
-    mgr->processUndoOnce(); // custom
+    mgr->undoOnce(); // custom
     CHECK(logEquals(rec.undoLog, {"Custom"}));
-    mgr->processUndoOnce(); // A
+    mgr->undoOnce(); // A
     CHECK(logEquals(rec.undoLog, {"Custom", "A"}));
 
-    mgr->processRedoOnce(); // A
+    mgr->redoOnce(); // A
     CHECK(logEquals(rec.redoLog, {"A"}));
-    mgr->processRedoOnce(); // custom
+    mgr->redoOnce(); // custom
     CHECK(logEquals(rec.redoLog, {"A", "Custom"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -452,17 +454,17 @@ void testSameCommandPushedTwice()
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(rawA->getRefCount() == 3); // 局部 + 栈中两个槽位
 
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"A"}));
     CHECK(rawA->getRefCount() == 3); // 局部 + undo 栈 1 + redo 栈 1
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(logEquals(rec.undoLog, {"A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 0);
     CHECK(mgr->getRedoCmdCount() == 2);
     CHECK(rawA->getRefCount() == 3);
 
-    mgr->processRedoOnce();
-    mgr->processRedoOnce();
+    mgr->redoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.redoLog, {"A", "A"}));
     CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
@@ -482,7 +484,7 @@ void testClearHistory()
     ECmdPtr cmdB = makeCommand(rec, "B");
     mgr->pushECmd(cmdA);
     mgr->pushECmd(cmdB);
-    mgr->processUndoOnce();
+    mgr->undoOnce();
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 1);
 
@@ -494,8 +496,8 @@ void testClearHistory()
     CHECK(cmdB->getRefCount() == 1);
 
     // 清空后 undo/redo 均为空操作。
-    mgr->processUndoOnce();
-    mgr->processRedoOnce();
+    mgr->undoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.undoLog, {"B"}));
     CHECK(rec.redoLog.empty());
     CHECK(mgr->getUndoCmdCount() == 0);
@@ -503,8 +505,8 @@ void testClearHistory()
 
     // 清空后仍可正常使用。
     mgr->pushECmd(cmdA);
-    mgr->processUndoOnce();
-    mgr->processRedoOnce();
+    mgr->undoOnce();
+    mgr->redoOnce();
     CHECK(logEquals(rec.undoLog, {"B", "A"}));
     CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
@@ -583,163 +585,751 @@ void testECmdAddNode()
     CHECK(root->getChild(0).get() == childA.get());
     CHECK(root->getChild(1).get() == nodeB.get());
 
+    // 带子树节点插入: node 及后代一并绑定 model, undo 递归清空, redo 恢复
+    ENodePtr nodeN(new ENode());
+    nodeN->setName("N");
+    ENodePtr nodeN1(new ENode());
+    nodeN1->setName("N1");
+    CHECK(nodeN->addChild(nodeN1));
+    CHECK(nodeN1->getModel() == nullptr); // nodeN 无 model
+    ECmdAddNode addN(root, nodeN, 0);
+    addN.redo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(0).get() == nodeN.get());
+    CHECK(nodeN->getModel() == model.get());
+    CHECK(nodeN1->getModel() == model.get());
+    addN.undo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(nodeN->getParentCount() == 0);
+    CHECK(nodeN->getModel() == nullptr);
+    CHECK(nodeN1->getModel() == nullptr); // 后代 model 递归清空
+    CHECK(nodeN->getChildCount() == 1);   // 子树结构保留
+    addN.redo();
+    CHECK(root->getChild(0).get() == nodeN.get());
+    CHECK(nodeN1->getModel() == model.get());
+    addN.undo();
+
     mgr->clearHistory();
 }
 
-// EModel::OnAddChild 自动记录 ECmdAddNode: addChild 后入栈; undo 移除, redo 插回;
-// 递归绑定后代不重复生成命令; redo 不再生成新命令。
-void testEModelOnAddChildRecordsCmd()
+// ECmdDeleteNode(浅删): 直接子节点提升到原位置, undo 移回子节点并恢复节点。
+void testECmdDeleteNode()
+{
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr childA(new ENode());
+    childA->setName("A");
+    ENodePtr childB(new ENode());
+    childB->setName("B");
+    ENodePtr childC(new ENode());
+    childC->setName("C");
+    CHECK(root->addChild(childA));
+    CHECK(root->addChild(childB));
+    CHECK(root->addChild(childC));
+
+    // B 带两个直接子节点 X、Y; 构造命令时快照直接子节点列表
+    ENodePtr childX(new ENode());
+    childX->setName("X");
+    ENodePtr childY(new ENode());
+    childY->setName("Y");
+    CHECK(childB->addChild(childX));
+    CHECK(childB->addChild(childY));
+    CHECK(childX->getModel() == model.get());
+    CHECK(childY->getModel() == model.get());
+
+    ECmdDeleteNode delB(root, childB);
+    CHECK(delB.getDescription() == "Delete Node B");
+
+    // redo 浅删: root [A,X,Y,C]; B 脱离且子节点已提升
+    delB.redo();
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(0).get() == childA.get());
+    CHECK(root->getChild(1).get() == childX.get());
+    CHECK(root->getChild(2).get() == childY.get());
+    CHECK(root->getChild(3).get() == childC.get());
+    CHECK(childX->getParent(0) == root.get());
+    CHECK(childY->getParent(0) == root.get());
+    CHECK(childX->getModel() == model.get());
+    CHECK(childY->getModel() == model.get());
+    CHECK(childB->getParentCount() == 0);
+    CHECK(childB->getChildCount() == 0);
+    CHECK(childB->getModel() == nullptr);
+    CHECK(childB->getRefCount() >= 2); // 命令与局部引用保活
+
+    // undo: root [A,B,C]; B 恢复子节点 [X,Y] 与原顺序/model 绑定
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(0).get() == childA.get());
+    CHECK(root->getChild(1).get() == childB.get());
+    CHECK(root->getChild(2).get() == childC.get());
+    CHECK(childB->getChildCount() == 2);
+    CHECK(childB->getChild(0).get() == childX.get());
+    CHECK(childB->getChild(1).get() == childY.get());
+    CHECK(childB->getModel() == model.get());
+    CHECK(childX->getModel() == model.get());
+    CHECK(childY->getModel() == model.get());
+    CHECK(childX->getParent(0) == childB.get());
+    CHECK(childY->getParent(0) == childB.get());
+
+    // 再次 redo/undo 往返
+    delB.redo();
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(1).get() == childX.get());
+    CHECK(root->getChild(2).get() == childY.get());
+    CHECK(childB->getChildCount() == 0);
+    CHECK(childB->getModel() == nullptr);
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(1).get() == childB.get());
+    CHECK(childB->getChildCount() == 2);
+
+    // 重复 undo(节点已在父节点下): 安全无变化
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(childB->getParentCount() == 1);
+
+    // 叶子节点浅删: 无子节点可提升, 等价单节点移除/插回
+    ECmdDeleteNode delC(root, childC);
+    CHECK(delC.getDescription() == "Delete Node C");
+    delC.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(0).get() == childA.get());
+    CHECK(root->getChild(1).get() == childB.get());
+    CHECK(childC->getParentCount() == 0);
+    CHECK(childC->getModel() == nullptr);
+    delC.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(2).get() == childC.get());
+    CHECK(childC->getModel() == model.get());
+
+    // 空父节点/空节点: 不崩溃, 不改变树
+    ECmdDeleteNode nullParent(ENodePtr(), childB);
+    nullParent.redo();
+    nullParent.undo();
+    ECmdDeleteNode nullNode(root, ENodePtr());
+    nullNode.redo();
+    nullNode.undo();
+    CHECK(root->getChildCount() == 3);
+
+    // 重复 redo(节点已不在父下): 安全失败, 不改变树
+    delB.redo(); // 正常浅删: root [A,X,Y,C]
+    CHECK(root->getChildCount() == 4);
+    delB.redo(); // 第二次: 节点已不在父下, 不改变树
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(1).get() == childX.get());
+
+    // 描述: 无名称回退 "Delete Node"
+    ENodePtr unnamed(new ENode());
+    ECmdDeleteNode unnamedCmd(root, unnamed);
+    CHECK(unnamedCmd.getDescription() == "Delete Node");
+}
+
+// ECmdDeleteWithSubNodes(深删): 删除节点及其子树, undo 整树恢复。
+void testECmdDeleteWithSubNodes()
+{
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr childA(new ENode());
+    childA->setName("A");
+    ENodePtr childB(new ENode());
+    childB->setName("B");
+    ENodePtr childC(new ENode());
+    childC->setName("C");
+    CHECK(root->addChild(childA));
+    CHECK(root->addChild(childB));
+    CHECK(root->addChild(childC));
+    ENodePtr grand(new ENode());
+    grand->setName("Grand");
+    CHECK(childB->addChild(grand));
+    CHECK(grand->getModel() == model.get());
+
+    ECmdDeleteWithSubNodes delB(root, childB);
+    CHECK(delB.getDescription() == "Delete With Sub Nodes B");
+
+    // redo 深删: 节点连同子树脱离, 递归清 model 绑定
+    delB.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(0).get() == childA.get());
+    CHECK(root->getChild(1).get() == childC.get());
+    CHECK(childB->getParentCount() == 0);
+    CHECK(childB->getChildCount() == 1);
+    CHECK(childB->getChild(0).get() == grand.get());
+    CHECK(childB->getModel() == nullptr);
+    CHECK(grand->getModel() == nullptr);
+    CHECK(childB->getRefCount() >= 2);
+
+    // undo: 节点与原下标整树恢复
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(0).get() == childA.get());
+    CHECK(root->getChild(1).get() == childB.get());
+    CHECK(root->getChild(2).get() == childC.get());
+    CHECK(childB->getChildCount() == 1);
+    CHECK(childB->getChild(0).get() == grand.get());
+    CHECK(childB->getModel() == model.get());
+    CHECK(grand->getModel() == model.get());
+
+    // 再次 redo/undo 往返
+    delB.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(childB->getModel() == nullptr);
+    CHECK(grand->getModel() == nullptr);
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(1).get() == childB.get());
+    CHECK(grand->getModel() == model.get());
+
+    // 重复 undo(节点已在父节点下): 安全无变化
+    delB.undo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(childB->getParentCount() == 1);
+
+    // 空父节点/空节点: 不崩溃, 不改变树
+    ECmdDeleteWithSubNodes nullParent(ENodePtr(), childB);
+    nullParent.redo();
+    nullParent.undo();
+    ECmdDeleteWithSubNodes nullNode(root, ENodePtr());
+    nullNode.redo();
+    nullNode.undo();
+    CHECK(root->getChildCount() == 3);
+
+    // 重复 redo(节点已不在父下): 安全失败, 不改变树
+    delB.redo();
+    CHECK(root->getChildCount() == 2);
+    delB.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(childB->getParentCount() == 0);
+
+    // 描述: 无名称回退 "Delete With Sub Nodes"
+    ENodePtr unnamed(new ENode());
+    ECmdDeleteWithSubNodes unnamedCmd(root, unnamed);
+    CHECK(unnamedCmd.getDescription() == "Delete With Sub Nodes");
+}
+
+// EModel 删除自动记录: 浅删/深删无论多选都只生成一个命令, 一次 undo/redo 恢复整次删除。
+void testEModelDeleteRecordsSingleCmd()
+{
+    ECmdManager* mgr = ECmdManager::instance();
+
+    // ---- 浅删: 多选两个带子节点的兄弟 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr childA(new ENode());
+        childA->setName("A");
+        ENodePtr childB(new ENode());
+        childB->setName("B");
+        ENodePtr childC(new ENode());
+        childC->setName("C");
+        CHECK(root->addChild(childA));
+        CHECK(root->addChild(childB));
+        CHECK(root->addChild(childC));
+        ENodePtr bx(new ENode());
+        bx->setName("BX");
+        ENodePtr by(new ENode());
+        by->setName("BY");
+        CHECK(childB->addChild(bx));
+        CHECK(childB->addChild(by));
+        ENodePtr cz(new ENode());
+        cz->setName("CZ");
+        CHECK(childC->addChild(cz));
+
+        model->OnSelectionChanged({ childB, childC });
+        model->OnDeleteSelection();
+
+        CHECK(mgr->getUndoCmdCount() == 1); // 多选只产生一个命令
+        CHECK(mgr->getRedoCmdCount() == 0);
+        CHECK(root->getChildCount() == 4); // [A, BX, BY, CZ]
+        CHECK(root->getChild(0).get() == childA.get());
+        CHECK(root->getChild(1).get() == bx.get());
+        CHECK(root->getChild(2).get() == by.get());
+        CHECK(root->getChild(3).get() == cz.get());
+        CHECK(childB->getParentCount() == 0);
+        CHECK(childB->getChildCount() == 0);
+        CHECK(childB->getModel() == nullptr);
+        CHECK(childC->getParentCount() == 0);
+        CHECK(childC->getChildCount() == 0);
+        CHECK(childC->getModel() == nullptr);
+        CHECK(bx->getModel() == model.get());
+        CHECK(cz->getModel() == model.get());
+
+        std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+        CHECK(!undoStack.empty());
+        if (!undoStack.empty())
+        {
+            CHECK(undoStack.top()->getDescription() == "Delete 2 Nodes");
+        }
+
+        // 一次 undo 恢复全部
+        mgr->undoOnce();
+        CHECK(mgr->getUndoCmdCount() == 0);
+        CHECK(mgr->getRedoCmdCount() == 1);
+        CHECK(root->getChildCount() == 3);
+        CHECK(root->getChild(0).get() == childA.get());
+        CHECK(root->getChild(1).get() == childB.get());
+        CHECK(root->getChild(2).get() == childC.get());
+        CHECK(childB->getChildCount() == 2);
+        CHECK(childB->getChild(0).get() == bx.get());
+        CHECK(childB->getChild(1).get() == by.get());
+        CHECK(childC->getChildCount() == 1);
+        CHECK(childC->getChild(0).get() == cz.get());
+        CHECK(childB->getModel() == model.get());
+        CHECK(bx->getModel() == model.get());
+        CHECK(cz->getModel() == model.get());
+
+        // 一次 redo 再次删除全部
+        mgr->redoOnce();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 4);
+        CHECK(root->getChild(1).get() == bx.get());
+        CHECK(root->getChild(3).get() == cz.get());
+        CHECK(childB->getParentCount() == 0);
+        CHECK(childC->getParentCount() == 0);
+        mgr->clearHistory();
+    }
+
+    // ---- 浅删: 父子同时选中(祖先先删, 子节点提升后再删) ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr nodeA(new ENode());
+        nodeA->setName("A");
+        ENodePtr nodeC(new ENode());
+        nodeC->setName("C");
+        ENodePtr nodeD(new ENode());
+        nodeD->setName("D");
+        ENodePtr nodeE(new ENode());
+        nodeE->setName("E");
+        CHECK(root->addChild(nodeA));
+        CHECK(nodeA->addChild(nodeC));
+        CHECK(nodeC->addChild(nodeE));
+        CHECK(nodeA->addChild(nodeD));
+
+        model->OnSelectionChanged({ nodeA, nodeC });
+        model->OnDeleteSelection();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 2); // [E, D]
+        CHECK(root->getChild(0).get() == nodeE.get());
+        CHECK(root->getChild(1).get() == nodeD.get());
+        CHECK(nodeA->getParentCount() == 0);
+        CHECK(nodeC->getParentCount() == 0);
+
+        mgr->undoOnce();
+        CHECK(root->getChildCount() == 1);
+        CHECK(root->getChild(0).get() == nodeA.get());
+        CHECK(nodeA->getChildCount() == 2);
+        CHECK(nodeA->getChild(0).get() == nodeC.get());
+        CHECK(nodeA->getChild(1).get() == nodeD.get());
+        CHECK(nodeC->getChildCount() == 1);
+        CHECK(nodeC->getChild(0).get() == nodeE.get());
+        CHECK(nodeE->getModel() == model.get());
+        mgr->clearHistory();
+    }
+
+    // ---- 深删: 多选跨父 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr childA(new ENode());
+        childA->setName("A");
+        ENodePtr childB(new ENode());
+        childB->setName("B");
+        ENodePtr childC(new ENode());
+        childC->setName("C");
+        CHECK(root->addChild(childA));
+        CHECK(root->addChild(childB));
+        CHECK(root->addChild(childC));
+        ENodePtr a1(new ENode());
+        a1->setName("A1");
+        ENodePtr b1(new ENode());
+        b1->setName("B1");
+        CHECK(childA->addChild(a1));
+        CHECK(childB->addChild(b1));
+
+        model->OnSelectionChanged({ childA, childB });
+        model->OnDeleteSelectionWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 1);
+        CHECK(root->getChild(0).get() == childC.get());
+        CHECK(childA->getParentCount() == 0);
+        CHECK(childA->getChildCount() == 1);
+        CHECK(childA->getChild(0).get() == a1.get());
+        CHECK(childA->getModel() == nullptr);
+        CHECK(a1->getModel() == nullptr);
+        CHECK(childB->getParentCount() == 0);
+        CHECK(childB->getChild(0).get() == b1.get());
+        CHECK(childB->getModel() == nullptr);
+        CHECK(b1->getModel() == nullptr);
+
+        std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+        CHECK(!undoStack.empty());
+        if (!undoStack.empty())
+        {
+            CHECK(undoStack.top()->getDescription()
+                  == "Delete 2 Nodes With Sub Nodes");
+        }
+
+        mgr->undoOnce();
+        CHECK(mgr->getUndoCmdCount() == 0);
+        CHECK(root->getChildCount() == 3);
+        CHECK(root->getChild(0).get() == childA.get());
+        CHECK(root->getChild(1).get() == childB.get());
+        CHECK(root->getChild(2).get() == childC.get());
+        CHECK(childA->getChild(0).get() == a1.get());
+        CHECK(a1->getModel() == model.get());
+        CHECK(childB->getChild(0).get() == b1.get());
+        CHECK(b1->getModel() == model.get());
+        CHECK(childA->getModel() == model.get());
+
+        mgr->redoOnce();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 1);
+        CHECK(childA->getParentCount() == 0);
+        CHECK(childA->getModel() == nullptr);
+        CHECK(a1->getModel() == nullptr);
+        mgr->clearHistory();
+    }
+
+    // ---- 浅删: 多选跨父 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr p1(new ENode());
+        p1->setName("P1");
+        ENodePtr p2(new ENode());
+        p2->setName("P2");
+        CHECK(root->addChild(p1));
+        CHECK(root->addChild(p2));
+        ENodePtr a(new ENode());
+        a->setName("A");
+        ENodePtr x(new ENode());
+        x->setName("X");
+        ENodePtr a1(new ENode());
+        a1->setName("A1");
+        ENodePtr b(new ENode());
+        b->setName("B");
+        ENodePtr b1(new ENode());
+        b1->setName("B1");
+        CHECK(p1->addChild(a));
+        CHECK(p1->addChild(x));
+        CHECK(a->addChild(a1));
+        CHECK(p2->addChild(b));
+        CHECK(b->addChild(b1));
+
+        model->OnSelectionChanged({ a, b });
+        model->OnDeleteSelection();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(model->getSelectedNodes().empty());
+        // P1: [A1, X]; P2: [B1]
+        CHECK(p1->getChildCount() == 2);
+        CHECK(p1->getChild(0).get() == a1.get());
+        CHECK(p1->getChild(1).get() == x.get());
+        CHECK(p2->getChildCount() == 1);
+        CHECK(p2->getChild(0).get() == b1.get());
+        CHECK(a->getParentCount() == 0);
+        CHECK(b->getParentCount() == 0);
+        CHECK(a1->getModel() == model.get());
+        CHECK(b1->getModel() == model.get());
+
+        mgr->undoOnce();
+        CHECK(mgr->getUndoCmdCount() == 0);
+        CHECK(p1->getChildCount() == 2);
+        CHECK(p1->getChild(0).get() == a.get());
+        CHECK(p1->getChild(1).get() == x.get());
+        CHECK(a->getChildCount() == 1);
+        CHECK(a->getChild(0).get() == a1.get());
+        CHECK(p2->getChildCount() == 1);
+        CHECK(p2->getChild(0).get() == b.get());
+        CHECK(b->getChildCount() == 1);
+        CHECK(b->getChild(0).get() == b1.get());
+        CHECK(a->getModel() == model.get());
+        CHECK(a1->getModel() == model.get());
+        CHECK(b->getModel() == model.get());
+        CHECK(b1->getModel() == model.get());
+        mgr->clearHistory();
+    }
+
+    // ---- 深删: 多选跨父(走逐父移除分支) ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr p1(new ENode());
+        p1->setName("P1");
+        ENodePtr p2(new ENode());
+        p2->setName("P2");
+        CHECK(root->addChild(p1));
+        CHECK(root->addChild(p2));
+        ENodePtr a(new ENode());
+        a->setName("A");
+        ENodePtr a1(new ENode());
+        a1->setName("A1");
+        ENodePtr b(new ENode());
+        b->setName("B");
+        ENodePtr b1(new ENode());
+        b1->setName("B1");
+        CHECK(p1->addChild(a));
+        CHECK(a->addChild(a1));
+        CHECK(p2->addChild(b));
+        CHECK(b->addChild(b1));
+
+        model->OnSelectionChanged({ a, b });
+        model->OnDeleteSelectionWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(model->getSelectedNodes().empty());
+        CHECK(p1->getChildCount() == 0);
+        CHECK(p2->getChildCount() == 0);
+        CHECK(a->getParentCount() == 0);
+        CHECK(a->getChildCount() == 1);
+        CHECK(a->getChild(0).get() == a1.get());
+        CHECK(a->getModel() == nullptr);
+        CHECK(a1->getModel() == nullptr);
+        CHECK(b->getModel() == nullptr);
+        CHECK(b1->getModel() == nullptr);
+
+        mgr->undoOnce();
+        CHECK(p1->getChildCount() == 1);
+        CHECK(p1->getChild(0).get() == a.get());
+        CHECK(a->getChild(0).get() == a1.get());
+        CHECK(p2->getChildCount() == 1);
+        CHECK(p2->getChild(0).get() == b.get());
+        CHECK(b->getChild(0).get() == b1.get());
+        CHECK(a->getModel() == model.get());
+        CHECK(a1->getModel() == model.get());
+        CHECK(b->getModel() == model.get());
+        CHECK(b1->getModel() == model.get());
+        mgr->clearHistory();
+    }
+
+    // ---- 深删: 父子同时选中 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr nodeA(new ENode());
+        nodeA->setName("A");
+        ENodePtr nodeC(new ENode());
+        nodeC->setName("C");
+        ENodePtr nodeD(new ENode());
+        nodeD->setName("D");
+        ENodePtr nodeE(new ENode());
+        nodeE->setName("E");
+        CHECK(root->addChild(nodeA));
+        CHECK(nodeA->addChild(nodeC));
+        CHECK(nodeC->addChild(nodeE));
+        CHECK(nodeA->addChild(nodeD));
+
+        model->OnSelectionChanged({ nodeA, nodeC });
+        model->OnDeleteSelectionWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 0);
+        CHECK(nodeA->getParentCount() == 0);
+        CHECK(nodeC->getParentCount() == 0);
+        CHECK(nodeA->getChildCount() == 1); // A 下保留 D
+        CHECK(nodeA->getChild(0).get() == nodeD.get());
+        CHECK(nodeC->getChildCount() == 1); // C 下保留 E
+        CHECK(nodeC->getChild(0).get() == nodeE.get());
+        CHECK(nodeA->getModel() == nullptr);
+        CHECK(nodeD->getModel() == nullptr);
+        CHECK(nodeC->getModel() == nullptr);
+        CHECK(nodeE->getModel() == nullptr);
+
+        mgr->undoOnce();
+        CHECK(root->getChildCount() == 1);
+        CHECK(root->getChild(0).get() == nodeA.get());
+        CHECK(nodeA->getChildCount() == 2);
+        CHECK(nodeA->getChild(0).get() == nodeC.get());
+        CHECK(nodeA->getChild(1).get() == nodeD.get());
+        CHECK(nodeC->getChildCount() == 1);
+        CHECK(nodeC->getChild(0).get() == nodeE.get());
+        CHECK(nodeA->getModel() == model.get());
+        CHECK(nodeC->getModel() == model.get());
+        CHECK(nodeD->getModel() == model.get());
+        CHECK(nodeE->getModel() == model.get());
+        mgr->clearHistory();
+    }
+
+    // ---- 选中包含根节点/空选择: 根节点跳过, 空选择不产生命令 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr childA(new ENode());
+        childA->setName("A");
+        ENodePtr childB(new ENode());
+        childB->setName("B");
+        CHECK(root->addChild(childA));
+        CHECK(root->addChild(childB));
+
+        model->OnSelectionChanged({ root, childA });
+        model->OnDeleteSelection();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 1);
+        CHECK(root->getChild(0).get() == childB.get());
+        mgr->undoOnce();
+        CHECK(root->getChildCount() == 2);
+        mgr->clearHistory();
+
+        model->OnSelectionChanged({ root, childB });
+        model->OnDeleteSelectionWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(root->getChildCount() == 1);
+        CHECK(root->getChild(0).get() == childA.get());
+        mgr->undoOnce();
+        CHECK(root->getChildCount() == 2);
+        mgr->clearHistory();
+
+        model->OnSelectionChanged({});
+        model->OnDeleteSelection();
+        model->OnDeleteSelectionWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 0);
+    }
+
+    // ---- 抑制期间删除不入栈 ----
+    {
+        mgr->clearHistory();
+        EModelPtr model(new EModel());
+        ENodePtr root = model->getRoot();
+        ENodePtr child(new ENode());
+        child->setName("SuppressedChild");
+        CHECK(root->addChild(child));
+        model->OnSelectionChanged({ child });
+        {
+            ECmdSuppressScope suppress;
+            model->OnDeleteSelection();
+        }
+        CHECK(root->getChildCount() == 0);
+        CHECK(mgr->getUndoCmdCount() == 0);
+
+        // 深删抑制同样不入栈
+        ENodePtr child2(new ENode());
+        child2->setName("SuppressedChild2");
+        CHECK(root->addChild(child2));
+        model->OnSelectionChanged({ child2 });
+        {
+            ECmdSuppressScope suppress;
+            model->OnDeleteSelectionWithSubNodes();
+        }
+        CHECK(root->getChildCount() == 0);
+        CHECK(mgr->getUndoCmdCount() == 0);
+        mgr->clearHistory();
+    }
+}
+
+// addChild/insertChild 只做 model 绑定, 不产生撤销命令; 拖拽换父同样不产生 Add 命令。
+void testEModelAddChildDoesNotRecordCmd()
 {
     ECmdManager* mgr = ECmdManager::instance();
     mgr->clearHistory();
 
     EModelPtr model(new EModel());
     ENodePtr root = model->getRoot();
-    CHECK(mgr->getUndoCmdCount() == 0);
 
-    // 第一次 addChild: 生成 1 条 Add 命令
+    // addChild: 绑定 model(递归), 不生成命令
     ENodePtr childA(new ENode());
-    childA->setName("AutoChildA");
+    childA->setName("ChildA");
     CHECK(root->addChild(childA));
-    CHECK(mgr->getUndoCmdCount() == 1);
-    CHECK(mgr->getRedoCmdCount() == 0);
     CHECK(childA->getModel() == model.get());
-
-    // 第二次 addChild: 再生成 1 条; undo 按 LIFO 先移除 B 再移除 A
-    ENodePtr childB(new ENode());
-    childB->setName("AutoChildB");
-    CHECK(root->addChild(childB));
-    CHECK(mgr->getUndoCmdCount() == 2);
-    CHECK(root->getChildCount() == 2);
-
-    mgr->processUndoOnce();
-    CHECK(root->getChildCount() == 1);
-    CHECK(root->getChild(0).get() == childA.get());
-    CHECK(childB->getParentCount() == 0);
-    CHECK(childB->getModel() == nullptr);
-
-    mgr->processUndoOnce();
-    CHECK(root->getChildCount() == 0);
-    CHECK(childA->getParentCount() == 0);
-    CHECK(childA->getModel() == nullptr);
     CHECK(mgr->getUndoCmdCount() == 0);
-    CHECK(mgr->getRedoCmdCount() == 2);
-
-    // redo 按原顺序插回 A、B, 且不再产生新命令
-    mgr->processRedoOnce();
-    CHECK(root->getChildCount() == 1);
-    CHECK(root->getChild(0).get() == childA.get());
-    CHECK(childA->getModel() == model.get());
-    CHECK(mgr->getUndoCmdCount() == 1);
-
-    mgr->processRedoOnce();
-    CHECK(root->getChildCount() == 2);
-    CHECK(root->getChild(0).get() == childA.get());
-    CHECK(root->getChild(1).get() == childB.get());
-    CHECK(childB->getModel() == model.get());
-    CHECK(mgr->getUndoCmdCount() == 2);
     CHECK(mgr->getRedoCmdCount() == 0);
-    mgr->clearHistory();
-    CHECK(root->removeChildrenAll()); // 清空根节点, 后续场景从空树开始
-    CHECK(root->getChildCount() == 0);
 
-    // 带后代添加: 仅为新增的顶层节点生成 1 条命令, 后代递归绑定 model 不单独记命令
     ENodePtr parent(new ENode());
-    parent->setName("ParentWithChild");
+    parent->setName("Parent");
     ENodePtr grandChild(new ENode());
     grandChild->setName("GrandChild");
-    CHECK(parent->addChild(grandChild)); // parent 不在模型内: 不生成命令
+    CHECK(parent->addChild(grandChild)); // parent 无 model
+    CHECK(parent->getModel() == nullptr);
+    CHECK(root->addChild(parent));
+    CHECK(parent->getModel() == model.get());
+    CHECK(grandChild->getModel() == model.get());
     CHECK(mgr->getUndoCmdCount() == 0);
 
-    CHECK(root->addChild(parent));
-    CHECK(mgr->getUndoCmdCount() == 1);
-    CHECK(parent->getModel() == model.get());
-    CHECK(grandChild->getModel() == model.get());
-
-    mgr->processUndoOnce();
-    CHECK(root->getChildCount() == 0);
-    CHECK(parent->getParentCount() == 0);
-    CHECK(parent->getModel() == nullptr);
-    CHECK(grandChild->getModel() == nullptr); // 后代 model 绑定一并解除
-
-    mgr->processRedoOnce();
-    CHECK(root->getChildCount() == 1);
-    CHECK(root->getChild(0).get() == parent.get());
-    CHECK(parent->getModel() == model.get());
-    CHECK(grandChild->getModel() == model.get());
+    // 拖拽换父(OnChangeParentOfSelectin): 不产生任何 Add 命令
+    ENodePtr target(new ENode());
+    target->setName("Target");
+    CHECK(root->addChild(target));
+    model->OnSelectionChanged({ childA });
+    model->OnChangeParentOfSelectin(target);
+    CHECK(childA->getParentCount() == 1);
+    CHECK(childA->getParent(0) == target.get());
+    CHECK(target->getChildCount() == 1);
+    CHECK(target->getChild(0).get() == childA.get());
+    CHECK(childA->getModel() == model.get());
+    CHECK(mgr->getUndoCmdCount() == 0);
 
     mgr->clearHistory();
 }
 
-// 命令记录抑制: 嵌套作用域内 addChild 不生成命令且不影响 redo 栈, 结束后恢复记录。
+// 命令记录抑制: 嵌套作用域内 pushECmd 被忽略且不影响已有 redo 栈; 退出后恢复正常。
 void testSuppressCommandRecording()
 {
     ECmdManager* mgr = ECmdManager::instance();
     mgr->clearHistory();
-
-    EModelPtr model(new EModel());
-    ENodePtr root = model->getRoot();
     CHECK(!mgr->isSuppressed());
 
-    // 抑制期间: addChild 仍绑定 model, 但不生成命令; 支持嵌套
+    CommandRecorder rec;
+    ECmdPtr cmdA = makeCommand(rec, "A");
+    mgr->pushECmd(cmdA);
+    CHECK(mgr->getUndoCmdCount() == 1);
+    mgr->undoOnce(); // undo A → undo=0, redo=1
+    CHECK(mgr->getUndoCmdCount() == 0);
+    CHECK(mgr->getRedoCmdCount() == 1);
+
+    ECmdPtr cmdB = makeCommand(rec, "B");
+    ECmdPtr cmdC = makeCommand(rec, "C");
+    // 嵌套抑制期间直接 pushECmd 被忽略, redo 栈保持
     {
         ECmdSuppressScope outer;
         CHECK(mgr->isSuppressed());
-
-        ENodePtr childA(new ENode());
-        CHECK(root->addChild(childA));
-        CHECK(childA->getModel() == model.get());
+        mgr->pushECmd(cmdB);
         CHECK(mgr->getUndoCmdCount() == 0);
+        CHECK(mgr->getRedoCmdCount() == 1);
 
         {
             ECmdSuppressScope inner;
             CHECK(mgr->isSuppressed());
-            ENodePtr childB(new ENode());
-            CHECK(root->addChild(childB));
-            CHECK(childB->getModel() == model.get());
+            mgr->pushECmd(cmdC);
             CHECK(mgr->getUndoCmdCount() == 0);
+            CHECK(mgr->getRedoCmdCount() == 1);
         }
         CHECK(mgr->isSuppressed()); // 内层结束外层仍生效
-        ENodePtr childC(new ENode());
-        CHECK(root->addChild(childC));
-        CHECK(mgr->getUndoCmdCount() == 0);
-    }
-    CHECK(!mgr->isSuppressed());
-    CHECK(root->getChildCount() == 3);
-    CHECK(mgr->getUndoCmdCount() == 0);
-
-    // 抑制结束后恢复正常记录
-    ENodePtr childD(new ENode());
-    CHECK(root->addChild(childD));
-    CHECK(mgr->getUndoCmdCount() == 1);
-    mgr->processUndoOnce();
-    CHECK(root->getChildCount() == 3);
-    CHECK(mgr->getUndoCmdCount() == 0);
-    CHECK(mgr->getRedoCmdCount() == 1);
-
-    // 抑制期间直接 pushECmd 被忽略, 不影响已有 redo 栈
-    ENodePtr childE;
-    {
-        ECmdSuppressScope scope;
-        childE = new ENode();
-        CHECK(root->addChild(childE));
-        CHECK(mgr->getUndoCmdCount() == 0);
-        CHECK(mgr->getRedoCmdCount() == 1); // redo 栈未被清空
-
-        CommandRecorder rec;
-        ECmdPtr ignored = makeCommand(rec, "Suppressed");
-        mgr->pushECmd(ignored);
+        mgr->pushECmd(cmdB);
         CHECK(mgr->getUndoCmdCount() == 0);
         CHECK(mgr->getRedoCmdCount() == 1);
     }
+    CHECK(!mgr->isSuppressed());
 
-    // 抑制结束后 redo 仍可用: D 插回原下标 3(E 被挤到其后)
-    mgr->processRedoOnce();
-    CHECK(root->getChildCount() == 5);
-    CHECK(root->getChild(3).get() == childD.get());
-    CHECK(root->getChild(4).get() == childE.get());
+    // 抑制期间 addChild 仍正常绑定 model(初始化建树场景)
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    {
+        ECmdSuppressScope scope;
+        ENodePtr child(new ENode());
+        CHECK(root->addChild(child));
+        CHECK(child->getModel() == model.get());
+    }
+
+    // 退出抑制后: redo 栈仍可重做, 新命令正常入栈
+    mgr->redoOnce();
+    CHECK(logEquals(rec.redoLog, {"A"}));
     CHECK(mgr->getUndoCmdCount() == 1);
     CHECK(mgr->getRedoCmdCount() == 0);
+
+    ECmdPtr cmdD = makeCommand(rec, "D");
+    mgr->pushECmd(cmdD);
+    CHECK(mgr->getUndoCmdCount() == 2);
+    CHECK(mgr->getRedoCmdCount() == 0);
+
+    // cmdB/cmdC 被抑制丢弃, 未进入任何栈
+    mgr->undoOnce(); // D
+    mgr->undoOnce(); // A
+    CHECK(logEquals(rec.undoLog, {"A", "D", "A"}));
+    CHECK(mgr->getUndoCmdCount() == 0);
+    CHECK(mgr->getRedoCmdCount() == 2);
 
     mgr->clearHistory();
 }
@@ -759,6 +1349,9 @@ void testECmdManager()
     testSameCommandPushedTwice();
     testClearHistory();
     testECmdAddNode();
-    testEModelOnAddChildRecordsCmd();
+    testECmdDeleteNode();
+    testECmdDeleteWithSubNodes();
+    testEModelDeleteRecordsSingleCmd();
+    testEModelAddChildDoesNotRecordCmd();
     testSuppressCommandRecording();
 }

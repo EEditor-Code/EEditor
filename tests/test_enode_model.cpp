@@ -1,6 +1,7 @@
 #include "test_enode_model.h"
 #include "test_check.h"
 
+#include <Command/ECmdManager.h>
 #include <Node/ENode.h>
 #include <Node/EModel.h>
 #include <Document/EDocument.h>
@@ -139,7 +140,7 @@ void testDocumentTreeModel()
     CHECK(replacement->getRoot()->getModel() == replacement.get());
 }
 
-void testOnAddChildDirect()
+void testSetModelRecursive()
 {
     EModelPtr model(new EModel());
     ENodePtr item = new ENode();
@@ -147,14 +148,72 @@ void testOnAddChildDirect()
     ENodePtr grandChild = new ENode();
     CHECK(child->addChild(grandChild));
     CHECK(item->addChild(child));
+    CHECK(item->getModel() == nullptr);
+    CHECK(child->getModel() == nullptr);
+    CHECK(grandChild->getModel() == nullptr);
 
-    model->OnAddChild(nullptr, nullptr);  // 空输入安全
-
-    model->OnAddChild(nullptr, item.get());
+    // 递归设置: item 及全部后代绑定到 model
+    item->setModelRecursive(model.get());
     CHECK(item->getModel() == model.get());
     CHECK(child->getModel() == model.get());
     CHECK(grandChild->getModel() == model.get());
     CHECK(model->getRefCount() == 1);
+
+    // ptr=nullptr: 递归清空
+    item->setModelRecursive(nullptr);
+    CHECK(item->getModel() == nullptr);
+    CHECK(child->getModel() == nullptr);
+    CHECK(grandChild->getModel() == nullptr);
+}
+
+void testInsertChildModelBinding()
+{
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr a(new ENode());
+    a->setName("A");
+    ENodePtr b(new ENode());
+    b->setName("B");
+    ENodePtr grand(new ENode());
+    grand->setName("Grand");
+    CHECK(b->addChild(grand)); // b 无 model: grand model 为 null
+    CHECK(b->getModel() == nullptr);
+    CHECK(grand->getModel() == nullptr);
+
+    // 插入下标 0: b 及后代绑定到父节点所属 model
+    CHECK(root->insertChild(0, b));
+    CHECK(root->getChildCount() == 1);
+    CHECK(root->getChild(0).get() == b.get());
+    CHECK(b->getModel() == model.get());
+    CHECK(grand->getModel() == model.get());
+
+    // 追加位置插入 a: 绑定 model 且顺序正确
+    CHECK(root->insertChild(1, a));
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(0).get() == b.get());
+    CHECK(root->getChild(1).get() == a.get());
+    CHECK(a->getModel() == model.get());
+
+    // 无 model 父节点插入: 被插入子树原有 model 被递归清空
+    EModelPtr otherModel(new EModel());
+    ENodePtr detachedParent(new ENode());
+    ENodePtr childWithModel(new ENode());
+    ENodePtr grandWithModel(new ENode());
+    CHECK(childWithModel->addChild(grandWithModel));
+    childWithModel->setModelRecursive(otherModel.get());
+    CHECK(childWithModel->getModel() == otherModel.get());
+    CHECK(grandWithModel->getModel() == otherModel.get());
+    CHECK(detachedParent->insertChild(0, childWithModel));
+    CHECK(detachedParent->getChild(0).get() == childWithModel.get());
+    CHECK(childWithModel->getModel() == nullptr);
+    CHECK(grandWithModel->getModel() == nullptr);
+
+    // 插入失败(重复挂载)不改 model
+    ENodePtr dup(new ENode());
+    CHECK(root->addChild(dup));
+    dup->setModel(nullptr);
+    CHECK(!root->insertChild(0, dup));
+    CHECK(dup->getModel() == nullptr);
 }
 
 void testAddChildFailuresDoNotChangeModel()
@@ -685,13 +744,16 @@ void testChangeParentRootAsTarget()
 
 void testEModel()
 {
+    // 本组用例只测模型树结构, 抑制删除自动记录的撤销命令(命令记录由 test_ecmd_manager 验证)。
+    ECmdSuppressScope suppressCmdRecording;
     testModelSetGet();
     testAddChildWithoutModelClearsSubtree();
     testAddChildWithModelPropagatesSubtree();
     testAddChildOverwritesOtherModel();
     testModelRootLookup();
     testDocumentTreeModel();
-    testOnAddChildDirect();
+    testSetModelRecursive();
+    testInsertChildModelBinding();
     testAddChildFailuresDoNotChangeModel();
     testMultiParentSameModel();
     testSelectionChanged();

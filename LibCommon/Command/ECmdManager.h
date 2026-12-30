@@ -13,8 +13,8 @@ public:
     ~ECmdManager();
     static ECmdManager* instance();
 
-    void processUndoOnce();
-    void processRedoOnce();
+    void undoOnce();
+    void redoOnce();
 
     void pushECmd(ECmdPtr event);
 
@@ -26,6 +26,8 @@ public:
 
     /**获取 undo 栈(栈顶为最近一次操作), 供 UI 展示历史命令。*/
     const std::stack<ECmdPtr>& getUndoCmdStack() const;
+    /**获取 redo 栈(栈顶为最近一次被撤销的操作), 供 UI 展示历史命令。*/
+    const std::stack<ECmdPtr>& getRedoCmdStack() const;
 
     /**开始抑制命令记录(可嵌套): 抑制期间 pushECmd 直接忽略,
      *  用于初始化/批量构建/加载等不应进入撤销历史的操作。*/

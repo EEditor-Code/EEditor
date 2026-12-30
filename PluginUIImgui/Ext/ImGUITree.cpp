@@ -365,12 +365,52 @@ void ImGUITree::createAddNode(const EString& typeName)
     // meta 类名可能为空或默认 "ENode")。
     newNode->setName(typeName + "_" + std::to_string(newNode->getId()));
 
-    parent->addChild(newNode);
+    // 直接完成本次新增。
+    if (!parent->addChild(newNode))
+    {
+        ELOG_ERROR("ImGUITree: add child '%s' to '%s' failed",
+                   newNode->getName().c_str(), parent->getName().c_str());
+        return;
+    }
+
     selectOnly(newNode->getId());
     m_forceOpenId = parent->getId();
 
     ELOG_INFO("ImGUITree: add '%s' under '%s'",
               newNode->getName().c_str(), parent->getName().c_str());
+
+    // 函数最后通知模型记录新增命令(ECmdAddNode 创建与入栈在 EModel::OnAddChild 内)。
+    const int index = parent->getChildIndex(newNode);
+    m_model->OnAddChild(parent, newNode, index);
+}
+
+void ImGUITree::requestDelete(PendingDelete mode)
+{
+    if (mode == PendingDelete::None)
+    {
+        return;
+    }
+    m_pendingDelete = mode;
+}
+
+void ImGUITree::processPendingDelete()
+{
+    const PendingDelete pending = m_pendingDelete;
+    m_pendingDelete = PendingDelete::None;
+    if (pending == PendingDelete::None || m_model == nullptr)
+    {
+        return;
+    }
+
+    if (pending == PendingDelete::Selected)
+    {
+        m_model->OnDeleteSelection();
+    }
+    else if (pending == PendingDelete::SelectionWithSubNodes)
+    {
+        m_model->OnDeleteSelectionWithSubNodes();
+    }
+    pruneSelectionAfterDelete();
 }
 
 bool ImGUITree::isNodeSelected(int itemId) const
@@ -911,12 +951,12 @@ void ImGUITree::drawNode(ENode* item, const char* filter)
 
         if (UI::menuItem("Delete", UiIcon::Delete))
         {
-            m_pendingDelete = PendingDelete::Selected;
+            requestDelete(PendingDelete::Selected);
         }
         const bool hoveredDelete = ImGui::IsItemHovered();
         if (UI::menuItem("Delete with sub items", UiIcon::DeleteSubTree))
         {
-            m_pendingDelete = PendingDelete::SelectionWithSubNodes;
+            requestDelete(PendingDelete::SelectionWithSubNodes);
         }
         const bool hoveredDeleteSub = ImGui::IsItemHovered();
         if (UI::menuItem("Change Parent", UiIcon::ChangeParent))
@@ -996,11 +1036,7 @@ void ImGUITree::draw()
     ImGui::SameLine();
     if (UI::iconButton("##treeDelete", UiIcon::Delete, "Delete"))
     {
-        if (m_model != nullptr)
-        {
-            m_model->OnDeleteSelection();
-            pruneSelectionAfterDelete();
-        }
+        requestDelete(PendingDelete::Selected);
     }
     ImGui::SameLine();
     if (UI::iconButton("##treeChangeParent", UiIcon::ChangeParent,
@@ -1067,24 +1103,8 @@ void ImGUITree::draw()
         }
     }
 
-    // 处理右键菜单触发的延迟删除(需在树递归绘制结束后执行，避免悬垂节点)。
-    if (m_pendingDelete != PendingDelete::None)
-    {
-        const PendingDelete pending = m_pendingDelete;
-        m_pendingDelete = PendingDelete::None;
-        if (m_model != nullptr)
-        {
-            if (pending == PendingDelete::Selected)
-            {
-                m_model->OnDeleteSelection();
-            }
-            else if (pending == PendingDelete::SelectionWithSubNodes)
-            {
-                m_model->OnDeleteSelectionWithSubNodes();
-            }
-            pruneSelectionAfterDelete();
-        }
-    }
+    // 统一处理延迟删除请求(工具栏/右键共用; 树递归绘制结束后执行, 避免悬垂节点)。
+    processPendingDelete();
 
     // 步骤 6：处理延迟打开的 Add 弹出菜单(顶部按钮与右键菜单共用同一 picker)。
     if (m_pendingAddPopupOpen)

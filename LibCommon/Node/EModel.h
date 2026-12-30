@@ -22,9 +22,9 @@ public:
     /**按 ID 在对象树中查找节点。*/
     ENodePtr getNodeById(int id);
 
-    /**将 node 及其所有后代的 model 指针递归设置为 this;
-     *  若 parent 非空且属于当前模型(node 挂在模型内父节点下), 同时记录 ECmdAddNode 命令供 undo。*/
-    void OnAddChild(ENode* parent, ENode* node);
+    /**记录新增节点命令: 节点已通过 addChild 挂入本模型后调用, 构造 ECmdAddNode 并入栈。
+     *  index < 0 时按当前父子关系取节点下标。仅供 ImGUITree::createAddNode 调用。*/
+    void OnAddChild(const ENodePtr& parent, const ENodePtr& node, int index = -1);
 
     /**更新当前被选中的对象集合。*/
     void OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes);
@@ -38,12 +38,6 @@ public:
     const std::vector<ENodePtr>& getSelectedNodes() const;
     /**获取最后一个被选中的对象；没有选中项时返回 nullptr。*/
     ENodePtr getLastSelection() const;
-
-protected:
-    /**递归清空 node 及其所有后代的模型指针。*/
-    void clearModelRecursive(ENode* node);
-    /**递归设置 node 及其所有后代的 model 指针(不记录命令)。*/
-    void bindModelRecursive(ENode* node);
 
 private:
     ENodePtr m_root;

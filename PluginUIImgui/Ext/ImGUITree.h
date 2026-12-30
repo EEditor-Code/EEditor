@@ -47,6 +47,11 @@ private:
         SelectionWithSubNodes
     };
 
+    /**登记待执行的删除请求(工具栏/右键共用), 由 draw 末尾统一延迟执行。*/
+    void requestDelete(PendingDelete mode);
+    /**统一执行已登记的删除请求并清理选择集。*/
+    void processPendingDelete();
+
     EModelPtr m_model;
     std::vector<int> m_selectedIds;
     int m_addParentId = 0;

@@ -22,7 +22,7 @@ ECmdManager* ECmdManager::instance()
     return m_instance;
 }
 
-void ECmdManager::processUndoOnce()
+void ECmdManager::undoOnce()
 {
     if (this->m_stackCmdUndo.size() == 0)
     {
@@ -37,7 +37,7 @@ void ECmdManager::processUndoOnce()
     this->m_stackCmdRedo.push(cmd);
 }
 
-void ECmdManager::processRedoOnce()
+void ECmdManager::redoOnce()
 {
     if (this->m_stackCmdRedo.size() == 0)
     {
@@ -88,6 +88,11 @@ int ECmdManager::getRedoCmdCount() const
 const std::stack<ECmdPtr>& ECmdManager::getUndoCmdStack() const
 {
     return this->m_stackCmdUndo;
+}
+
+const std::stack<ECmdPtr>& ECmdManager::getRedoCmdStack() const
+{
+    return this->m_stackCmdRedo;
 }
 
 void ECmdManager::beginSuppress()

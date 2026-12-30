@@ -1,5 +1,7 @@
 #include "EModel.h"
 #include <Command/ECmdAddNode.h>
+#include <Command/ECmdDeleteNode.h>
+#include <Command/ECmdDeleteWithSubNodes.h>
 #include <Command/ECmdManager.h>
 #include <Node/ENodeVisitorFinder.h>
 #include <algorithm>
@@ -11,26 +13,11 @@ EModel::EModel()
     m_root->setModel(this);
 }
 
-void EModel::clearModelRecursive(ENode* node)
-{
-    if (node == nullptr)
-    {
-        return;
-    }
-
-    node->setModel(nullptr);
-
-    for (size_t i = 0; i < node->getChildCount(); ++i)
-    {
-        clearModelRecursive(node->getChild(static_cast<int>(i)).get());
-    }
-}
-
 EModel::~EModel()
 {
     if (m_root)
     {
-        clearModelRecursive(m_root.get());
+        m_root->setModelRecursive(nullptr);
     }
 }
 
@@ -47,11 +34,11 @@ void EModel::setRoot(const ENodePtr& root)
     }
     if (m_root != nullptr)
     {
-        clearModelRecursive(m_root.get());
+        m_root->setModelRecursive(nullptr);
     }
     m_selectedNodes.clear();
     m_root = root;
-    bindModelRecursive(m_root.get());
+    m_root->setModelRecursive(this);
 }
 
 ENodePtr EModel::getNodeById(int id)
@@ -67,50 +54,26 @@ ENodePtr EModel::getNodeById(int id)
     return visitor.targetNode;
 }
 
-void EModel::bindModelRecursive(ENode* node)
+void EModel::OnAddChild(const ENodePtr& parent, const ENodePtr& node, int index)
 {
-    if (node == nullptr)
+    if (parent == nullptr || node == nullptr)
     {
         return;
     }
-    node->setModel(this);
-    for (size_t i = 0; i < node->getChildCount(); ++i)
+    if (index < 0)
     {
-        bindModelRecursive(node->getChild(static_cast<int>(i)).get());
+        index = parent->getChildIndex(node);
+        if (index < 0)
+        {
+            return;
+        }
     }
-}
-
-void EModel::OnAddChild(ENode* parent, ENode* node)
-{
-    if (node == nullptr)
-    {
-        return;
-    }
-
-    bindModelRecursive(node);
-
-    // 命令记录抑制期间(初始化/批量构建等): 只绑定 model, 不生成命令。
     ECmdManager* cmdManager = ECmdManager::instance();
     if (cmdManager == nullptr || cmdManager->isSuppressed())
     {
         return;
     }
-
-    // 记录新增节点命令(供 undo 追踪): 仅在给定父节点存在且属于当前模型时记录;
-    // 根节点/游离节点(parent 为空或不属于本模型)不记录。
-    if (parent == nullptr || parent->getModel() != this)
-    {
-        return;
-    }
-
-    const ENodePtr parentPtr(parent);
-    const ENodePtr nodePtr(node);
-    const int index = parent->getChildIndex(nodePtr);
-    if (index < 0)
-    {
-        return;
-    }
-    ECmdAddNodePtr cmd(new ECmdAddNode(parentPtr, nodePtr, index));
+    ECmdAddNodePtr cmd(new ECmdAddNode(parent, node, index));
     cmdManager->pushECmd(cmd);
 }
 
@@ -155,6 +118,14 @@ void EModel::OnDeleteSelection()
                          return depthOf(a.get()) < depthOf(b.get());
                      });
 
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool recordCmd = cmdManager != nullptr && !cmdManager->isSuppressed();
+    std::vector<ECmdDeleteNode::Entry> entries;
+    if (recordCmd)
+    {
+        entries.reserve(items.size());
+    }
+
     std::vector<ENode*> removed;
     for (const ENodePtr& itemRef : items)
     {
@@ -181,6 +152,16 @@ void EModel::OnDeleteSelection()
         {
             children.push_back(item->getChild(i));
         }
+
+        ECmdDeleteNode::Entry entry;
+        if (recordCmd)
+        {
+            entry.parent = ENodePtr(parent);
+            entry.node = itemRef;
+            entry.index = row;
+            entry.children = children;
+        }
+
         for (size_t k = 0; k < children.size(); ++k)
         {
             if (item->removeChild(children[k]))
@@ -191,7 +172,15 @@ void EModel::OnDeleteSelection()
 
         if (parent->removeChild(itemRef))
         {
+            if (item->getParentCount() == 0)
+            {
+                item->setModelRecursive(nullptr); // 彻底脱离模型: 递归解除 model 绑定
+            }
             removed.push_back(item);
+            if (recordCmd)
+            {
+                entries.push_back(std::move(entry));
+            }
         }
     }
 
@@ -219,6 +208,13 @@ void EModel::OnDeleteSelection()
                            return false;
                        }),
         m_selectedNodes.end());
+
+    // 函数末尾: 本次浅删(多选也只)构造一个 ECmdDeleteNode 命令入栈。
+    if (recordCmd && !entries.empty())
+    {
+        ECmdDeleteNodePtr cmd(new ECmdDeleteNode(std::move(entries)));
+        cmdManager->pushECmd(cmd);
+    }
 }
 
 void EModel::OnDeleteSelectionWithSubNodes()
@@ -230,6 +226,14 @@ void EModel::OnDeleteSelectionWithSubNodes()
 
     // 取快照: 后续移除会修改 m_selectedNodes，同时持有强引用保证节点存活。
     const std::vector<ENodePtr> selected = m_selectedNodes;
+
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool recordCmd = cmdManager != nullptr && !cmdManager->isSuppressed();
+    std::vector<ECmdDeleteWithSubNodes::Entry> entries;
+    if (recordCmd)
+    {
+        entries.reserve(selected.size());
+    }
 
     // 查找所有选中节点的公共父节点: 全部选中节点父节点相同则统一从该父移除，
     // 父节点不同时退回逐个使用节点自身父节点移除。
@@ -260,9 +264,22 @@ void EModel::OnDeleteSelectionWithSubNodes()
     {
         for (const ENodePtr& item : selected)
         {
-            if (item != nullptr && commonParent->removeChild(item))
+            if (item == nullptr)
+            {
+                continue;
+            }
+            const int row = commonParent->getChildIndex(item);
+            if (commonParent->removeChild(item))
             {
                 removed.push_back(item.get());
+                if (recordCmd && row >= 0)
+                {
+                    ECmdDeleteWithSubNodes::Entry entry;
+                    entry.parent = ENodePtr(commonParent);
+                    entry.node = item;
+                    entry.index = row;
+                    entries.push_back(std::move(entry));
+                }
             }
         }
     }
@@ -276,9 +293,22 @@ void EModel::OnDeleteSelectionWithSubNodes()
             }
             ENode* parent = item->getParentCount() > 0
                 ? item->getParent(0) : nullptr;
-            if (parent != nullptr && parent->removeChild(item))
+            if (parent == nullptr)
+            {
+                continue;
+            }
+            const int row = parent->getChildIndex(item);
+            if (parent->removeChild(item))
             {
                 removed.push_back(item.get());
+                if (recordCmd && row >= 0)
+                {
+                    ECmdDeleteWithSubNodes::Entry entry;
+                    entry.parent = ENodePtr(parent);
+                    entry.node = item;
+                    entry.index = row;
+                    entries.push_back(std::move(entry));
+                }
             }
         }
     }
@@ -286,6 +316,15 @@ void EModel::OnDeleteSelectionWithSubNodes()
     if (removed.empty())
     {
         return;
+    }
+
+    // 被删节点彻底脱离模型: 递归解除自身及子树的 model 绑定(多父仍挂别处时保留)。
+    for (ENode* removedNode : removed)
+    {
+        if (removedNode != nullptr && removedNode->getParentCount() == 0)
+        {
+            removedNode->setModelRecursive(nullptr);
+        }
     }
 
     // 清理选择集: 被删节点及其后代退出选择。
@@ -314,6 +353,14 @@ void EModel::OnDeleteSelectionWithSubNodes()
                                || isRemovedOrDescendant(item.get());
                        }),
         m_selectedNodes.end());
+
+    // 函数末尾: 本次深删(多选也只)构造一个 ECmdDeleteWithSubNodes 命令入栈。
+    if (recordCmd && !entries.empty())
+    {
+        ECmdDeleteWithSubNodesPtr cmd(
+            new ECmdDeleteWithSubNodes(std::move(entries)));
+        cmdManager->pushECmd(cmd);
+    }
 }
 
 void EModel::OnChangeParentOfSelectin(const ENodePtr& newParent)
