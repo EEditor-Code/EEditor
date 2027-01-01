@@ -3,8 +3,47 @@
 #include <Command/ECmdDeleteNode.h>
 #include <Command/ECmdDeleteWithSubNodes.h>
 #include <Command/ECmdManager.h>
+#include <Command/ECmdMoveNode.h>
+#include <Document/EManager.h>
 #include <Node/ENodeVisitorFinder.h>
 #include <algorithm>
+
+namespace
+{
+
+/**复制节点反射属性值: 按属性名把 source 的属性值写入 dest, 跳过 m_id(副本保留新 id)。*/
+void copyNodeProperties(const ENodePtr& source, const ENodePtr& dest)
+{
+    if (source == nullptr || dest == nullptr)
+    {
+        return;
+    }
+    ENodeMetaPtr srcMeta = source->getOrCreatMeta();
+    ENodeMetaPtr dstMeta = dest->getOrCreatMeta();
+    if (srcMeta == nullptr || dstMeta == nullptr)
+    {
+        return;
+    }
+    const size_t propCount = dstMeta->getPropertyCount();
+    for (size_t i = 0; i < propCount; ++i)
+    {
+        ENodeMetaPropertyPtr dstProp = dstMeta->getProperty(static_cast<int>(i));
+        if (dstProp == nullptr || dstProp->name == "m_id")
+        {
+            continue;
+        }
+        ENodeMetaPropertyPtr srcProp = srcMeta->getProperty(dstProp->name);
+        if (srcProp == nullptr)
+        {
+            continue;
+        }
+        EVariant value;
+        srcProp->getPropertyValue(value);
+        dstProp->setPropertyValue(value);
+    }
+}
+
+} // namespace
 
 EModel::EModel()
 {
@@ -75,6 +114,75 @@ void EModel::OnAddChild(const ENodePtr& parent, const ENodePtr& node, int index)
     }
     ECmdAddNodePtr cmd(new ECmdAddNode(parent, node, index));
     cmdManager->pushECmd(cmd);
+}
+
+void EModel::OnCopyNode()
+{
+    if (m_selectedNodes.empty())
+    {
+        ELOG_INFO("EModel::OnCopyNode: no selected node");
+        return;
+    }
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return;
+    }
+
+    // 取选中节点强引用快照: 复制插入过程中选中集合保持不变。
+    const std::vector<ENodePtr> selected = m_selectedNodes;
+    size_t copied = 0;
+    for (const ENodePtr& source : selected)
+    {
+        if (source == nullptr || source->getParentCount() == 0)
+        {
+            continue; // 根/游离节点没有父节点, 无法插入到其下方
+        }
+        ENode* parentRaw = source->getParent(0);
+        if (parentRaw == nullptr)
+        {
+            continue;
+        }
+        ENodePtr parent(parentRaw);
+        const int index = parent->getChildIndex(source);
+        if (index < 0)
+        {
+            continue;
+        }
+
+        // 按源节点类名通过 EManager 工厂创建同类新节点。
+        ENodeMetaPtr srcMeta = source->getOrCreatMeta();
+        EString className = srcMeta != nullptr ? srcMeta->getClassName() : EString();
+        if (className.empty())
+        {
+            className = source->getType();
+        }
+        if (className.empty())
+        {
+            className = "ENode";
+        }
+        ENodePtr copy = manager->newNode(className);
+        if (copy == nullptr)
+        {
+            ELOG_ERROR("EModel::OnCopyNode: create copy of type '%s' failed",
+                       className.c_str());
+            continue;
+        }
+
+        // 复制反射属性(浅复制: 不复制子节点; m_id 跳过, 副本保留新 id)。
+        copyNodeProperties(source, copy);
+
+        // 插入到源节点正下方(同一父节点中的下一个位置); insertChild 自动绑定 model。
+        if (!parent->insertChild(index + 1, copy))
+        {
+            ELOG_ERROR("EModel::OnCopyNode: insert copy '%s' under '%s' failed",
+                       copy->getName().c_str(), parent->getName().c_str());
+            continue;
+        }
+        ++copied;
+    }
+    ELOG_INFO("EModel::OnCopyNode: copied %zu of %zu selected node(s)",
+              copied, selected.size());
 }
 
 void EModel::OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes)
@@ -400,49 +508,74 @@ void EModel::OnChangeParentOfSelectin(const ENodePtr& newParent)
         return;
     }
 
-    // 仿照 OnDeleteSelectionWithSubNodes: 查找选中节点的公共父节点，
-    // 公共父节点不存在(父节点不同)时退回逐个使用节点自身父节点。
-    ENode* commonParent = nullptr;
-    bool firstParent = true;
-    bool hasCommonParent = true;
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool recordCmd = cmdManager != nullptr && !cmdManager->isSuppressed();
+
+    // 先逐节点从旧父移除(取移除时刻的当前 oldIndex), 再依次挂到新父节点末尾。
+    std::vector<ENodePtr> removedNodes;
+    removedNodes.reserve(movedNodes.size());
+    std::vector<ECmdMoveNode::Entry> entries;
+    entries.reserve(movedNodes.size());
     for (const ENodePtr& item : movedNodes)
     {
-        ENode* parent = item->getParentCount() > 0
-            ? item->getParent(0) : nullptr;
-        if (firstParent)
+        if (item == nullptr || item->getParentCount() == 0)
         {
-            commonParent = parent;
-            firstParent = false;
+            continue;
         }
-        else if (parent != commonParent)
+        ENode* oldParentRaw = item->getParent(0);
+        if (oldParentRaw == nullptr)
         {
-            hasCommonParent = false;
+            continue;
+        }
+        const int oldIndex = oldParentRaw->getChildIndex(item);
+        if (oldIndex < 0)
+        {
+            continue;
+        }
+        ENodePtr oldParent(oldParentRaw);
+        if (!oldParent->removeChild(item))
+        {
+            ELOG_ERROR("EModel::OnChangeParentOfSelectin: remove node '%s' from '%s' failed",
+                       item->getName().c_str(), oldParent->getName().c_str());
+            continue;
+        }
+        removedNodes.push_back(item);
+
+        ECmdMoveNode::Entry entry;
+        entry.node = item;
+        entry.oldParent = oldParent;
+        entry.oldIndex = oldIndex;
+        entry.newParent = newParent;
+        entries.push_back(std::move(entry));
+    }
+
+    std::vector<ECmdMoveNode::Entry> finalEntries;
+    if (recordCmd)
+    {
+        finalEntries.reserve(entries.size());
+    }
+    for (size_t i = 0; i < removedNodes.size(); ++i)
+    {
+        const ENodePtr& item = removedNodes[i];
+        const int newIndex = static_cast<int>(newParent->getChildCount());
+        if (!newParent->addChild(item))
+        {
+            ELOG_ERROR("EModel::OnChangeParentOfSelectin: add node '%s' under '%s' failed",
+                       item->getName().c_str(), newParent->getName().c_str());
+            continue;
+        }
+        if (recordCmd && i < entries.size())
+        {
+            entries[i].newIndex = newIndex;
+            finalEntries.push_back(std::move(entries[i]));
         }
     }
 
-    // 先从旧父节点移除，再依次挂到新的父节点下(先全部移除避免父子里同时选中时互相干扰)。
-    if (hasCommonParent && commonParent != nullptr)
+    // 函数末尾: 本次移动(多选也只)构造一个 ECmdMoveNode 命令入栈。
+    if (recordCmd && cmdManager != nullptr && !finalEntries.empty())
     {
-        for (const ENodePtr& item : movedNodes)
-        {
-            commonParent->removeChild(item);
-        }
-    }
-    else
-    {
-        for (const ENodePtr& item : movedNodes)
-        {
-            ENode* parent = item->getParentCount() > 0
-                ? item->getParent(0) : nullptr;
-            if (parent != nullptr)
-            {
-                parent->removeChild(item);
-            }
-        }
-    }
-    for (const ENodePtr& item : movedNodes)
-    {
-        newParent->addChild(item);
+        ECmdMoveNodePtr cmd(new ECmdMoveNode(std::move(finalEntries)));
+        cmdManager->pushECmd(cmd);
     }
 }
 

@@ -26,6 +26,9 @@ public:
      *  index < 0 时按当前父子关系取节点下标。仅供 ImGUITree::createAddNode 调用。*/
     void OnAddChild(const ENodePtr& parent, const ENodePtr& node, int index = -1);
 
+    /**复制当前选中节点(供 ImGUITree 顶部 Copy 按钮与右键 Copy 菜单调用)。*/
+    void OnCopyNode();
+
     /**更新当前被选中的对象集合。*/
     void OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes);
     /**删除当前选中对象及其子项(暂未实现)。*/

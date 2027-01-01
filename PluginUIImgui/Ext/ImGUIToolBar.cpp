@@ -98,18 +98,21 @@ void ImGUIToolBar::draw()
     {
         ImGUIMenu::saveCurrentDocument();
     }
-    // 保存按钮右侧：Undo / Redo。
+    // 保存按钮右侧：Undo / Redo（按命令栈是否为空决定按钮启用状态）。
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool undoEnabled = cmdManager->getUndoCmdCount() > 0;
+    const bool redoEnabled = cmdManager->getRedoCmdCount() > 0;
     ImGui::SameLine();
     if (UI::iconButton("##toolbarUndo", UiIcon::Undo, "Undo",
-                       false, true, iconFontSize))
+                       false, undoEnabled, iconFontSize))
     {
-        ECmdManager::instance()->undoOnce();
+        cmdManager->undoOnce();
     }
     ImGui::SameLine();
     if (UI::iconButton("##toolbarRedo", UiIcon::Redo, "Redo",
-                       false, true, iconFontSize))
+                       false, redoEnabled, iconFontSize))
     {
-        ECmdManager::instance()->redoOnce();
+        cmdManager->redoOnce();
     }
 
     // 步骤 5：绘制分隔线以及 Select/Move/Rotate 工具模式按钮。

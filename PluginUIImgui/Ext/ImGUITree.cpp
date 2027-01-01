@@ -30,6 +30,9 @@ namespace
 
 using namespace ImGUITheme;
 
+const char* const kChangeParentTooltip =
+    "Move selected nodes under the last selected node (new parent)";
+
 bool containsIgnoreCase(const EString& text, const char* needle)
 {
     if (needle == nullptr || *needle == '\0')
@@ -971,14 +974,26 @@ void ImGUITree::drawNode(ENode* item, const char* filter)
             }
         }
         const bool hoveredChangeParent = ImGui::IsItemHovered();
-        if (UI::menuItem("Copy", UiIcon::Copy)) {}
+        if (hoveredChangeParent)
+        {
+            ImGui::SetTooltip("%s", kChangeParentTooltip);
+        }
+        if (UI::menuItem("Copy", UiIcon::Copy))
+        {
+            if (m_model != nullptr)
+            {
+                m_model->OnCopyNode();
+            }
+        }
         const bool hoveredCopy = ImGui::IsItemHovered();
+        if (UI::menuItem("Copy Sub Tree", UiIcon::CopySubTree)) {}
+        const bool hoveredCopySub = ImGui::IsItemHovered();
 
         // 子菜单内控件(如搜索框)可能持有 ActiveId，导致 ImGui 自带的
         // "悬停到其他菜单项时收起子菜单" 逻辑失效；这里显式清理并收起子菜单。
         if (addMenuOpen && (hoveredDelete || hoveredDeleteSub
                             || hoveredChangeParent || hoveredCopy
-                            || hoveredRename))
+                            || hoveredCopySub || hoveredRename))
         {
             ImGui::ClearActiveID();
             ImGuiContext* context = ImGui::GetCurrentContext();
@@ -1040,15 +1055,25 @@ void ImGUITree::draw()
     }
     ImGui::SameLine();
     if (UI::iconButton("##treeChangeParent", UiIcon::ChangeParent,
-                       "Change Parent"))
+                       kChangeParentTooltip))
     {
         if (m_model != nullptr)
         {
-            m_model->OnChangeParentOfSelectin(m_model->getLastSelection());
+            ENodePtr target = m_model->getLastSelection();
+            if (target != nullptr)
+            {
+                m_pendingReparentTargetId = target->getId();
+            }
         }
     }
     ImGui::SameLine();
-    if (UI::iconButton("##treeCopy", UiIcon::Copy, "Copy")) {}
+    if (UI::iconButton("##treeCopy", UiIcon::Copy, "Copy"))
+    {
+        if (m_model != nullptr)
+        {
+            m_model->OnCopyNode();
+        }
+    }
     ImGui::SameLine();
     if (UI::iconButton("##treeCopySub", UiIcon::CopySubTree, "Copy Sub Tree")) {}
 
