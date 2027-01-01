@@ -9,6 +9,8 @@
 #include <Command/ECmd.h>
 #include <Command/ECmdManager.h>
 #include <Command/ECmdAddNode.h>
+#include <Command/ECmdCopyNode.h>
+#include <Command/ECmdCopyWithSubNodes.h>
 #include <Command/ECmdDeleteNode.h>
 #include <Command/ECmdDeleteWithSubNodes.h>
 #include <Command/ECmdMoveNode.h>
@@ -1333,6 +1335,184 @@ void testECmdMoveNode()
     CHECK(unnamedCmd.getDescription() == "Move Node");
 }
 
+// ECmdCopyNode: 副本插入/移除、undo/redo 往返、model 绑定、批量/失败/空场景。
+void testECmdCopyNode()
+{
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr a(new ENode());
+    a->setName("A");
+    CHECK(root->addChild(a));
+
+    // 单条构造(未插入的副本): index<0 时追加到末尾
+    ENodePtr copyA(new ENode());
+    copyA->setName("A");
+    ECmdCopyNode copyCmd(root, copyA);
+    CHECK(copyCmd.getDescription() == "Copy Node A");
+    copyCmd.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(copyA->getModel() == model.get());
+    CHECK(copyA->getParentCount() == 1);
+    copyCmd.undo();
+    CHECK(root->getChildCount() == 1);
+    CHECK(copyA->getParentCount() == 0);
+    CHECK(copyA->getModel() == nullptr);
+    CHECK(copyA->getRefCount() >= 2); // 命令与局部引用保活
+    copyCmd.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(copyA->getModel() == model.get());
+
+    // 重复 redo/undo 安全失败, 树不变
+    copyCmd.redo();
+    CHECK(root->getChildCount() == 2);
+    copyCmd.undo();
+    CHECK(root->getChildCount() == 1);
+    copyCmd.undo();
+    CHECK(root->getChildCount() == 1);
+
+    // 批量条目: 两个副本插入到指定位置, undo 逆序移除, redo 按序恢复
+    ENodePtr copyB(new ENode());
+    copyB->setName("B");
+    ENodePtr copyC(new ENode());
+    copyC->setName("C");
+    ECmdCopyNode::Entry eb;
+    eb.parent = root;
+    eb.node = copyB;
+    eb.index = 1;
+    ECmdCopyNode::Entry ec;
+    ec.parent = root;
+    ec.node = copyC;
+    ec.index = 2;
+    ECmdCopyNode batch(std::vector<ECmdCopyNode::Entry>{ eb, ec });
+    CHECK(batch.getDescription() == "Copy 2 Nodes");
+    batch.redo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(0).get() == a.get());
+    CHECK(root->getChild(1).get() == copyB.get());
+    CHECK(root->getChild(2).get() == copyC.get());
+    CHECK(copyB->getModel() == model.get());
+    CHECK(copyC->getModel() == model.get());
+    batch.undo();
+    CHECK(root->getChildCount() == 1);
+    CHECK(root->getChild(0).get() == a.get());
+    CHECK(copyB->getModel() == nullptr);
+    CHECK(copyC->getModel() == nullptr);
+    batch.redo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(1).get() == copyB.get());
+    CHECK(root->getChild(2).get() == copyC.get());
+
+    // 空命令/空节点: 不崩溃
+    ECmdCopyNode emptyCmd;
+    CHECK(emptyCmd.getDescription() == "Copy Node");
+    emptyCmd.redo();
+    emptyCmd.undo();
+    ECmdCopyNode nullParent(ENodePtr(), copyA);
+    nullParent.redo();
+    nullParent.undo();
+    ECmdCopyNode nullNode(root, ENodePtr());
+    nullNode.redo();
+    nullNode.undo();
+    CHECK(root->getChildCount() == 3);
+
+    // 无名称节点描述回退
+    ENodePtr unnamed(new ENode());
+    ECmdCopyNode unnamedCmd(root, unnamed);
+    CHECK(unnamedCmd.getDescription() == "Copy Node");
+}
+
+// ECmdCopyWithSubNodes: 整棵副本子树插入/移除、undo/redo 递归 model 绑定、批量/失败场景。
+void testECmdCopyWithSubNodes()
+{
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr a(new ENode());
+    a->setName("A");
+    CHECK(root->addChild(a));
+
+    // 单条构造: 副本根带子树(子树未绑定 model 直到插入)
+    ENodePtr copyA(new ENode());
+    copyA->setName("A");
+    ENodePtr copyChild(new ENode());
+    copyChild->setName("AC");
+    CHECK(copyA->addChild(copyChild));
+    CHECK(copyChild->getModel() == nullptr);
+    ECmdCopyWithSubNodes copyCmd(root, copyA);
+    CHECK(copyCmd.getDescription() == "Copy Sub Tree A");
+    copyCmd.redo();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(copyA->getModel() == model.get());
+    CHECK(copyChild->getModel() == model.get()); // 整棵子树递归绑定
+    copyCmd.undo();
+    CHECK(root->getChildCount() == 1);
+    CHECK(copyA->getParentCount() == 0);
+    CHECK(copyA->getModel() == nullptr);
+    CHECK(copyChild->getModel() == nullptr); // 整棵子树递归清空
+    CHECK(copyA->getChildCount() == 1);      // 子树结构保留
+    copyCmd.redo();
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(copyChild->getModel() == model.get());
+
+    // 重复 redo/undo 安全失败
+    copyCmd.redo();
+    CHECK(root->getChildCount() == 2);
+    copyCmd.undo();
+    CHECK(root->getChildCount() == 1);
+
+    // 批量条目
+    ENodePtr copyB(new ENode());
+    copyB->setName("B");
+    ENodePtr copyBC(new ENode());
+    copyBC->setName("BC");
+    CHECK(copyB->addChild(copyBC));
+    ENodePtr copyC(new ENode());
+    copyC->setName("C");
+    ECmdCopyWithSubNodes::Entry eb;
+    eb.parent = root;
+    eb.node = copyB;
+    eb.index = 1;
+    ECmdCopyWithSubNodes::Entry ec;
+    ec.parent = root;
+    ec.node = copyC;
+    ec.index = 2;
+    ECmdCopyWithSubNodes batch(
+        std::vector<ECmdCopyWithSubNodes::Entry>{ eb, ec });
+    CHECK(batch.getDescription() == "Copy 2 Sub Trees");
+    batch.redo();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(1).get() == copyB.get());
+    CHECK(root->getChild(2).get() == copyC.get());
+    CHECK(copyBC->getModel() == model.get());
+    batch.undo();
+    CHECK(root->getChildCount() == 1);
+    CHECK(copyB->getModel() == nullptr);
+    CHECK(copyBC->getModel() == nullptr);
+    CHECK(copyC->getModel() == nullptr);
+    batch.redo();
+    CHECK(root->getChildCount() == 3);
+
+    // 空命令/空节点
+    ECmdCopyWithSubNodes emptyCmd;
+    CHECK(emptyCmd.getDescription() == "Copy Sub Tree");
+    emptyCmd.redo();
+    emptyCmd.undo();
+    ECmdCopyWithSubNodes nullParent(ENodePtr(), copyA);
+    nullParent.redo();
+    nullParent.undo();
+    ECmdCopyWithSubNodes nullNode(root, ENodePtr());
+    nullNode.redo();
+    nullNode.undo();
+    CHECK(root->getChildCount() == 3);
+
+    // 无名称节点描述回退
+    ENodePtr unnamed(new ENode());
+    ECmdCopyWithSubNodes unnamedCmd(root, unnamed);
+    CHECK(unnamedCmd.getDescription() == "Copy Sub Tree");
+}
+
 // EModel::OnChangeParentOfSelectin 自动记录单个移动命令(多选也只一个), 含守卫与抑制。
 void testEModelMoveRecordsSingleCmd()
 {
@@ -1643,6 +1823,31 @@ void testEModelCopyNode()
     CHECK(root->getChild(2).get() == b.get());
     CHECK(root->getChild(3).get() == c.get());
 
+    // 复制命令: 单条描述 + undo 移除副本(副本脱离模型) + redo 恢复原位/model
+    CHECK(mgr->getUndoCmdCount() == 1);
+    {
+        std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+        CHECK(!undoStack.empty());
+        if (!undoStack.empty())
+        {
+            CHECK(undoStack.top()->getDescription() == "Copy Node A");
+        }
+    }
+    mgr->undoOnce();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(0).get() == a.get());
+    CHECK(root->getChild(2).get() == c.get());
+    CHECK(copyA->getParentCount() == 0);
+    CHECK(copyA->getModel() == nullptr);
+    CHECK(copyA->getChildCount() == 0);
+    mgr->redoOnce();
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(root->getChild(2).get() == b.get());
+    CHECK(copyA->getModel() == model.get());
+    CHECK(mgr->getUndoCmdCount() == 1);
+    CHECK(mgr->getRedoCmdCount() == 0);
+
     // 多选(选择顺序逆序 C, A): 副本各自紧跟被选节点下方
     // 当前 root [A, copyA, B, C]
     model->OnSelectionChanged({ c, a });
@@ -1672,13 +1877,43 @@ void testEModelCopyNode()
         CHECK(copyC->getModel() == model.get());
     }
 
-    // 根节点选中: 无父节点, 跳过不复制
+    // 多选复制合并为一条命令, 一次 undo/redo 处理全部副本
+    CHECK(mgr->getUndoCmdCount() == 2);
+    {
+        std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+        CHECK(!undoStack.empty());
+        if (!undoStack.empty())
+        {
+            CHECK(undoStack.top()->getDescription() == "Copy 2 Nodes");
+        }
+    }
+    mgr->undoOnce();
+    CHECK(root->getChildCount() == 4);
+    CHECK(root->getChild(0).get() == a.get());
+    CHECK(root->getChild(1).get() == copyA.get());
+    CHECK(root->getChild(2).get() == b.get());
+    CHECK(root->getChild(3).get() == c.get());
+    CHECK(copyA2->getParentCount() == 0);
+    CHECK(copyC->getParentCount() == 0);
+    CHECK(copyA2->getModel() == nullptr);
+    CHECK(copyC->getModel() == nullptr);
+    mgr->redoOnce();
+    CHECK(root->getChildCount() == 6);
+    CHECK(root->getChild(1).get() == copyA2.get());
+    CHECK(root->getChild(2).get() == copyA.get());
+    CHECK(root->getChild(5).get() == copyC.get());
+    CHECK(copyA2->getModel() == model.get());
+    CHECK(copyC->getModel() == model.get());
+
+    // 根节点选中: 无父节点, 跳过不复制(不产生新命令)
     model->OnSelectionChanged({ root });
     model->OnCopyNode();
     CHECK(root->getChildCount() == 6);
+    CHECK(mgr->getUndoCmdCount() == 2);
 
     // 父子同时选中复制: 各自复制并插到各自父节点中源节点下方
     {
+        mgr->clearHistory();
         EModelPtr model2(new EModel());
         ENodePtr r = model2->getRoot();
         ENodePtr p(new ENode());
@@ -1715,10 +1950,32 @@ void testEModelCopyNode()
             CHECK(copyC1->getModel() == model2.get());
         }
         CHECK(p->getChild(2).get() == c2.get());
+
+        // 一次 undo 移除两个副本, redo 恢复嵌套与 model 绑定
+        CHECK(mgr->getUndoCmdCount() == 1);
+        mgr->undoOnce();
+        CHECK(r->getChildCount() == 1);
+        CHECK(r->getChild(0).get() == p.get());
+        CHECK(p->getChildCount() == 2);
+        CHECK(p->getChild(0).get() == c1.get());
+        CHECK(p->getChild(1).get() == c2.get());
+        CHECK(copyP->getParentCount() == 0);
+        CHECK(copyC1->getParentCount() == 0);
+        CHECK(copyP->getModel() == nullptr);
+        CHECK(copyC1->getModel() == nullptr);
+        mgr->redoOnce();
+        CHECK(r->getChildCount() == 2);
+        CHECK(r->getChild(1).get() == copyP.get());
+        CHECK(p->getChildCount() == 3);
+        CHECK(p->getChild(1).get() == copyC1.get());
+        CHECK(copyP->getModel() == model2.get());
+        CHECK(copyC1->getModel() == model2.get());
+        mgr->clearHistory();
     }
 
     // 属性复制(反射属性 int/EString/Variant, 以 ENodeDemo 为例)
     {
+        mgr->clearHistory();
         EManager* manager = EManager::instance();
         ENodePtr demo = manager->newNode("ENodeDemo");
         CHECK(demo != nullptr);
@@ -1790,10 +2047,281 @@ void testEModelCopyNode()
                     CHECK(got.to_EString() == "variant_copy");
                 }
             }
+
+            // 复制命令 undo/redo: 副本属性保留, model 绑定随插入/移除切换
+            CHECK(mgr->getUndoCmdCount() == 1);
+            mgr->undoOnce();
+            CHECK(r->getChildCount() == 1);
+            CHECK(demoCopy != nullptr);
+            if (demoCopy != nullptr)
+            {
+                CHECK(demoCopy->getParentCount() == 0);
+                CHECK(demoCopy->getModel() == nullptr);
+            }
+            mgr->redoOnce();
+            CHECK(r->getChildCount() == 2);
+            CHECK(r->getChild(1).get() == demoCopy.get());
+            if (demoCopy != nullptr)
+            {
+                CHECK(demoCopy->getModel() == model3.get());
+            }
+            mgr->clearHistory();
         }
     }
 
+    // 抑制期间复制不记录命令
+    {
+        mgr->clearHistory();
+        EModelPtr model4(new EModel());
+        ENodePtr r = model4->getRoot();
+        ENodePtr src(new ENode());
+        src->setName("SuppressedCopySrc");
+        CHECK(r->addChild(src));
+        model4->OnSelectionChanged({ src });
+        {
+            ECmdSuppressScope suppress;
+            model4->OnCopyNode();
+        }
+        CHECK(r->getChildCount() == 2);
+        CHECK(mgr->getUndoCmdCount() == 0);
+        mgr->clearHistory();
+    }
+
     mgr->clearHistory();
+}
+
+// EModel::OnCopyWithSubNodes: 深复制选中节点及其子树, 插入源节点下方, undo/redo 整树移除/恢复。
+void testEModelCopyWithSubNodes()
+{
+    ECmdManager* mgr = ECmdManager::instance();
+    mgr->clearHistory();
+
+    EModelPtr model(new EModel());
+    ENodePtr root = model->getRoot();
+    ENodePtr p(new ENode());
+    p->setName("P");
+    ENodePtr x(new ENode());
+    x->setName("X");
+    CHECK(root->addChild(p));
+    CHECK(root->addChild(x));
+    ENodePtr c1(new ENode());
+    c1->setName("C1");
+    ENodePtr c2(new ENode());
+    c2->setName("C2");
+    CHECK(p->addChild(c1));
+    CHECK(p->addChild(c2));
+    ENodePtr g(new ENode());
+    g->setName("G");
+    CHECK(c1->addChild(g));
+
+    // 空选择: 无变化
+    model->OnCopyWithSubNodes();
+    CHECK(root->getChildCount() == 2);
+
+    // 单选 P: 深复制整棵子树, 插到 P 正下方
+    model->OnSelectionChanged({ p });
+    model->OnCopyWithSubNodes();
+    CHECK(mgr->getUndoCmdCount() == 1);
+    CHECK(root->getChildCount() == 3);
+    ENodePtr copyP = root->getChild(1);
+    CHECK(copyP != nullptr);
+    if (copyP != nullptr)
+    {
+        CHECK(copyP.get() != p.get());
+        CHECK(copyP->getName() == "P");
+        CHECK(copyP->getId() != p->getId());
+        CHECK(copyP->getParent(0) == root.get());
+        CHECK(copyP->getModel() == model.get());
+        CHECK(copyP->getChildCount() == 2);
+        ENodePtr copyC1 = copyP->getChild(0);
+        ENodePtr copyC2 = copyP->getChild(1);
+        CHECK(copyC1 != nullptr);
+        CHECK(copyC2 != nullptr);
+        if (copyC1 != nullptr)
+        {
+            CHECK(copyC1.get() != c1.get());
+            CHECK(copyC1->getName() == "C1");
+            CHECK(copyC1->getId() != c1->getId());
+            CHECK(copyC1->getModel() == model.get());
+            CHECK(copyC1->getChildCount() == 1);
+            if (copyC1->getChildCount() == 1)
+            {
+                ENodePtr copyG = copyC1->getChild(0);
+                CHECK(copyG.get() != g.get());
+                CHECK(copyG->getName() == "G");
+                CHECK(copyG->getModel() == model.get());
+            }
+        }
+        if (copyC2 != nullptr)
+        {
+            CHECK(copyC2.get() != c2.get());
+            CHECK(copyC2->getName() == "C2");
+            CHECK(copyC2->getChildCount() == 0);
+            CHECK(copyC2->getModel() == model.get());
+        }
+    }
+    CHECK(root->getChild(2).get() == x.get());
+    {
+        std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+        CHECK(!undoStack.empty());
+        if (!undoStack.empty())
+        {
+            CHECK(undoStack.top()->getDescription() == "Copy Sub Tree P");
+        }
+    }
+
+    // undo 移除整棵副本子树并递归清 model; redo 整棵恢复
+    mgr->undoOnce();
+    CHECK(root->getChildCount() == 2);
+    CHECK(root->getChild(0).get() == p.get());
+    CHECK(root->getChild(1).get() == x.get());
+    if (copyP != nullptr)
+    {
+        CHECK(copyP->getParentCount() == 0);
+        CHECK(copyP->getModel() == nullptr);
+        CHECK(copyP->getChildCount() == 2);
+        if (copyP->getChildCount() == 2)
+        {
+            CHECK(copyP->getChild(0)->getModel() == nullptr);
+            CHECK(copyP->getChild(1)->getModel() == nullptr);
+            CHECK(copyP->getChild(0)->getChild(0)->getModel() == nullptr);
+        }
+    }
+    mgr->redoOnce();
+    CHECK(root->getChildCount() == 3);
+    CHECK(root->getChild(1).get() == copyP.get());
+    if (copyP != nullptr)
+    {
+        CHECK(copyP->getModel() == model.get());
+        if (copyP->getChildCount() == 2)
+        {
+            CHECK(copyP->getChild(0)->getChild(0)->getModel() == model.get());
+        }
+    }
+    mgr->clearHistory();
+
+    // 多选兄弟(各带子树): 一次命令, 副本分别插在各自下方
+    {
+        mgr->clearHistory();
+        EModelPtr m2(new EModel());
+        ENodePtr r = m2->getRoot();
+        ENodePtr p1(new ENode());
+        p1->setName("P1");
+        ENodePtr p2(new ENode());
+        p2->setName("P2");
+        CHECK(r->addChild(p1));
+        CHECK(r->addChild(p2));
+        ENodePtr a1(new ENode());
+        a1->setName("A1");
+        ENodePtr b1(new ENode());
+        b1->setName("B1");
+        CHECK(p1->addChild(a1));
+        CHECK(p2->addChild(b1));
+
+        m2->OnSelectionChanged({ p1, p2 });
+        m2->OnCopyWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(r->getChildCount() == 4); // [P1, P1', P2, P2']
+        CHECK(r->getChild(0).get() == p1.get());
+        ENodePtr cp1 = r->getChild(1);
+        CHECK(cp1 != nullptr);
+        if (cp1 != nullptr)
+        {
+            CHECK(cp1->getName() == "P1");
+            CHECK(cp1->getChildCount() == 1);
+            if (cp1->getChildCount() == 1)
+            {
+                CHECK(cp1->getChild(0)->getName() == "A1");
+                CHECK(cp1->getChild(0).get() != a1.get());
+            }
+        }
+        CHECK(r->getChild(2).get() == p2.get());
+        ENodePtr cp2 = r->getChild(3);
+        CHECK(cp2 != nullptr);
+        if (cp2 != nullptr)
+        {
+            CHECK(cp2->getName() == "P2");
+            CHECK(cp2->getChildCount() == 1);
+            if (cp2->getChildCount() == 1)
+            {
+                CHECK(cp2->getChild(0)->getName() == "B1");
+                CHECK(cp2->getChild(0).get() != b1.get());
+            }
+        }
+        {
+            std::stack<ECmdPtr> undoStack = mgr->getUndoCmdStack();
+            CHECK(!undoStack.empty());
+            if (!undoStack.empty())
+            {
+                CHECK(undoStack.top()->getDescription() == "Copy 2 Sub Trees");
+            }
+        }
+        mgr->undoOnce();
+        CHECK(r->getChildCount() == 2);
+        CHECK(r->getChild(0).get() == p1.get());
+        CHECK(r->getChild(1).get() == p2.get());
+        CHECK(cp1 != nullptr && cp1->getParentCount() == 0);
+        CHECK(cp2 != nullptr && cp2->getParentCount() == 0);
+        mgr->clearHistory();
+    }
+
+    // 父子同时选中: 只复制顶层父节点整棵子树(子节点不单独再复制)
+    {
+        mgr->clearHistory();
+        EModelPtr m3(new EModel());
+        ENodePtr r = m3->getRoot();
+        ENodePtr p(new ENode());
+        p->setName("P");
+        CHECK(r->addChild(p));
+        ENodePtr c(new ENode());
+        c->setName("C");
+        CHECK(p->addChild(c));
+
+        m3->OnSelectionChanged({ p, c });
+        m3->OnCopyWithSubNodes();
+        CHECK(mgr->getUndoCmdCount() == 1);
+        CHECK(r->getChildCount() == 2); // [P, copyP], C 不单独复制到 R 下
+        ENodePtr cp = r->getChild(1);
+        CHECK(cp != nullptr);
+        if (cp != nullptr)
+        {
+            CHECK(cp->getName() == "P");
+            CHECK(cp->getChildCount() == 1);
+            if (cp->getChildCount() == 1)
+            {
+                CHECK(cp->getChild(0)->getName() == "C");
+                CHECK(cp->getChild(0).get() != c.get());
+            }
+        }
+        mgr->undoOnce();
+        CHECK(r->getChildCount() == 1);
+        CHECK(p->getChildCount() == 1);
+        mgr->clearHistory();
+    }
+
+    // 根节点选中跳过 / 抑制期间不记录命令
+    {
+        mgr->clearHistory();
+        EModelPtr m4(new EModel());
+        ENodePtr r = m4->getRoot();
+        ENodePtr n(new ENode());
+        n->setName("N");
+        CHECK(r->addChild(n));
+
+        m4->OnSelectionChanged({ r });
+        m4->OnCopyWithSubNodes();
+        CHECK(r->getChildCount() == 1);
+        CHECK(mgr->getUndoCmdCount() == 0);
+
+        m4->OnSelectionChanged({ n });
+        {
+            ECmdSuppressScope suppress;
+            m4->OnCopyWithSubNodes();
+        }
+        CHECK(r->getChildCount() == 2);
+        CHECK(mgr->getUndoCmdCount() == 0);
+        mgr->clearHistory();
+    }
 }
 
 // addChild/insertChild 只做 model 绑定, 不产生撤销命令; 拖拽换父同样不产生 Add 命令。
@@ -1936,9 +2464,12 @@ void testECmdManager()
     testECmdDeleteNode();
     testECmdDeleteWithSubNodes();
     testECmdMoveNode();
+    testECmdCopyNode();
+    testECmdCopyWithSubNodes();
     testEModelDeleteRecordsSingleCmd();
     testEModelMoveRecordsSingleCmd();
     testEModelCopyNode();
+    testEModelCopyWithSubNodes();
     testEModelAddChildDoesNotRecordCmd();
     testSuppressCommandRecording();
 }

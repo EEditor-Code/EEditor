@@ -986,7 +986,13 @@ void ImGUITree::drawNode(ENode* item, const char* filter)
             }
         }
         const bool hoveredCopy = ImGui::IsItemHovered();
-        if (UI::menuItem("Copy Sub Tree", UiIcon::CopySubTree)) {}
+        if (UI::menuItem("Copy Sub Tree", UiIcon::CopySubTree))
+        {
+            if (m_model != nullptr)
+            {
+                m_model->OnCopyWithSubNodes();
+            }
+        }
         const bool hoveredCopySub = ImGui::IsItemHovered();
 
         // 子菜单内控件(如搜索框)可能持有 ActiveId，导致 ImGui 自带的
@@ -1075,7 +1081,13 @@ void ImGUITree::draw()
         }
     }
     ImGui::SameLine();
-    if (UI::iconButton("##treeCopySub", UiIcon::CopySubTree, "Copy Sub Tree")) {}
+    if (UI::iconButton("##treeCopySub", UiIcon::CopySubTree, "Copy Sub Tree"))
+    {
+        if (m_model != nullptr)
+        {
+            m_model->OnCopyWithSubNodes();
+        }
+    }
 
     // 步骤 3：绘制对象过滤搜索框。
     UI::searchField("##HierarchySearch", m_filter,

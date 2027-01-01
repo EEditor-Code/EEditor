@@ -1,5 +1,7 @@
 #include "EModel.h"
 #include <Command/ECmdAddNode.h>
+#include <Command/ECmdCopyNode.h>
+#include <Command/ECmdCopyWithSubNodes.h>
 #include <Command/ECmdDeleteNode.h>
 #include <Command/ECmdDeleteWithSubNodes.h>
 #include <Command/ECmdManager.h>
@@ -41,6 +43,63 @@ void copyNodeProperties(const ENodePtr& source, const ENodePtr& dest)
         srcProp->getPropertyValue(value);
         dstProp->setPropertyValue(value);
     }
+}
+
+/**创建单个节点副本(同类工厂 + 复制反射属性, 不复制子节点); 失败返回空指针。*/
+ENodePtr createNodeCopy(const ENodePtr& source)
+{
+    if (source == nullptr)
+    {
+        return ENodePtr();
+    }
+    EManager* manager = EManager::instance();
+    if (manager == nullptr)
+    {
+        return ENodePtr();
+    }
+    ENodeMetaPtr srcMeta = source->getOrCreatMeta();
+    EString className = srcMeta != nullptr ? srcMeta->getClassName() : EString();
+    if (className.empty())
+    {
+        className = source->getType();
+    }
+    if (className.empty())
+    {
+        className = "ENode";
+    }
+    ENodePtr copy = manager->newNode(className);
+    if (copy == nullptr)
+    {
+        ELOG_ERROR("EModel: create copy of type '%s' failed", className.c_str());
+        return ENodePtr();
+    }
+    copyNodeProperties(source, copy);
+    return copy;
+}
+
+/**深复制节点及其所有后代(递归); 任一子节点创建失败则跳过该子节点。*/
+ENodePtr createNodeDeepCopy(const ENodePtr& source)
+{
+    ENodePtr copy = createNodeCopy(source);
+    if (copy == nullptr)
+    {
+        return ENodePtr();
+    }
+    const size_t childCount = source->getChildCount();
+    for (size_t i = 0; i < childCount; ++i)
+    {
+        ENodePtr childSource = source->getChild(static_cast<int>(i));
+        if (childSource == nullptr)
+        {
+            continue;
+        }
+        ENodePtr childCopy = createNodeDeepCopy(childSource);
+        if (childCopy != nullptr)
+        {
+            copy->addChild(childCopy);
+        }
+    }
+    return copy;
 }
 
 } // namespace
@@ -123,14 +182,17 @@ void EModel::OnCopyNode()
         ELOG_INFO("EModel::OnCopyNode: no selected node");
         return;
     }
-    EManager* manager = EManager::instance();
-    if (manager == nullptr)
-    {
-        return;
-    }
+
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool recordCmd = cmdManager != nullptr && !cmdManager->isSuppressed();
 
     // 取选中节点强引用快照: 复制插入过程中选中集合保持不变。
     const std::vector<ENodePtr> selected = m_selectedNodes;
+    std::vector<ECmdCopyNode::Entry> entries;
+    if (recordCmd)
+    {
+        entries.reserve(selected.size());
+    }
     size_t copied = 0;
     for (const ENodePtr& source : selected)
     {
@@ -150,39 +212,142 @@ void EModel::OnCopyNode()
             continue;
         }
 
-        // 按源节点类名通过 EManager 工厂创建同类新节点。
-        ENodeMetaPtr srcMeta = source->getOrCreatMeta();
-        EString className = srcMeta != nullptr ? srcMeta->getClassName() : EString();
-        if (className.empty())
-        {
-            className = source->getType();
-        }
-        if (className.empty())
-        {
-            className = "ENode";
-        }
-        ENodePtr copy = manager->newNode(className);
+        // 浅复制: 只复制节点本身及其反射属性(不复制子节点; m_id 跳过, 副本保留新 id)。
+        ENodePtr copy = createNodeCopy(source);
         if (copy == nullptr)
         {
-            ELOG_ERROR("EModel::OnCopyNode: create copy of type '%s' failed",
-                       className.c_str());
             continue;
         }
 
-        // 复制反射属性(浅复制: 不复制子节点; m_id 跳过, 副本保留新 id)。
-        copyNodeProperties(source, copy);
-
         // 插入到源节点正下方(同一父节点中的下一个位置); insertChild 自动绑定 model。
-        if (!parent->insertChild(index + 1, copy))
+        const int insertIndex = index + 1;
+        if (!parent->insertChild(insertIndex, copy))
         {
             ELOG_ERROR("EModel::OnCopyNode: insert copy '%s' under '%s' failed",
                        copy->getName().c_str(), parent->getName().c_str());
             continue;
         }
         ++copied;
+        if (recordCmd)
+        {
+            ECmdCopyNode::Entry entry;
+            entry.parent = parent;
+            entry.node = copy;
+            entry.index = insertIndex;
+            entries.push_back(std::move(entry));
+        }
     }
     ELOG_INFO("EModel::OnCopyNode: copied %zu of %zu selected node(s)",
               copied, selected.size());
+
+    // 函数末尾: 本次复制(多选也只)构造一个 ECmdCopyNode 命令入栈。
+    if (recordCmd && cmdManager != nullptr && !entries.empty())
+    {
+        ECmdCopyNodePtr cmd(new ECmdCopyNode(std::move(entries)));
+        cmdManager->pushECmd(cmd);
+    }
+}
+
+void EModel::OnCopyWithSubNodes()
+{
+    if (m_selectedNodes.empty())
+    {
+        ELOG_INFO("EModel::OnCopyWithSubNodes: no selected node");
+        return;
+    }
+
+    ECmdManager* cmdManager = ECmdManager::instance();
+    const bool recordCmd = cmdManager != nullptr && !cmdManager->isSuppressed();
+
+    // 取选中节点快照; 过滤祖先也在选中集合中的后代, 只对顶层被选节点整棵子树复制。
+    const std::vector<ENodePtr> selected = m_selectedNodes;
+    std::vector<ENodePtr> topNodes;
+    topNodes.reserve(selected.size());
+    for (const ENodePtr& node : selected)
+    {
+        if (node == nullptr || node->getParentCount() == 0)
+        {
+            continue; // 根/游离节点无法插入到其下方
+        }
+        bool ancestorSelected = false;
+        ENode* cur = node->getParent(0);
+        int guard = 0;
+        while (cur != nullptr && guard++ < 1000)
+        {
+            for (const ENodePtr& other : selected)
+            {
+                if (other != nullptr && other.get() == cur)
+                {
+                    ancestorSelected = true;
+                    break;
+                }
+            }
+            if (ancestorSelected)
+            {
+                break;
+            }
+            cur = cur->getParentCount() > 0 ? cur->getParent(0) : nullptr;
+        }
+        if (!ancestorSelected)
+        {
+            topNodes.push_back(node);
+        }
+    }
+
+    std::vector<ECmdCopyWithSubNodes::Entry> entries;
+    if (recordCmd)
+    {
+        entries.reserve(topNodes.size());
+    }
+    size_t copied = 0;
+    for (const ENodePtr& source : topNodes)
+    {
+        ENode* parentRaw = source->getParent(0);
+        if (parentRaw == nullptr)
+        {
+            continue;
+        }
+        ENodePtr parent(parentRaw);
+        const int index = parent->getChildIndex(source);
+        if (index < 0)
+        {
+            continue;
+        }
+
+        // 深复制: 复制节点本身及其整棵子树。
+        ENodePtr copy = createNodeDeepCopy(source);
+        if (copy == nullptr)
+        {
+            continue;
+        }
+
+        // 插入到源节点正下方; insertChild 自动递归绑定 model。
+        const int insertIndex = index + 1;
+        if (!parent->insertChild(insertIndex, copy))
+        {
+            ELOG_ERROR("EModel::OnCopyWithSubNodes: insert copy '%s' under '%s' failed",
+                       copy->getName().c_str(), parent->getName().c_str());
+            continue;
+        }
+        ++copied;
+        if (recordCmd)
+        {
+            ECmdCopyWithSubNodes::Entry entry;
+            entry.parent = parent;
+            entry.node = copy;
+            entry.index = insertIndex;
+            entries.push_back(std::move(entry));
+        }
+    }
+    ELOG_INFO("EModel::OnCopyWithSubNodes: copied %zu of %zu selected node(s)",
+              copied, topNodes.size());
+
+    // 函数末尾: 本次复制(多选也只)构造一个 ECmdCopyWithSubNodes 命令入栈。
+    if (recordCmd && cmdManager != nullptr && !entries.empty())
+    {
+        ECmdCopyWithSubNodesPtr cmd(new ECmdCopyWithSubNodes(std::move(entries)));
+        cmdManager->pushECmd(cmd);
+    }
 }
 
 void EModel::OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes)

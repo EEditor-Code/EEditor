@@ -28,6 +28,8 @@ public:
 
     /**复制当前选中节点(供 ImGUITree 顶部 Copy 按钮与右键 Copy 菜单调用)。*/
     void OnCopyNode();
+    /**复制当前选中节点及其整棵子树(供 ImGUITree Copy Sub Tree 菜单/按钮调用)。*/
+    void OnCopyWithSubNodes();
 
     /**更新当前被选中的对象集合。*/
     void OnSelectionChanged(const std::vector<ENodePtr>& selectedNodes);
