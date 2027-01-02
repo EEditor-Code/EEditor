@@ -25,6 +25,7 @@
 #include "ImGUIToolBar.h"
 #include "ImGUITheme.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cstring>
 
@@ -245,6 +246,12 @@ struct ImGUIMainWindow::Impl
     double lastTimeMs = 0.0;
     std::function<void()> drawUiCallback;
 
+    bool hasCentre = false;
+    std::vector<std::string> centreWindowNames;
+    std::vector<std::string> pendingCentreWindows;
+    std::vector<std::string> currentCentreWindows;
+
+    void setCentreWindows(const std::vector<std::string>& windowNames);
     bool initialize();
     bool beginFrame();
     void endFrame();
@@ -559,14 +566,40 @@ void ImGUIMainWindow::Impl::buildDefaultDockLayout(
     ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dockId, size);
 
-    // Web 页面编辑场景只需要 Hierarchy（左）+ Inspector（右）两个面板。
+    // 与桌面端一致的默认停靠布局：Tree(左) / Property(右) / Log(下) / Centre(中)。
     ImGuiID center = dockId;
     const ImGuiID left = ImGui::DockBuilderSplitNode(
-        center, ImGuiDir_Left, 0.30f, nullptr, &center);
+        center, ImGuiDir_Left, 0.22f, nullptr, &center);
+    const ImGuiID right = ImGui::DockBuilderSplitNode(
+        center, ImGuiDir_Right, 0.28f, nullptr, &center);
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(
+        center, ImGuiDir_Down, 0.25f, nullptr, &center);
 
-    ImGui::DockBuilderDockWindow("Hierarchy", left);
-    ImGui::DockBuilderDockWindow("Inspector", center);
+    ImGui::DockBuilderDockWindow("Tree", left);
+    ImGui::DockBuilderDockWindow("Property", right);
+    ImGui::DockBuilderDockWindow("Log", bottom);
+    // 每个 centre 窗口都停靠到同一中心节点，形成可切换的文档 tab。
+    for (const std::string& name : currentCentreWindows)
+    {
+        ImGui::DockBuilderDockWindow(name.c_str(), center);
+    }
     ImGui::DockBuilderFinish(dockId);
+}
+
+void ImGUIMainWindow::Impl::setCentreWindows(
+    const std::vector<std::string>& windowNames)
+{
+    hasCentre = !windowNames.empty();
+    currentCentreWindows = windowNames;
+    for (const std::string& name : windowNames)
+    {
+        if (std::find(centreWindowNames.begin(), centreWindowNames.end(), name)
+            == centreWindowNames.end())
+        {
+            centreWindowNames.push_back(name);
+            pendingCentreWindows.push_back(name);
+        }
+    }
 }
 
 void ImGUIMainWindow::Impl::drawDockSpace()
@@ -612,10 +645,28 @@ void ImGUIMainWindow::Impl::drawDockSpace()
     const bool hasSavedLayout = ImGui::DockBuilderGetNode(dockId) != nullptr;
     if (!hasSavedLayout && avail.x > 1.0f && avail.y > 1.0f)
     {
+        // DockBuilder 必须在节点提交(DockSpace)之前运行。
         buildDefaultDockLayout(dockId, avail);
+        pendingCentreWindows.clear();
     }
-    ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f),
-                     ImGuiDockNodeFlags_PassthruCentralNode);
+    else if (!pendingCentreWindows.empty())
+    {
+        // 运行中新增 centre：补停靠到中心节点形成 tab。
+        ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockId);
+        if (centralNode != nullptr)
+        {
+            for (const std::string& name : pendingCentreWindows)
+            {
+                ImGui::DockBuilderDockWindow(name.c_str(), centralNode->ID);
+            }
+            ImGui::DockBuilderFinish(dockId);
+        }
+        pendingCentreWindows.clear();
+    }
+    const ImGuiDockNodeFlags dockFlags = hasCentre
+        ? ImGuiDockNodeFlags_None
+        : ImGuiDockNodeFlags_PassthruCentralNode;
+    ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), dockFlags);
     ImGui::End();
 }
 
@@ -705,8 +756,7 @@ void ImGUIMainWindow::setDrawCallback(std::function<void()> callback)
 void ImGUIMainWindow::setCentreWindows(
     const std::vector<std::string>& windowNames)
 {
-    // Web 构建没有文档中心 tab(仅 Hierarchy/Inspector 两面板)，保留接口与 Windows 同构。
-    (void)windowNames;
+    m_impl->setCentreWindows(windowNames);
 }
 
 void ImGUIMainWindow::resetLayout()

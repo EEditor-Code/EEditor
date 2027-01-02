@@ -10,11 +10,17 @@ option(EE_BUILD_TESTS "Build unit tests" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-# 依赖库路径按平台拆分：cmake/EEDependencies<Platform>.cmake
-# EMSCRIPTEN 由 Emscripten 工具链自动设置（见 cmake/EEToolchainEmscripten.cmake）
+# WebAssembly(Emscripten) 构建：只引用 Emscripten 依赖并加入 ExeWeb。
+# Emscripten 环境不支持按需加载插件：LibCommon / PluginUIImgui / PluginTemplate 源码由
+# ExeWeb/CMakeLists.txt 静态收集；反射 autogen 使用桌面工具链的生成结果，不在此分支构建。
 if(EMSCRIPTEN)
     include(EEDependenciesEmscripten)
-elseif(WIN32)
+    add_subdirectory(ExeWeb)
+    return()
+endif()
+
+# 依赖库路径按平台拆分：cmake/EEDependencies<Platform>.cmake
+if(WIN32)
     include(EEDependenciesWindows)
 elseif(UNIX)
     include(EEDependenciesLinux)
@@ -24,36 +30,6 @@ endif()
 
 include(EEAddReflection)
 include(EEAddResource)
-
-# Dear ImGui docking 源码编译(仅 Web/Emscripten 分支: opengl3/WebGL2 后端)。
-# 依赖路径定义见 cmake/EEDependenciesEmscripten.cmake 的 IMGUI_*；
-# Windows 端 PluginUIImgui 使用预编译的 vsg + vsgImGui 共享库(内置 imgui)。
-if(EMSCRIPTEN)
-    add_library(imgui_docking STATIC
-        "${IMGUI_INCLUDE_DIR}/imgui.cpp"
-        "${IMGUI_INCLUDE_DIR}/imgui_draw.cpp"
-        "${IMGUI_INCLUDE_DIR}/imgui_tables.cpp"
-        "${IMGUI_INCLUDE_DIR}/imgui_widgets.cpp"
-        "${IMGUI_INCLUDE_DIR}/backends/imgui_impl_opengl3.cpp")
-    target_include_directories(imgui_docking PUBLIC
-        "${IMGUI_INCLUDE_DIR}"
-        "${IMGUI_INCLUDE_DIR}/backends")
-    # WebGL2 使用 GLES3 接口
-    target_compile_definitions(imgui_docking PRIVATE IMGUI_IMPL_OPENGL_ES3)
-    set_target_properties(imgui_docking PROPERTIES
-        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
-endif()
-
-# WebAssembly(Emscripten) 构建：只构建 LibCommon + ImGui UI 库 + WebConfig + ExeWeb 浏览器程序
-if(EMSCRIPTEN)
-    set(EE_BUILD_SHARED OFF CACHE BOOL "Build LibCommon as a shared library" FORCE)
-    set(EE_BUILD_TESTS OFF CACHE BOOL "Build unit tests" FORCE)
-    add_subdirectory(LibCommon)
-    add_subdirectory(PluginUIImgui)
-    add_subdirectory(PluginWebConfig)
-    add_subdirectory(ExeWeb)
-    return()
-endif()
 
 add_subdirectory(LibCommon)
 if(WIN32)

@@ -12,12 +12,22 @@ set(DEPEND_DIR "${CMAKE_SOURCE_DIR}/Depend"
 set(DEPEND_BUILD_TYPE "wasm")
 
 # ---- imgui (docking, 源码编译) ----
-# 顶层 CMakeLists.txt 的 EMSCRIPTEN 分支据此编译 imgui_docking 静态库
+# ExeWeb/CMakeLists.txt 据此编译 imgui_docking 静态库
 # （INCLUDE_DIR 即源码根目录；lib/bin 不在源码目录取用，产物由 build 生成）。
 set(IMGUI_DIR         "${DEPEND_DIR}/imgui/imgui-1.93.1-docking")
 set(IMGUI_INCLUDE_DIR "${IMGUI_DIR}")
 set(IMGUI_LIB_DIR     "${IMGUI_DIR}/lib")
 set(IMGUI_BIN_DIR     "${IMGUI_DIR}/bin")
+
+# ---- imgui_md + md4c (源码编译, 插件详情 Markdown 渲染) ----
+set(IMGUI_MD_SOURCE_DIR "${DEPEND_DIR}/imgui/imgui_md")
+set(MD4C_SOURCE_DIR    "${DEPEND_DIR}/imgui/md4c/src")
+
+if(NOT EXISTS "${IMGUI_MD_SOURCE_DIR}/imgui_md.cpp"
+   OR NOT EXISTS "${MD4C_SOURCE_DIR}/md4c.c")
+    message(FATAL_ERROR
+        "imgui_md/md4c source not found: ${IMGUI_MD_SOURCE_DIR}, ${MD4C_SOURCE_DIR}")
+endif()
 
 # ---- nlohmann/json (header-only) ----
 set(NLOHMANN_JSON_DIR         "${DEPEND_DIR}/nlohmann-json")

@@ -2,35 +2,38 @@
 // Copyright (C) 2026 nwpu052009 <ljwangcumtb@163.com>
 
 // EEditor-open Web(WebAssembly) 宿主程序。
-// Web 页面编辑场景只保留：菜单栏 / 工具栏 / 对象树(Hierarchy) / 属性面板(Inspector)。
-// 使用 LibCommon + PluginUIImgui 的可移植面板 + PluginWebConfig（schema/config 驱动），
+// Emscripten 环境不支持按需加载插件：PluginUIImgui / PluginTemplate 的源码由
+// ExeWeb/CMakeLists.txt 静态编入，这里直接调用改名后的出口函数创建插件并登记到
+// EPluginLoader，再走与桌面一致的 registThis → beforeInitThis → initThis → afterInitThis 生命周期。
 // 在浏览器中通过 Emscripten + WebGL2 + Dear ImGui(OpenGL3 后端) 渲染。
-// 该文件仅在 EMSCRIPTEN 工具链构建时被编译（见顶层 CMakeLists.txt）。
 
-#include <ECommonDefines.h>
+#include <Command/ECmdManager.h>
 #include <Document/EDocument.h>
 #include <Document/EManager.h>
+#include <ECommonDefines.h>
 #include <Node/EModel.h>
+#include <Plugin/EPlugin.h>
+#include <Plugin/EPluginLoader.h>
 #include <Thread/EMainThreadPolling.h>
 
-#include "Ext/ImGUIActionHooks.h"
-#include "Nodes/EUIMainWindowImgui.h"
-#include "Nodes/EUIMenuImgui.h"
-#include "Nodes/EUIPropertyImgui.h"
-#include "Nodes/EUIToolBarImgui.h"
-#include "Nodes/EUITreeImgui.h"
-#include "Nodes/EUIVisitorTick.h"
-#include "WebConfigModel.h"
-
 #include <emscripten.h>
-
-#include <string>
-#include <utility>
 
 namespace
 {
 
-EUIVisitorTickPtr g_visitor;
+// 静态链接进 ExeWeb 的插件出口函数：CMake 中已把两个插件的 EPluginExportFunction
+// 分别改名为 PluginUIImgui_ExportFunction / PluginTemplate_ExportFunction。
+extern "C" EPluginPtr PluginUIImgui_ExportFunction();
+extern "C" EPluginPtr PluginTemplate_ExportFunction();
+
+/**静态登记插件：直接调用改名后的出口函数创建对象，再统一走 EPluginLoader 的生命周期。*/
+void loadStaticPlugins()
+{
+    EPluginLoader* loader = EPluginLoader::instance();
+    loader->loadPlugin(PluginUIImgui_ExportFunction());
+    loader->loadPlugin(PluginTemplate_ExportFunction());
+    loader->registPlugin();
+}
 
 void webMainLoop()
 {
@@ -40,16 +43,71 @@ void webMainLoop()
         return;
     }
 
-    // 处理主线程投递任务（例如后续 web 侧异步回调）
+    // 处理主线程投递任务与轮询委托(PluginUIImgui 的按需渲染调度挂在这里)。
     EMainThreadPolling::instance()->update();
+}
 
-    ENodePtr uiRoot = EManager::instance()->getUIRoot();
-    if (g_visitor != nullptr && uiRoot != nullptr)
+/**与 ExeUI 一致的示例对象树，便于在浏览器中查看树/属性/Undo 等界面效果。*/
+void buildDemoScene(const EDocumentPtr& document)
+{
+    if (document == nullptr)
     {
-        // MainWindow.tickBegin(): 初始化 ImGui/WebGL2 并开始一帧 + DockSpace
-        // 子项 tick(): ToolBar / Tree / Property / Menu
-        // MainWindow.tickEnd(): ImGui::Render + OpenGL3 提交
-        g_visitor->travelENode(uiRoot);
+        return;
+    }
+    EModelPtr model = document->getTreeModel();
+    if (model == nullptr)
+    {
+        return;
+    }
+    ENodePtr root = model->getRoot();
+    if (root == nullptr)
+    {
+        return;
+    }
+
+    // 初始测试树构建属于程序化初始化, 不进入 undo 历史。
+    ECmdSuppressScope cmdSuppress;
+    root->setName("Web Project");
+
+    ENodePtr scene(new ENode());
+    scene->setName("Scene");
+    root->addChild(scene);
+
+    ENodePtr assembly(new ENode());
+    assembly->setName("SceneChild");
+    scene->addChild(assembly);
+
+    ENodePtr base(new ENode());
+    base->setName("Base");
+    assembly->addChild(base);
+
+    ENodePtr arm(new ENode());
+    arm->setName("Arm");
+    assembly->addChild(arm);
+
+    ENodePtr camera(new ENode());
+    camera->setName("Camera");
+    scene->addChild(camera);
+
+    ENodePtr lights(new ENode());
+    lights->setName("Lights");
+    root->addChild(lights);
+
+    ENodePtr sun(new ENode());
+    sun->setName("Sun");
+    lights->addChild(sun);
+
+    // PluginTemplate 已注册 ENodeDemo 类型，默认加入演示对象。
+    ENodePtr demo = EManager::instance()->newNode("ENodeDemo");
+    if (demo != nullptr)
+    {
+        demo->setName("ENodeDemo");
+        root->addChild(demo);
+        ELOG_INFO("ExeWeb demo tree added ENodeDemo id=%d", demo->getId());
+    }
+    else
+    {
+        ELOG_WARN("ExeWeb demo tree: create ENodeDemo failed");
     }
 }
 
@@ -57,80 +115,37 @@ void webMainLoop()
 
 int main()
 {
-    // Web 编辑场景的最小 UI 对象树：
-    // MainWindow → ToolBar / Tree / Property / Menu
-    EUIMainWindowImguiPtr mainWindow(new EUIMainWindowImgui());
-    mainWindow->addChild(EUIToolBarImguiPtr(new EUIToolBarImgui()));
-
-    EUITreeImguiPtr tree(new EUITreeImgui());
-    mainWindow->addChild(tree);
-
-    EUIPropertyImguiPtr property(new EUIPropertyImgui());
-    mainWindow->addChild(property);
-
-    mainWindow->addChild(EUIMenuImguiPtr(new EUIMenuImgui()));
-
-    ENodePtr uiRoot = EManager::instance()->getUIRoot();
-    if (uiRoot != nullptr)
-    {
-        uiRoot->addChild(mainWindow);
-    }
-
-    g_visitor = new EUIVisitorTick();
-
     ELOG_INFO("EEditor ExeWeb (WebAssembly) started");
 
-    // Web 编辑动作挂到工具栏/菜单：Pick Element / Apply / Reload + 状态文本
-    WebConfigModel& webConfig = WebConfigModel::instance();
-    PluginUIImgui::WebEditingHooks hooks;
-    hooks.isPicking = [&webConfig]() { return webConfig.isPickMode(); };
-    hooks.togglePick = [&webConfig]()
-    {
-        webConfig.setPickMode(!webConfig.isPickMode());
-    };
-    hooks.apply = [&webConfig]() { webConfig.applyChanges(); };
-    hooks.reload = [&webConfig]() { webConfig.reloadFromDaemon(); };
-    hooks.statusText = [&webConfig]()
-    {
-        std::string text = webConfig.isDirty() ? "Modified" : "Synced";
-        if (webConfig.previewCount() > 0)
-        {
-            text += " · preview " + std::to_string(webConfig.previewCount());
-        }
-        else
-        {
-            text += " · no preview";
-        }
-        return text;
-    };
-    PluginUIImgui::setWebEditingHooks(std::move(hooks));
+    loadStaticPlugins();
 
-    // 创建文档模型：空树；schema/config 由 web_bridge.js 从 daemon 拉取后
-    // 经 init 消息填充（WebConfigModel 会把参数建成 ENode 树并注册动态 meta）。
-    EDocumentPtr document = EManager::instance()->newDocument();
-    EModelPtr model = document != nullptr ? document->getTreeModel() : nullptr;
-    if (model != nullptr)
+    EPluginLoader* loader = EPluginLoader::instance();
+    const size_t pluginCount = loader->getPluginSize();
+    ELOG_INFO("ExeWeb loaded %zu static plugin(s)", pluginCount);
+    for (size_t i = 0; i < pluginCount; ++i)
     {
-        ENodePtr root = model->getRoot();
-        if (root != nullptr)
+        EPluginPtr plugin = loader->getPlugin(i);
+        if (plugin == nullptr)
         {
-            root->setName("Web Project");
+            continue;
         }
-        tree->setModel(model);
-        property->setModel(model);
-        webConfig.attach(model, [tree](int itemId)
-        {
-            if (tree != nullptr)
-            {
-                tree->selectNodeById(itemId);
-            }
-        });
+        ELOG_INFO("  plugin[%zu] %s: %s",
+                  i,
+                  plugin->getName().c_str(),
+                  plugin->getDescription().c_str());
+    }
+
+    EDocumentPtr document = EManager::instance()->newDocument();
+    if (document == nullptr)
+    {
+        ELOG_ERROR("ExeWeb: failed to create document");
     }
     else
     {
-        ELOG_ERROR("ExeWeb: failed to create document model");
+        buildDemoScene(document);
     }
 
+    ELOG_INFO("ExeWeb main loop started");
     // fps=0 → 每个浏览器动画帧(requestAnimationFrame)执行一次。
     // simulate_infinite_loop=true 适配 Emscripten 的浏览器事件循环。
     emscripten_set_main_loop(webMainLoop, 0, EM_TRUE);

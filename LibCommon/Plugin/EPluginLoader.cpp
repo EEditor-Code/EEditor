@@ -541,7 +541,7 @@ void EPluginLoader::loadPlugin(EPluginPtr plugin)
     {
         return;
     }
-    plugin->registThis();
+    // 仅登记对象；生命周期回调统一由 registPlugin() 驱动，避免 registThis 被调用两次。
     m_pluginList.push_back(plugin);
 }
 
